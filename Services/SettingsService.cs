@@ -28,6 +28,10 @@ namespace Icom_Web_Control.Services
                 "MM5AGM", "Icom Web Control");
             Directory.CreateDirectory(appData);
             _settingsFilePath = Path.Combine(appData, "appsettings.user.json");
+            // Read before the YWC migration below writes the file: settings
+            // brought over from YWC still need the Icom's own port choosing.
+            IsFirstRun = !File.Exists(_settingsFilePath);
+            LaunchPage.FirstRun = IsFirstRun;
             MigrateSettingsFromYwcIfNeeded();
             _logger.LogInformation("SettingsService initialized. File path: {Path}", _settingsFilePath);
         }
@@ -123,6 +127,8 @@ namespace Icom_Web_Control.Services
         }
 
         public string GetSettingsFilePath() => _settingsFilePath;
+
+        public bool IsFirstRun { get; }
 
         // A backup restore writes the file directly; the next call reads it.
         public void InvalidateCache() => _snapshot = null;
