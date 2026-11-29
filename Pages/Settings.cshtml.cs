@@ -250,6 +250,12 @@ namespace Icom_Web_Control.Pages
                 current.DxSpotAgeMinutes         = Settings.DxSpotAgeMinutes > 0 ? Settings.DxSpotAgeMinutes : 15;
                 current.DxClusterPostLoginCommands = Settings.DxClusterPostLoginCommands ?? "";
 
+                // N1MM Logger+ spot feed
+                current.N1mmSpotFeedEnabled      = Settings.N1mmSpotFeedEnabled;
+                current.N1mmSpotFeedPort         = Icom_Web_Control.Services.N1mm.N1mmSpotFeed.ClampPort(Settings.N1mmSpotFeedPort);
+                current.N1mmSpotFeedRelayCluster = Settings.N1mmSpotFeedRelayCluster;
+                current.N1mmSpotFeedAllowNetwork = Settings.N1mmSpotFeedAllowNetwork;
+
                 // Accessibility
                 current.ShowFrequencyArrowButtons = Settings.ShowFrequencyArrowButtons;
                 // Space cannot round-trip as a lone " " through HTML form posts —

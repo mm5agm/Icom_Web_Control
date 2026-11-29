@@ -1,5 +1,6 @@
 ﻿@page
 @model Icom_Web_Control.Pages.SettingsModel
+@inject Icom_Web_Control.Services.N1mm.N1mmSpotFeed N1mmSpotFeed
 
 <style>
     /* Collapsible Settings sections — native <details>/<summary> for
@@ -2613,6 +2614,55 @@
                             Takes ~10 seconds. Connects to the cluster with the values above
                             (without saving) and shows what it returns.
                         </small>
+                    </div>
+        </div>
+    </details>
+
+    <!-- N1MM Logger+ spot feed (from YWC #394) -->
+    <details class="settings-section" id="n1mmSpotFeed">
+        <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;N1MM Logger+</summary>
+        <div class="section-body">
+                    <p class="text-muted mb-3">
+                        Click a callsign in the <strong>CW Reader</strong> and it goes to N1MM as a spot on the
+                        radio's frequency, straight into N1MM's band map. Double-click it there and N1MM puts the
+                        call in the callsign box. In N1MM, open the <strong>Telnet</strong> window, go to the
+                        <strong>Clusters</strong> tab, click <strong>Edit List</strong> and add
+                        <code>127.0.0.1:7373</code> (or the port below), as for CW Skimmer. Put your callsign in
+                        <strong>Logon with</strong>, choose the entry and click <strong>Connect</strong>.
+                    </p>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="n1mmSpotFeedEnabled"
+                               asp-for="Settings.N1mmSpotFeedEnabled" />
+                        <label class="form-check-label" for="n1mmSpotFeedEnabled">Turn on the spot feed for N1MM</label>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Settings.N1mmSpotFeedPort" class="form-label">Spot feed port</label>
+                        <input asp-for="Settings.N1mmSpotFeedPort" class="form-control" type="number"
+                               min="1024" max="65535" step="1" style="max-width: 10em" />
+                        <div class="form-text">
+                            <strong>Default:</strong> 7373.
+                            @{ var sf = N1mmSpotFeed.Status; }
+                            <br /><span id="n1mmSpotFeedStatus">@(sf.Listening ? $"Listening on port {sf.Port}. N1MM connections: {sf.Clients}." : "Not listening.")</span>
+                        </div>
+                    </div>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="n1mmSpotFeedRelay"
+                               asp-for="Settings.N1mmSpotFeedRelayCluster" />
+                        <label class="form-check-label" for="n1mmSpotFeedRelay">Pass on the DX cluster's spots too</label>
+                        <div class="form-text">
+                            N1MM's Telnet window connects to one cluster at a time. With this on, the spots from the
+                            DX cluster set up in <strong>DX Cluster</strong> above come through the spot feed as
+                            well, so N1MM loses nothing.
+                        </div>
+                    </div>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="n1mmSpotFeedNetwork"
+                               asp-for="Settings.N1mmSpotFeedAllowNetwork" />
+                        <label class="form-check-label" for="n1mmSpotFeedNetwork">Allow N1MM on another PC</label>
+                        <div class="form-text">
+                            Off: only N1MM on this PC can connect. On: N1MM on another PC on your network can connect
+                            too; in its cluster list use this PC's address instead of <code>127.0.0.1</code>.
+                        </div>
                     </div>
         </div>
     </details>
