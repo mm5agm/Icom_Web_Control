@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+### v1.7.0-pre35 (2026-11-29)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **N1MM Logger+: click a call in the CW Reader, and N1MM has it.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#97-n1mm-logger-click-a-call-and-n1mm-has-it))
+  - Turn it on in **Settings → N1MM Logger+**. In N1MM's **Telnet** window, **Clusters** tab, **Edit List**, add `127.0.0.1:7373`, as for CW Skimmer, and click **Connect**.
+  - Click a callsign in the CW Reader and it goes to N1MM as a spot on the radio's frequency and mode, into N1MM's band map. Double-click it there and N1MM puts it in the callsign box.
+  - N1MM's Telnet window holds one connection, so the spot feed passes on the DX cluster's spots too (a tick box turns that off).
+  - The calls are only clickable while the feed is on, and the feed never touches the radio.
+  - The same feature as Yaesu Web Control v2.5.6-pre53. Thanks to Rick W2JAZ, who found it missing in CQ WW CW.
+
+---
+
 ### v1.7.0-pre34 (2026-11-28)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0

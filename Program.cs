@@ -535,6 +535,10 @@ builder.Services.AddKeyedSingleton<RadioWebControl.Core.Services.Flex.IFlexLayou
 // the background hosted service so the API can read the spot buffer.
 builder.Services.AddSingleton<Icom_Web_Control.Services.DxClusterService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.DxClusterService>());
+// The spot feed for N1MM Logger+'s Telnet window: CW Reader calls clicked go
+// to N1MM's band map (from YWC #394). Off until turned on in Settings.
+builder.Services.AddSingleton<Icom_Web_Control.Services.N1mm.N1mmSpotFeed>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.N1mm.N1mmSpotFeed>());
 
 #if WINDOWS
 // Voice control (in-process SAPI). VoiceControlService is the IHostedService

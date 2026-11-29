@@ -24,6 +24,9 @@ namespace Icom_Web_Control.Services
     /// </summary>
     public class DxClusterService : BackgroundService
     {
+        /// <summary>Each spot as it arrives, for the N1MM spot feed's relay.</summary>
+        public event Action<DxSpot>? SpotReceived;
+
         private const int RingBufferSize = 500;
         private const int ReconnectDelaySeconds = 15;
 
@@ -316,6 +319,8 @@ namespace Icom_Web_Control.Services
                     var liveSettings = await _settingsService.GetSettingsAsync();
                     spot.IsWatched = MatchesWatchList(spot.Callsign, liveSettings.DxClusterWatchedCallsigns ?? "");
                     AddSpot(spot);
+                    try { SpotReceived?.Invoke(spot); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "DX cluster: a spot listener failed"); }
                     await BroadcastSpot(spot);
                     if (spot.IsWatched)
                         await BroadcastAlert(spot);

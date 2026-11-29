@@ -417,6 +417,16 @@
         // Lines starting with # are ignored. Empty = feature off.
         public string? DxClusterWatchedCallsigns { get; set; } = "";
 
+        // The spot feed for N1MM Logger+'s Telnet window (from YWC #394): a
+        // call clicked in the CW Reader is spotted for N1MM's band map. Off by
+        // default. RelayCluster passes the DX cluster's spots on as well,
+        // since N1MM's Telnet window holds one connection. AllowNetwork lets
+        // N1MM on another PC connect.
+        public bool N1mmSpotFeedEnabled { get; set; } = false;
+        public int N1mmSpotFeedPort { get; set; } = 7373;
+        public bool N1mmSpotFeedRelayCluster { get; set; } = true;
+        public bool N1mmSpotFeedAllowNetwork { get; set; } = false;
+
         // Optional roofing filters installed in the radio (FTdx101MP/D only).
         // "6"=12kHz and "7"=3kHz are always fitted. "8"=1.2kHz, "9"=600Hz, "A"=300Hz are optional.
         // FTdx10 has fixed roofing filters and ignores this setting.
