@@ -12,6 +12,29 @@ a different and much older format.
 
 ---
 
+### v1.7.0 (2026-12-01)
+
+> **A full release.** Download `Icom_Web_Control_Setup.exe` below and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.7.0 pre-releases, whose notes are below this entry. Like v1.6.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.
+
+**The headline is the IC-9700, a Spot Map for a second monitor, and N1MM Logger+.**
+
+- **IC-9700.** IWC controls the Main band, with the 2 m and 70 cm segments, and an owner has confirmed receive and transmit. User Manual, [§15.10](USER_MANUAL.md#1510-i-have-an-ic-9700-what-works-and-what-should-i-avoid).
+- **IC-7100** *(still being tested)*. It sends no band scope, so the spectrum panels stay empty. User Manual, [§15.9](USER_MANUAL.md#159-i-have-an-ic-7100-what-works-and-what-should-i-avoid).
+- **Spot Map.** Who hears you and who you hear, live from PSK Reporter, on a world map with a list, made for a second monitor. The grey line, a UTC clock, **Best DX** and a **Bands** panel. Stations you decode appear within seconds, straight from WSJT-X, coloured for what they are doing, and a double-click calls one. State borders and grid squares as you zoom in. Lines follow the great circle, and **Path** picks the **Short** or **Long** way round, as asked for by Paul. User Manual, [§9.6](USER_MANUAL.md#96-spot-map-psk-reporter).
+- **N1MM Logger+.** Click a call in the CW Reader and it goes to N1MM's band map as a spot (port 7373). Thanks to Rick W2JAZ. User Manual, [§9.7](USER_MANUAL.md#97-n1mm-logger-click-a-call-and-n1mm-has-it).
+- **Transmit alerts.** A large red box on every page when the SWR, or the ALC in the data modes, goes over your limit, whichever program is transmitting. IWC only reads the meters. User Manual, [§6.9](USER_MANUAL.md#69-transmit-alerts-high-swr-high-alc).
+- **The radio menu file saves the front panel too**, with a reminder to save when it changes. User Manual, [§6.6](USER_MANUAL.md#66-backup--restore).
+- **Out of band** now uses your own IARU region, not always Region 1.
+- **Radio panel and pages.** MOD IN on the Radio panel, a JS8Call launch button, a search box and an unsaved-changes bar in Settings, and a Diagnostics panel showing how busy the PC and IWC are. A new installation opens on Settings, so you choose the radio and its port first.
+- **Spectrum.** Refine settles the noise floor, the **Sharp** look is the default (Classic is still there), the passband shading follows Twin PBT, and RTTY Contest has **SPOTS** and **WF BRIGHT**.
+- **Mac, Linux and Raspberry Pi** *(test builds)*. A Mac app and a Docker image, radio control only. Off Windows, IWC won't open the radio port until you confirm the radio's USB lines are off. User Manual, [§2.2 to §2.4](USER_MANUAL.md#22-mac-test-build).
+- **Safety.** Voice commands that transmit need "confirm", and "key transmitter" is no longer a phrase. A voice dry run stays dry when you let go. IWC keeps sending "stop transmitting" until the radio answers.
+- **Fewer freezes and better reconnecting.** Several freezes are fixed: with the radio on, while the scope streams, and with a stuck USB driver. IWC reconnects by itself after losing the radio, no request queue builds up while the radio isn't answering, and the log says when the PC was busy or asleep. Faster start on a busy PC.
+- **rigctld and loggers.** Log4OM shows the frequency, one-letter commands and `dump_state` match Hamlib, IWC explains why fldigi won't connect, and tuning from JS8Call or WSJT-X no longer drops out.
+- **Fixed:** the version number and release date shown in IWC; launch buttons keep their names; span lists no longer show spans the radio refused.
+
+---
+
 ### v1.7.0-pre35 (2026-11-29)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
