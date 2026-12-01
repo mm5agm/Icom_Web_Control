@@ -73,7 +73,7 @@ public static class AppVersion
             .FirstOrDefault(a => a.Key == "IwcBuildDate")?.Value?.Trim() ?? "");
 
     /// <summary>The planned ship date, for local builds. Bump on release.</summary>
-    public const string PlannedReleaseDate = "2026-11-05";
+    public const string PlannedReleaseDate = "2026-12-01";
 
     internal static string ComputeReleaseDate(string buildTag, string buildDate) =>
         !string.IsNullOrWhiteSpace(buildTag) && System.Text.RegularExpressions.Regex.IsMatch(buildDate, @"^\d{4}-\d{2}-\d{2}$")
