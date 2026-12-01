@@ -754,7 +754,12 @@ try
     {
         // IWC_NO_BROWSER=1: for test runs, which should not open tabs in the operator's browser.
         if (Environment.GetEnvironmentVariable("IWC_NO_BROWSER") != "1")
+        {
+            // Builds the settings service now if nothing has yet, so a new
+            // installation is known before the page is chosen.
+            _ = app.Services.GetRequiredService<Icom_Web_Control.Services.ISettingsService>();
             browserLauncher.OpenOnce(Icom_Web_Control.Services.LaunchPage.At(portInfo.RootUrl));
+        }
     });
 
     app.Run();

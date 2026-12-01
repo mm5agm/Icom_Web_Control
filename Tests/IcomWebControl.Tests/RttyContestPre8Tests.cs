@@ -22,6 +22,20 @@ public class RttyContestPre8Tests
         LaunchPage.ReadFrom(new[] { "nonsense" });
         Assert.Null(LaunchPage.Path);
         Assert.Equal("http://localhost:5000/start", LaunchPage.At("http://localhost:5000"));
+
+        // A new installation opens on Settings, unless a page was named.
+        LaunchPage.FirstRun = true;
+        try
+        {
+            Assert.Equal("http://localhost:5000/Settings", LaunchPage.At("http://localhost:5000/"));
+            LaunchPage.ReadFrom(new[] { "rtty-contest" });
+            Assert.Equal("http://localhost:5000/rtty-contest", LaunchPage.At("http://localhost:5000"));
+        }
+        finally
+        {
+            LaunchPage.FirstRun = false;
+            LaunchPage.ReadFrom(Array.Empty<string>());
+        }
     }
 
     [Fact]
