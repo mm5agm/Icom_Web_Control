@@ -117,6 +117,9 @@ namespace Icom_Web_Control.Services.Voice
                 // "key transmitter" out. Carried forward like the two above.
                 if (config.Version < 12)
                     MigrateToV12(config);
+                // Version 13 added 2 m and 70 cm, and digit-by-digit whole MHz.
+                if (config.Version < 13)
+                    MigrateToV13(config);
                 return config;
             }
             catch
@@ -480,9 +483,21 @@ namespace Icom_Web_Control.Services.Voice
             config.Version = 12;
         }
 
+        /// <summary>
+        /// Version 13: 2 m and 70 cm whole-MHz words, and every two-figure
+        /// frequency digit by digit ("one four" for 14). Added to an English
+        /// pack only, and nothing the user has is removed or changed.
+        /// </summary>
+        public static void MigrateToV13(VoicePhrasesConfig config)
+        {
+            if (config.SetFrequency?.Mhz != null)
+                VoiceMhzWords.AddToEnglishPack(config.SetFrequency.Mhz);
+            config.Version = 13;
+        }
+
         public static VoicePhrasesConfig BuildDefaults() => new()
         {
-            Version = 12,
+            Version = 13, // 13: 2 m, 70 cm and digit-by-digit whole MHz
             SimpleCommands = new()
             {
                 ["SwapVFO"]          = ["swap v f o", "swap v f os", "swap a and b", "swap a b", "switch v f o", "switch a and b"],
@@ -700,21 +715,7 @@ namespace Icom_Web_Control.Services.Voice
                 Megahertz  = ["megahertz", "mega hertz"],
                 Point      = ["point"],
                 FracDigits = ["zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
-                Mhz        = new()
-                {
-                    ["1"]  = ["one"],   ["2"]  = ["two"],   ["3"]  = ["three"],
-                    ["4"]  = ["four"],  ["5"]  = ["five"],  ["6"]  = ["six"],
-                    ["7"]  = ["seven"], ["8"]  = ["eight"], ["9"]  = ["nine"],
-                    ["10"] = ["ten"],   ["11"] = ["eleven"],["12"] = ["twelve"],
-                    ["13"] = ["thirteen"], ["14"] = ["fourteen"], ["15"] = ["fifteen"],
-                    ["16"] = ["sixteen"],  ["17"] = ["seventeen"],["18"] = ["eighteen"],
-                    ["19"] = ["nineteen"], ["20"] = ["twenty"],
-                    ["21"] = ["twenty one"],  ["24"] = ["twenty four"],
-                    ["28"] = ["twenty eight"],["29"] = ["twenty nine"],
-                    ["30"] = ["thirty"],
-                    ["50"] = ["fifty"],  ["51"] = ["fifty one"], ["52"] = ["fifty two"],
-                    ["70"] = ["seventy"],["71"] = ["seventy one"],
-                },
+                Mhz        = VoiceMhzWords.Defaults(),
             },
         };
     }
