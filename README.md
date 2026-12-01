@@ -2,10 +2,10 @@
 
 ![Status](https://img.shields.io/badge/Status-released-brightgreen?style=flat-square)
 ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-blue?style=flat-square)
-![Latest release](https://img.shields.io/badge/Download-v1.6.0-brightgreen?style=flat-square)
+![Latest release](https://img.shields.io/badge/Download-v1.7.0-brightgreen?style=flat-square)
 ![Downloads](https://img.shields.io/github/downloads/mm5agm/Icom_Web_Control/latest/Icom_Web_Control_Setup.exe?label=Downloads&style=flat-square)
 
-> **v1.6.0 — current release.** **[Download the latest installer](https://github.com/mm5agm/Icom_Web_Control/releases/latest)** | [User manual](USER_MANUAL.md) | [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) | [Website](https://mm5agm.co.uk)
+> **v1.7.0 — current release.** **[Download the latest installer](https://github.com/mm5agm/Icom_Web_Control/releases/latest)** | [User manual](USER_MANUAL.md) | [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) | [Website](https://mm5agm.co.uk)
 
 Icom Web Control (IWC) runs an **Icom IC-7300** or **IC-7300 MkII** from a browser on your PC, tablet or phone: frequency and mode, meters, PTT, band, VFO and split, the RX DSP, the CI-V spectrum scope, the ATU, CW, RTTY and voice control. It is free and open source, it runs on your own PC, and it needs no SDR because the radio streams its scope over CI-V. It is the sister program to my [Yaesu Web Control](https://github.com/mm5agm/Yaesu_Web_Control) (YWC). The two are separate programs: YWC stays Yaesu-only, and IWC stays Icom-only.
 
@@ -43,18 +43,18 @@ I can't see my radio's controls without a magnifying glass, and Icom has tucked 
 
 ## Release notes
 
-**v1.6.0 brings RTTY Contest and the CW Paddle.** RTTY Contest is a screen for RTTY contesting, shared with Yaesu Web Control, and every part of it can go to a window of its own on another monitor. Much of it came from Bruce VK2RT's testing there. The CW Paddle sends CW from your own paddle when you operate the radio remotely, through a HaliKey or an ESP32-S3 board you program from the page. Both are still being tested, and the paddle has not yet keyed an IC-7300.
+**v1.7.0 brings the IC-9700, a Spot Map and N1MM Logger+.** The Spot Map shows who hears you and who you hear, live, on a second monitor. Click a call in the CW Reader and N1MM Logger+ has it. A red box warns of high SWR or ALC, the radio menu file saves the front panel too, and there are Mac and Docker test builds.
 
-[All of v1.6.0](RELEASE_HISTORY.md#v160-2026-11-03) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Icom_Web_Control/releases)
+[All of v1.7.0](RELEASE_HISTORY.md#v170-2026-12-01) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Icom_Web_Control/releases)
 
 ## Supported radios
 
-**`v1.6.0` is the current release**. Development and bench testing has been on one IC-7300 MkII, and an owner of an original IC-7300 has confirmed it on their radio. That is still only two radios, so if anything behaves unexpectedly on either, please report it.
+**`v1.7.0` is the current release**. Development and bench testing has been on one IC-7300 MkII, and an owner of an original IC-7300 has confirmed it on their radio. That is still only two radios, so if anything behaves unexpectedly on either, please report it.
 
 - **IC-7300 MkII**: CI-V over USB Type-C, default address `B6`.
 - **IC-7300** (original): CI-V over USB Type-B, default address `94`. It only streams its scope with **CI-V USB Port** set to **Unlink from [REMOTE]** and **CI-V USB Baud Rate** at **115200**. Confirmed by Gerry M9YKD ([#5](https://github.com/mm5agm/Icom_Web_Control/issues/5)). See [§15.7](USER_MANUAL.md#157-i-have-the-original-ic-7300-not-the-mkii--what-do-i-need-to-set-differently).
 
-**IC-9700** support is in the v1.7.0 pre-releases: IWC controls the Main band, and an owner has confirmed receive and transmit on 2 m and 70 cm. See [§15.10 of the manual](USER_MANUAL.md#1510-i-have-an-ic-9700-what-works-and-what-should-i-avoid).
+**IC-9700** support is in v1.7.0: IWC controls the Main band, and an owner has confirmed receive and transmit on 2 m and 70 cm. See [§15.10 of the manual](USER_MANUAL.md#1510-i-have-an-ic-9700-what-works-and-what-should-i-avoid).
 
 Other Icom CI-V radios (IC-705, IC-7610 and so on) share the same protocol family, and I'll add one if someone with the radio will test it. That means operating it and telling me what happens, not programming.
 
