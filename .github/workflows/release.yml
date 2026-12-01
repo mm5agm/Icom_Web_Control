@@ -195,10 +195,9 @@ jobs:
         shell: pwsh
 
   # The Mac app, radio control only, unsigned. Built on every PR and checked by
-  # starting it. Published on pre-releases only while this is being tested: a full
-  # release stays Windows only until Fabio has approved it.
+  # starting it. Published on every release, pre and full (Colin, 2026-12-01).
+  # macos-release-assets.yml adds the DMGs to a release made before that.
   build-macos:
-    if: github.event_name != 'release' || github.event.release.prerelease
     runs-on: macos-latest
     timeout-minutes: 15
     permissions:
@@ -236,8 +235,8 @@ jobs:
           trap 'kill "$app" 2>/dev/null' EXIT
           IWC_SMOKE_BASE=http://localhost:8080 bash scripts/ci/off-windows-smoke.sh
 
-      - name: Upload DMG to the pre-release
-        if: github.event_name == 'release' && github.event.release.prerelease
+      - name: Upload DMG to the release
+        if: github.event_name == 'release'
         run: gh release upload "$GITHUB_REF_NAME" publish/dmg/*.dmg --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

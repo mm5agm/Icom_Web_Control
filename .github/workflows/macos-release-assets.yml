@@ -1,0 +1,49 @@
+# Builds the two Mac DMGs from an existing release's own tag and adds them to
+# that release. For a release made before release.yml published Macs on full
+# releases (v1.7.0), or one whose Mac job failed. Run it from the Actions tab
+# with the tag, e.g. v1.7.0. Nothing else on the release is touched.
+name: macOS DMGs for an existing release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and upload to (e.g. v1.7.0)'
+        required: true
+        type: string
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    env:
+      MSBUILDDISABLENODEREUSE: 1
+      DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER: 1
+      IWC_BUILD_TAG: ${{ inputs.tag }}
+
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build macOS DMG (${{ matrix.rid }})
+        run: |
+          bash scripts/macos/build-dmg.sh "${{ matrix.rid }}"
+          ls -lh publish/dmg/*.dmg
+
+      - name: Upload DMG to the release
+        run: gh release upload "${{ inputs.tag }}" publish/dmg/*.dmg --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
