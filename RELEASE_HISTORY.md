@@ -12,6 +12,24 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre2 (2026-12-02)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Voice Setup: test every voice word with your own voice.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#178-voice-setup-test-your-words))
+  - A new page, opened from **Settings → Voice Control → Open Voice Setup**. Every word voice control listens for is a big tile: tap it, say the word, and it goes green if IWC heard it, or red with what it heard instead.
+  - **Test this page** goes through a page of tiles by itself, for switch and eye-gaze users. **Grid size** makes the tiles as big as you need. **Hear tries** plays back what the speech engine heard. **Not for me** takes out words you'll never say, so they can't be misheard.
+  - Nothing is sent to the radio from this page.
+- **Teach Windows your voice.** Settings and the manual now say how to run the Windows speech training. It takes about 15 minutes and makes a big difference, numbers in particular. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#172-enabling-voice-control), step 7)
+- **Voice words.**
+  - Every mode in the mode list can be said: "mode ritty", "mode data lower", "mode c w lower" and so on. WFM ("wide f m") and DV ("d v") on the radios that have them.
+  - "two metres" and "seventy centimetres" on the IC-7100 and IC-9700. On a radio without them, IWC says the band isn't on this radio.
+  - Only whole MHz in the amateur bands can be said, so "fourteen" can no longer be heard as "forty". Say "zero", not "oh", after the point.
+  - A voice pack saved by an older version gets the new words when IWC loads it. Your own words are kept.
+- The voice phrase editor no longer warns about "off" being in more than one command.
+
+---
+
 ### v1.7.1-pre1 (2026-12-02)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
