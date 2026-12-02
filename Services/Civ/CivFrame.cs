@@ -331,6 +331,16 @@ namespace Icom_Web_Control.Services.Civ
         /// <summary>Frequency at or above which the 50 MHz FM-split-offset menu item applies.</summary>
         public const long SixMetreBandStartHz    = 50_000_000;
 
+        // Original IC-7300 only (Full Manual p. 19-5): 1A 05 00 74 reads the
+        // CI-V USB Port setting, 00 = Link to [REMOTE], 01 = Unlink from
+        // [REMOTE]. The manual marks it read only, so IWC can check it but never
+        // change it. The MkII numbers its SET menu differently, so this is never
+        // sent to one. Suggested by Paul VK2AHB (IWC D#51).
+        public const byte MenuHiCivUsbPort = 0x00;
+        public const byte MenuLoCivUsbPort = 0x74; // 1A 05 00 74
+        public const int  CivUsbPortLink   = 0;
+        public const int  CivUsbPortUnlink = 1;
+
         // Phase 3 block 5 — VFO select, split, and true per-VFO frequency/mode.
         //
         // VFO select (command 07) — set-only, no read of the active VFO exists:

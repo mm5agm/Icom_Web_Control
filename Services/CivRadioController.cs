@@ -219,6 +219,11 @@ namespace Icom_Web_Control.Services
         // explanation sent alongside the "blocked" status.
         private volatile string? _scopeOutputBlocked;
 
+        // The original IC-7300's CI-V USB Port, read at connect (1A 05 00 74):
+        // CivProtocol.CivUsbPortLink / CivUsbPortUnlink, or -1 when not read
+        // (another model, or no answer). Lets a refused scope name the cause.
+        private volatile int _usbPortSetting = -1;
+
         // Set by RequestScopeStatusAnnounce (a browser just connected) and cleared
         // by the next sweep, which announces regardless of where the periodic
         // counter happens to be. int rather than bool so Interlocked can
@@ -591,6 +596,9 @@ namespace Icom_Web_Control.Services
             // a miss just leaves the existing default.
             await SeedRxControlsAsync(cancellationToken);
 
+            // Before the scope is turned on, so a refusal can name the cause.
+            await ReadUsbPortSettingAsync(settings, cancellationToken);
+
             // Turn on the CI-V spectrum scope and its waveform-to-controller
             // stream so the radio starts pushing 27 00 frames we reassemble into
             // the web spectrum. Best-effort — a miss just means no scope trace.
@@ -885,22 +893,63 @@ namespace Icom_Web_Control.Services
             if (result != ScopeSetResult.Refused) return;
 
             var settings = await _settings.GetSettingsAsync();
-            // The restriction is the original IC-7300's alone. Prefer what the radio
-            // told us about itself over the configured model, so a mis-set Radio
-            // Model dropdown cannot produce advice for the wrong rig.
-            bool isOriginal = (ModelId ?? settings.RadioModel ?? string.Empty)
-                .Replace("-", "").Replace(" ", "")
-                .Equals("IC7300", StringComparison.OrdinalIgnoreCase);
-
-            _scopeOutputBlocked = isOriginal && settings.BaudRate < 115200
-                ? $"The IC-7300 only sends scope data at 115200 baud — this connection is {settings.BaudRate}. " +
-                  "On the radio set MENU → SET → Connectors → CI-V → CI-V USB Baud Rate to 115200 " +
-                  "(and CI-V USB Port to \"Unlink from [REMOTE]\"), then set Baud Rate to 115200 in Settings."
-                : "The radio refused the scope waveform-output command (CI-V 27 11). " +
-                  "Check CI-V USB Port is \"Unlink from [REMOTE]\" in the radio's Connectors menu.";
+            _scopeOutputBlocked = ScopeRefusedReason(IsOriginalIc7300(settings), settings.BaudRate, _usbPortSetting);
 
             _logger.LogWarning("[CivRadioController] Scope waveform output refused: {Reason}", _scopeOutputBlocked);
             AnnounceScopeStatus(force: true);
+        }
+
+        /// <summary>
+        /// What to tell the operator when the radio refuses scope waveform output
+        /// (27 11). <paramref name="usbPort"/> is the original IC-7300's CI-V USB
+        /// Port as read at connect (<see cref="CivProtocol.CivUsbPortLink"/>,
+        /// <see cref="CivProtocol.CivUsbPortUnlink"/>, or -1 when not read). When
+        /// the radio has said it is on Link, that is the cause for certain and
+        /// the advice says so, rather than leaving the operator to check.
+        /// </summary>
+        internal static string ScopeRefusedReason(bool isOriginalIc7300, int baud, int usbPort)
+        {
+            if (isOriginalIc7300 && usbPort == CivProtocol.CivUsbPortLink)
+                return "Your IC-7300's CI-V USB Port is set to \"Link to [REMOTE]\", and the radio only sends " +
+                       "scope data over USB when it is unlinked. On the radio, MENU → SET → Connectors → CI-V: " +
+                       "set CI-V USB Port to \"Unlink from [REMOTE]\" first, then CI-V USB Baud Rate to 115200. " +
+                       "Then set Baud Rate to 115200 in Settings so the two match.";
+            if (isOriginalIc7300 && baud < 115200)
+                return $"The IC-7300 only sends scope data at 115200 baud — this connection is {baud}. " +
+                       "On the radio set MENU → SET → Connectors → CI-V → CI-V USB Baud Rate to 115200 " +
+                       "(and CI-V USB Port to \"Unlink from [REMOTE]\"), then set Baud Rate to 115200 in Settings.";
+            return "The radio refused the scope waveform-output command (CI-V 27 11). " +
+                   "Check CI-V USB Port is \"Unlink from [REMOTE]\" in the radio's Connectors menu.";
+        }
+
+        /// <summary>
+        /// The scope's USB restrictions are the original IC-7300's alone. Prefer
+        /// what the radio told us about itself over the configured model, so a
+        /// mis-set Radio Model dropdown cannot produce advice for the wrong rig.
+        /// </summary>
+        private bool IsOriginalIc7300(ApplicationSettings settings)
+            => (ModelId ?? settings.RadioModel ?? string.Empty)
+                .Replace("-", "").Replace(" ", "")
+                .Equals("IC7300", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Read the original IC-7300's CI-V USB Port setting (1A 05 00 74) into
+        /// <see cref="_usbPortSetting"/>, so a refused scope can say exactly why.
+        /// A read only, best-effort: a miss leaves it unknown and the older advice
+        /// stands. Not sent to any other model, whose SET menus number differently.
+        /// </summary>
+        private async Task ReadUsbPortSettingAsync(ApplicationSettings settings, CancellationToken ct)
+        {
+            _usbPortSetting = -1;
+            if (!IsOriginalIc7300(settings)) return;
+            int v = await ReadSetMenuByteAsync(CivProtocol.MenuHiCivUsbPort, CivProtocol.MenuLoCivUsbPort, ct);
+            if (v is not (CivProtocol.CivUsbPortLink or CivProtocol.CivUsbPortUnlink)) return;
+            _usbPortSetting = v;
+            if (v == CivProtocol.CivUsbPortLink)
+                _logger.LogWarning("[CivRadioController] The IC-7300's CI-V USB Port is \"Link to [REMOTE]\". " +
+                                   "It needs \"Unlink from [REMOTE]\" and 115200 baud to send the scope over USB.");
+            else
+                _logger.LogInformation("[CivRadioController] The IC-7300's CI-V USB Port is \"Unlink from [REMOTE]\".");
         }
 
         /// <summary>
