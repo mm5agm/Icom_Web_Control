@@ -97,7 +97,50 @@ public class VoiceMhzMigrationTests
     }
 
     [Fact]
-    public void Shipped_defaults_are_v13() =>
-        Assert.Equal(13, VoicePhraseStore.BuildDefaults().Version);
+    public void Shipped_defaults_are_v17() =>
+        Assert.Equal(17, VoicePhraseStore.BuildDefaults().Version);
+
+    [Fact]
+    public void V14_drops_oh_unless_it_is_the_only_zero()
+    {
+        var config = VoicePhraseStore.BuildDefaults();
+        config.SetFrequency.FracDigits = ["zero", "oh", "one"];
+        VoicePhraseStore.MigrateToV14(config);
+        Assert.Equal(14, config.Version);
+        Assert.Equal(["zero", "one"], config.SetFrequency.FracDigits);
+
+        config.SetFrequency.FracDigits = ["oh", "one"];
+        VoicePhraseStore.MigrateToV14(config);
+        Assert.Contains("oh", config.SetFrequency.FracDigits);
+    }
+
+    [Fact]
+    public void V15_drops_mega_hertz_unless_it_is_the_only_word()
+    {
+        var config = VoicePhraseStore.BuildDefaults();
+        config.SetFrequency.Megahertz = ["megahertz", "mega hertz"];
+        VoicePhraseStore.MigrateToV15(config);
+        Assert.Equal(15, config.Version);
+        Assert.Equal(["megahertz"], config.SetFrequency.Megahertz);
+
+        config.SetFrequency.Megahertz = ["mega hertz"];
+        VoicePhraseStore.MigrateToV15(config);
+        Assert.Equal(["mega hertz"], config.SetFrequency.Megahertz);
+    }
+
+    [Fact]
+    public void V16_adds_every_mode_and_v17_the_vhf_bands()
+    {
+        var config = VoicePhraseStore.BuildDefaults();
+        config.SetMode.Vocabulary = new() { ["USB"] = ["u s b"], ["CW-U"] = ["c w", "see double you"] };
+        config.SetBand.Vocabulary = new() { ["20"] = ["twenty metres"] };
+        VoicePhraseStore.MigrateToV16(config);
+        VoicePhraseStore.MigrateToV17(config);
+        Assert.Equal(17, config.Version);
+        foreach (var key in VoiceModeWords.Order) Assert.True(config.SetMode.Vocabulary.ContainsKey(key), key);
+        Assert.DoesNotContain("see double you", config.SetMode.Vocabulary["CW-U"]);
+        Assert.Contains("two metres", config.SetBand.Vocabulary["2"]);
+        Assert.Contains("seventy centimetres", config.SetBand.Vocabulary["70"]);
+    }
 }
 #endif
