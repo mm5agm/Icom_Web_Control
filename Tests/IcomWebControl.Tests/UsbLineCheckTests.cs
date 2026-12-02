@@ -160,7 +160,8 @@ public class UsbLineCheckTests
 
         Assert.True(await controller.ConnectAsync());
 
-        Assert.Equal(new[] { 78, 79, 80 }, radio.MenuItemsRead);
+        // 74 is the CI-V USB Port read, after the line check (Ic7300UsbPortTests).
+        Assert.Equal(new[] { 78, 79, 80, 74 }, radio.MenuItemsRead);
     }
 
     [Theory]
