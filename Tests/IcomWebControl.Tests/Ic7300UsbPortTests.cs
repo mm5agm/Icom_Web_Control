@@ -7,7 +7,6 @@ namespace IcomWebControl.Tests;
 /// The original IC-7300 only streams its scope over USB when CI-V USB Port is
 /// "Unlink from [REMOTE]" (and at 115200 baud). IWC reads that setting at
 /// connect (1A 05 00 74, read only) so a refused scope can name the cause.
-/// Suggested by Paul VK2AHB (IWC D#51).
 /// </summary>
 public class Ic7300UsbPortTests
 {

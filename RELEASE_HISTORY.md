@@ -12,6 +12,22 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre1 (2026-12-02)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Original IC-7300: IWC checks the CI-V USB Port setting.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#157-i-have-the-original-ic-7300-not-the-mkii--what-do-i-need-to-set-differently))
+  - Each time it connects to an original IC-7300, IWC reads the radio's **CI-V USB Port** setting. It only reads it: the radio doesn't let it be changed over CI-V.
+  - If the radio won't send the band scope and the setting is **Link to [REMOTE]**, the spectrum panel now says exactly that, instead of a list of things to check: set **Unlink from [REMOTE]** first, then **CI-V USB Baud Rate** to 115200, then 115200 in Settings.
+  - It can't help when the baud rates don't match at all, because then the radio doesn't answer anything.
+  - The MkII and the other radios aren't affected.
+- **Voice control: 2 m and 70 cm, and MHz digit by digit.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#17-voice-control))
+  - On radios that have them, such as the IC-9700, you can now say frequencies from 144 to 148 MHz and 430 to 450 MHz: "one four four", "one forty four" or "one hundred and forty four".
+  - Whole megahertz can be said digit by digit on any band: "tune to one four point zero seven four" works as well as "tune to fourteen point zero seven four".
+  - A voice pack saved by an older version gets the new words when IWC loads it. Your own words are kept.
+
+---
+
 ### v1.7.0 (2026-12-01)
 
 > **A full release.** Download `Icom_Web_Control_Setup.exe` below and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.7.0 pre-releases, whose notes are below this entry. Like v1.6.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.
