@@ -335,7 +335,7 @@ namespace Icom_Web_Control.Services.Civ
         // CI-V USB Port setting, 00 = Link to [REMOTE], 01 = Unlink from
         // [REMOTE]. The manual marks it read only, so IWC can check it but never
         // change it. The MkII numbers its SET menu differently, so this is never
-        // sent to one. Suggested by Paul VK2AHB (IWC D#51).
+        // sent to one.
         public const byte MenuHiCivUsbPort = 0x00;
         public const byte MenuLoCivUsbPort = 0x74; // 1A 05 00 74
         public const int  CivUsbPortLink   = 0;
