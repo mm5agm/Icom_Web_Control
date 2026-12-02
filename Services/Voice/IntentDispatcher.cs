@@ -186,6 +186,8 @@ namespace Icom_Web_Control.Services.Voice
             [10]  = 28_074_000,
             [6]   = 50_313_000,
             [4]   = 70_154_000,
+            [2]   = 144_174_000,
+            [70]  = 432_174_000,   // 70 cm
         };
 
         private async Task<DispatchResult> SetBandAsync(
@@ -196,10 +198,17 @@ namespace Icom_Web_Control.Services.Voice
                 _logger.LogWarning("[Voice] SetBand missing/invalid metres parameter");
                 return new DispatchResult(false, "Change band");
             }
-            var phrase = $"Move to {metres} metres";
+            var phrase = $"Move to {VoiceBandWords.Spoken(metres)}";
             if (!BandDefaultsHz.TryGetValue(metres, out var hz))
             {
                 _logger.LogWarning("[Voice] SetBand: no default frequency for {Metres}m", metres);
+                return new DispatchResult(false, phrase);
+            }
+            // Only a band the radio has: 2 m and 70 cm on the IC-7100 and IC-9700,
+            // HF on the IC-7300 and IC-7100. The same check as SetFrequency.
+            if (!RadioProfile.OrDefault(_radio.ModelId).CanTune(hz))
+            {
+                _logger.LogWarning("[Voice] SetBand: {Band} is not on this radio", VoiceBandWords.Name(metres.ToString()));
                 return new DispatchResult(false, phrase);
             }
             // Icom: set the band-default frequency through the CI-V seam, exactly

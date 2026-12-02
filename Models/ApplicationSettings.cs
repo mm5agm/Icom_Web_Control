@@ -517,6 +517,12 @@
         // sighted operator can send confirmations to their own speakers/headset
         // while the Windows default stays pointed at WSJT-X, rig audio, etc.
         public string VoiceOutputDeviceName { get; set; } = "";
+
+        // Voice Setup page (docs/design/voice-setup-tiles.md §2 in Yaesu Web
+        // Control): how many word tiles across and down, each 1 to 6. 3 x 3
+        // gives big tiles for a switch or eye-gaze user; 5 x 5 suits a big monitor.
+        public int VoiceSetupGridColumns { get; set; } = 3;
+        public int VoiceSetupGridRows { get; set; } = 3;
     }
 
     public class RadioState

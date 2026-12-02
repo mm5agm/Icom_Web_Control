@@ -120,6 +120,18 @@ namespace Icom_Web_Control.Services.Voice
                 // Version 13 added 2 m and 70 cm, and digit-by-digit whole MHz.
                 if (config.Version < 13)
                     MigrateToV13(config);
+                // Version 14 took "oh" out of the decimal digits.
+                if (config.Version < 14)
+                    MigrateToV14(config);
+                // Version 15 took "mega hertz" out: it's the same sound as "megahertz".
+                if (config.Version < 15)
+                    MigrateToV15(config);
+                // Version 16 has every dropdown mode, "ritty", no "see double you".
+                if (config.Version < 16)
+                    MigrateToV16(config);
+                // Version 17 added 2 m and 70 cm band words.
+                if (config.Version < 17)
+                    MigrateToV17(config);
                 return config;
             }
             catch
@@ -495,9 +507,61 @@ namespace Icom_Web_Control.Services.Voice
             config.Version = 13;
         }
 
+        /// <summary>
+        /// Version 14: "oh" leaves the decimal digits. The recogniser took "two"
+        /// for "oh" (Voice Setup in Yaesu Web Control, 2026-12-02), so it set a 0
+        /// where the user said a 2. "zero" stays. A pack where "oh" was the only
+        /// word for 0 keeps it, because taking it out would leave no way to say a 0.
+        /// </summary>
+        public static void MigrateToV14(VoicePhrasesConfig config)
+        {
+            var digits = config.SetFrequency?.FracDigits;
+            if (digits != null && digits.Any(w => string.Equals(w?.Trim(), "zero", StringComparison.OrdinalIgnoreCase)))
+                digits.RemoveAll(w => string.Equals(w?.Trim(), "oh", StringComparison.OrdinalIgnoreCase));
+            config.Version = 14;
+        }
+
+        /// <summary>
+        /// Version 15: "mega hertz" leaves the megahertz words. It sounds the same
+        /// as "megahertz", so it only gave Voice Setup a second tile for the same
+        /// word. A pack where it was the only megahertz word keeps it.
+        /// </summary>
+        public static void MigrateToV15(VoicePhrasesConfig config)
+        {
+            var words = config.SetFrequency?.Megahertz;
+            if (words != null && words.Any(w => string.Equals(w?.Trim(), "megahertz", StringComparison.OrdinalIgnoreCase)))
+                words.RemoveAll(w => string.Equals(w?.Trim(), "mega hertz", StringComparison.OrdinalIgnoreCase));
+            config.Version = 15;
+        }
+
+        /// <summary>
+        /// Version 16: every mode in the mode dropdown, "ritty" for RTTY, and no
+        /// "see double you". English packs only: see
+        /// <see cref="VoiceModeWords.AddToEnglishPack"/>.
+        /// </summary>
+        public static void MigrateToV16(VoicePhrasesConfig config)
+        {
+            if (config.SetMode?.Vocabulary != null)
+                VoiceModeWords.AddToEnglishPack(config.SetMode.Vocabulary);
+            config.Version = 16;
+        }
+
+        /// <summary>
+        /// Version 17: "two metres" and "seventy centimetres" band words. English
+        /// packs only: see <see cref="VoiceBandWords.AddToEnglishPack"/>.
+        /// </summary>
+        public static void MigrateToV17(VoicePhrasesConfig config)
+        {
+            if (config.SetBand?.Vocabulary != null)
+                VoiceBandWords.AddToEnglishPack(config.SetBand.Vocabulary);
+            config.Version = 17;
+        }
+
         public static VoicePhrasesConfig BuildDefaults() => new()
         {
-            Version = 13, // 13: 2 m, 70 cm and digit-by-digit whole MHz
+            // 13: 2 m, 70 cm and digit-by-digit whole MHz. 14: no "oh".
+            // 15: no "mega hertz". 16: every dropdown mode, "ritty". 17: 2 m and 70 cm band words.
+            Version = 17,
             SimpleCommands = new()
             {
                 ["SwapVFO"]          = ["swap v f o", "swap v f os", "swap a and b", "swap a b", "switch v f o", "switch a and b"],
@@ -525,17 +589,8 @@ namespace Icom_Web_Control.Services.Voice
             SetMode = new()
             {
                 Triggers   = ["mode", "set mode"],
-                Vocabulary = new()
-                {
-                    ["USB"]    = ["u s b", "upper sideband"],
-                    ["LSB"]    = ["l s b", "lower sideband"],
-                    ["CW-U"]   = ["c w", "see double you"],
-                    ["AM"]     = ["a m"],
-                    ["FM"]     = ["f m"],
-                    ["DATA-U"] = ["data", "digital"],
-                    ["DATA-L"] = ["data l"],
-                    ["RTTY-L"] = ["r t t y"],
-                },
+                // Every mode in the mode dropdown: see VoiceModeWords.
+                Vocabulary = VoiceModeWords.Defaults(),
             },
             SetBand = new()
             {
@@ -554,6 +609,8 @@ namespace Icom_Web_Control.Services.Voice
                     ["10"]  = ["ten metres"],
                     ["6"]   = ["six metres"],
                     ["4"]   = ["four metres"],
+                    ["2"]   = ["two metres"],
+                    ["70"]  = ["seventy centimetres"],
                 },
             },
             // Macro payloads are CI-V command bodies in hex, ';'-separated —
@@ -712,9 +769,9 @@ namespace Icom_Web_Control.Services.Voice
             SetFrequency = new()
             {
                 Triggers   = ["tune to", "set frequency to", "set the frequency to", "tune tae"],
-                Megahertz  = ["megahertz", "mega hertz"],
+                Megahertz  = ["megahertz"],
                 Point      = ["point"],
-                FracDigits = ["zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+                FracDigits = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
                 Mhz        = VoiceMhzWords.Defaults(),
             },
         };
