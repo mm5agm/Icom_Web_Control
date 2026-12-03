@@ -26,6 +26,8 @@ namespace Icom_Web_Control.Models
             new Group("Receive", new[]
             {
                 new Page("Spot Map", "/spot-map", "bi-globe-europe-africa"),
+                new Page("Propagation", "/propagation", "bi-brightness-high"),
+                new Page("Callsign Lookup", "/lookup", "bi-person-vcard"),
             }),
             new Group("CW", new[]
             {
