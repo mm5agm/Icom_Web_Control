@@ -4543,6 +4543,8 @@ Voice messages kept on this computer and sent at a click: CQ calls, your call si
 
 The IC-7300's own voice memories need the radio's front panel to record. These are recorded with a microphone on a computer, not the radio's microphone, and IWC holds up to 50 of them, up to 60 seconds each. The microphone can be on the computer or tablet you're operating from, so you can record messages when operating remotely.
 
+To keep messages in the radio, record them on the radio with its microphone. The messages here stay on the PC and can't be copied into the radio.
+
 Open it with **Voice Keyer** in the Classic top bar. It opens in a window of its own. The address is `/pc-voice-keyer`.
 
 > **New, and still being tested.** Try it into a dummy load first.
