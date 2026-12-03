@@ -5,10 +5,11 @@
 // Voice messages kept as .wav files on the PC. Pressing a message TRANSMITS
 // it: the app keys the radio and plays the sound to the radio's USB sound
 // device. Nothing plays by itself: only a click on a message button sends
-// one. STOP and Esc always stop. Recording uses a PC microphone and never
-// transmits; a level bar shows the mic while recording.
+// one. STOP and Esc always stop. Recording never transmits: it uses the
+// microphone of the computer the browser is on (so it works remotely), or one
+// on the shack PC; a level bar shows the mic while recording.
 
-import { statusWords, secondsText, levelNote, meter, recordClock } from './pc-voice-keyer-data.js';
+import { statusWords, secondsText, levelNote, meter, recordClock, peakOf, encodeWav, defaultSource } from './pc-voice-keyer-data.js';
 
 const CSS = `
 :root { color-scheme: dark; }
@@ -58,32 +59,44 @@ function el(tag, attrs = {}, ...kids) {
 
 /**
  * Draws the PC voice keyer into root.
- * options.api  base of the app's API ('/api/pc-voice-keyer')
+ * options.api      base of the app's API ('/api/pc-voice-keyer')
  * options.modHelp  one line on setting the radio to take audio from USB
+ * options.app      the app's short name, for the words ('IWC', 'YWC')
  */
-export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHelp = '' } = {}) {
+export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHelp = '', app = 'the app' } = {}) {
     document.head.append(el('style', { text: CSS }));
 
-    const state = el('div', { class: 'state', role: 'status', 'aria-live': 'polite', text: 'Connecting…' });
+    const browserCanRecord = !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    const SOURCE_KEY = 'pcvk.recordSource';
+    const BROWSER_MIC_KEY = 'pcvk.browserMic';
+    let source = defaultSource(localStorage.getItem(SOURCE_KEY), browserCanRecord);
+
+    const state = el('div', { class: 'state', role: 'status', 'aria-live': 'polite', text: 'Connecting\u2026' });
     const list = el('div', { class: 'list', id: 'pvkList' });
     const stop = el('button', { class: 'stop', type: 'button', id: 'pvkStop', text: 'STOP  (Esc)' });
     const err = el('div', { class: 'err', role: 'alert' });
 
+    const srcBrowser = el('input', { type: 'radio', name: 'pvkSource', id: 'pvkSrcBrowser', value: 'browser', disabled: !browserCanRecord });
+    const srcPc = el('input', { type: 'radio', name: 'pvkSource', id: 'pvkSrcPc', value: 'pc' });
+    const srcNote = el('div', { class: 'foot', id: 'pvkSrcNote' });
+    const browserMic = el('select', { id: 'pvkBrowserMic', 'aria-label': 'Microphone on this computer' },
+        el('option', { value: '', text: 'Default microphone' }));
     const recName = el('input', { id: 'pvkRecName', maxlength: '32', placeholder: 'name for the new message', 'aria-label': 'Name for the new message' });
-    const recBtn = el('button', { type: 'button', class: 'rec', id: 'pvkRec', text: '● RECORD' });
+    const recBtn = el('button', { type: 'button', class: 'rec', id: 'pvkRec', text: '\u25cf RECORD' });
     const fill = el('i');
     const bar = el('div', { class: 'bar quiet', id: 'pvkLevel', 'aria-hidden': 'true' }, fill);
     const clock = el('span', { id: 'pvkClock', text: '' });
     const importFile = el('input', { type: 'file', id: 'pvkImportFile', accept: '.wav,audio/wav', 'aria-label': 'A .wav file to add' });
     const importBtn = el('button', { type: 'button', class: 'small', id: 'pvkImport', text: 'Add .wav file' });
 
-    const micSel = el('select', { id: 'pvkMic', 'aria-label': 'PC microphone' });
+    const micSel = el('select', { id: 'pvkMic', 'aria-label': 'Microphone on the shack PC' });
     const outSel = el('select', { id: 'pvkOut', 'aria-label': 'Radio USB sound device' });
     const devSave = el('button', { type: 'button', class: 'small', id: 'pvkDevSave', text: 'Save' });
     const devNote = el('span', { class: 'foot', id: 'pvkDevNote' });
+    const browserMicLine = el('label', { class: 'line' }, el('span', { text: 'Microphone here' }), browserMic);
 
     root.append(el('div', { class: 'pvk' },
-        el('h1', { text: 'PC voice keyer' }),
+        el('h1', { text: 'Voice keyer' }),
         state,
         el('h2', { text: 'Messages' }),
         list,
@@ -91,23 +104,30 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
         err,
         el('h2', { text: 'Record a new message' }),
         el('div', { class: 'recbox' },
+            el('div', { class: 'line' },
+                el('label', { class: 'line' }, srcBrowser, el('span', { text: 'With this computer\u2019s microphone' })),
+                el('label', { class: 'line' }, srcPc, el('span', { text: 'With the shack PC\u2019s microphone' }))),
+            srcNote,
+            browserMicLine,
             el('div', { class: 'line' }, recName, recBtn),
             el('div', { class: 'line' }, el('span', { text: 'Mic' }), bar, clock),
             el('div', { class: 'line' }, importFile, importBtn)),
-        el('h2', { text: 'Sound devices' }),
+        el('h2', { text: 'Shack PC sound devices' }),
         el('div', { class: 'recbox' },
-            el('label', { class: 'line' }, el('span', { text: 'Record from' }), micSel),
+            el('label', { class: 'line' }, el('span', { text: 'Shack PC microphone' }), micSel),
             el('label', { class: 'line' }, el('span', { text: 'Play to (the radio)' }), outSel),
             el('div', { class: 'line' }, devSave, devNote)),
         el('p', { class: 'foot', text:
-            'Each message button TRANSMITS: the app keys the radio and plays the message to the radio’s USB sound device. ' +
-            'Messages play only in LSB, USB, AM or FM. Recording uses the PC microphone and does not transmit. ' +
+            `Each message button TRANSMITS: ${app} keys the radio and plays the message to the radio\u2019s USB sound device on the shack PC. ` +
+            'Messages play only in LSB, USB, AM or FM. Recording does not transmit. ' +
             'Every message is levelled to the same peak when it is saved. ' + modHelp })));
 
     let last = null;
     let timer = 0;
     let rows = '';
     const sure = new Set();
+    // A recording made in this browser: the server knows nothing of it until it is sent.
+    let brec = null;
 
     const json = async (url, init) => {
         const r = await fetch(url, init);
@@ -117,6 +137,99 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     };
     const post = (path, body) => json(`${api}/${path}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+
+    function showSource() {
+        srcBrowser.checked = source === 'browser';
+        srcPc.checked = source === 'pc';
+        browserMicLine.style.display = source === 'browser' ? '' : 'none';
+        srcNote.textContent = !browserCanRecord
+            ? `This browser can only use a microphone over HTTPS, or on the shack PC itself. To record from here, open ${app} by its https:// address.`
+            : source === 'browser'
+                ? 'Records with the microphone of the computer or tablet this page is open on, then sends it to the shack PC. Use this when operating remotely.'
+                : 'Records with the microphone chosen under Shack PC sound devices.';
+    }
+    for (const r of [srcBrowser, srcPc]) {
+        r.addEventListener('change', () => {
+            if (!r.checked || brec || (last && last.recording)) { showSource(); return; }
+            source = r.value;
+            localStorage.setItem(SOURCE_KEY, source);
+            showSource();
+            if (source === 'browser') listBrowserMics();
+        });
+    }
+
+    /** Microphones in this browser, once it has been allowed to use one (before that it hides their names). */
+    async function listBrowserMics() {
+        if (!browserCanRecord) return;
+        try {
+            const all = await navigator.mediaDevices.enumerateDevices();
+            // The radio's USB Audio CODEC is its receiver, not a microphone.
+            const mics = all.filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default'
+                && d.deviceId !== 'communications' && !/USB Audio CODEC/i.test(d.label));
+            const saved = localStorage.getItem(BROWSER_MIC_KEY) || '';
+            browserMic.replaceChildren(el('option', { value: '', text: 'Default microphone' }),
+                ...mics.map((d, i) => el('option', { value: d.deviceId, text: d.label || `Microphone ${i + 1}` })));
+            browserMic.value = mics.some(d => d.deviceId === saved) ? saved : '';
+        } catch { /* keeps the default */ }
+    }
+    browserMic.addEventListener('change', () => localStorage.setItem(BROWSER_MIC_KEY, browserMic.value));
+
+    async function startBrowserRecording() {
+        if (last && (last.playing || last.transmitting)) { err.textContent = 'Wait until the radio stops transmitting.'; return; }
+        if (last && last.messages.length >= last.maxMessages) { err.textContent = 'The list is full. Delete a message first.'; return; }
+        const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
+        if (browserMic.value) audio.deviceId = { exact: browserMic.value };
+        let stream;
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio }); }
+        catch (e) {
+            err.textContent = e && e.name === 'NotAllowedError'
+                ? 'The browser was not allowed to use the microphone. Allow it in the address bar and press RECORD again.'
+                : 'No microphone found on this computer.';
+            return;
+        }
+        const ctx = new AudioContext();
+        const input = ctx.createMediaStreamSource(stream);
+        const proc = ctx.createScriptProcessor(4096, 1, 1);
+        const rec = { stream, ctx, input, proc, blocks: [], level: 0, started: performance.now(), samples: 0, max: 0, rate: ctx.sampleRate };
+        rec.max = Math.round(((last && last.maxSeconds) || 60) * ctx.sampleRate);
+        proc.onaudioprocess = e => {
+            const d = e.inputBuffer.getChannelData(0);
+            const room = rec.max - rec.samples;
+            if (room <= 0) return;
+            const block = new Float32Array(room < d.length ? d.subarray(0, room) : d);
+            rec.blocks.push(block);
+            rec.samples += block.length;
+            rec.level = peakOf(block);
+            if (rec.samples >= rec.max) halt();
+        };
+        input.connect(proc);
+        proc.connect(ctx.destination);   // silent: the processor writes nothing to its output
+        brec = rec;
+        listBrowserMics();               // the names show once the browser has been allowed
+        show(last);
+        poll();
+    }
+
+    function closeBrowserRecording(rec) {
+        try { rec.proc.disconnect(); rec.input.disconnect(); } catch { }
+        rec.stream.getTracks().forEach(t => t.stop());
+        rec.ctx.close().catch(() => { });
+    }
+
+    async function finishBrowserRecording() {
+        const rec = brec;
+        brec = null;
+        closeBrowserRecording(rec);
+        if (rec.samples < rec.rate * 0.3) { show(last); return; }   // too short to be speech
+        const form = new FormData();
+        form.append('file', new Blob([encodeWav(rec.blocks, rec.rate)], { type: 'audio/wav' }), 'browser-recording.wav');
+        form.append('name', recName.value);
+        form.append('source', 'browser');
+        state.textContent = 'Sending the recording to the shack PC\u2026';
+        try { await json(`${api}/import`, { method: 'POST', body: form }); recName.value = ''; }
+        catch (e) { err.textContent = e.message; }
+        rows = ''; poll();
+    }
 
     function buildRows(s) {
         list.replaceChildren();
@@ -155,55 +268,69 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
 
     function show(s) {
         last = s;
-        state.textContent = statusWords(s);
+        const recording = !!brec || !!(s && s.recording);
+        state.textContent = brec
+            ? 'Recording in this browser \u00b7 speak into the microphone \u00b7 press STOP to keep it (does not transmit)'
+            : statusWords(s);
         state.classList.toggle('tx', !!(s && (s.playing || s.transmitting)));
-        state.classList.toggle('rec', !!(s && s.recording));
+        state.classList.toggle('rec', recording);
         if (!s) return;
         const key = JSON.stringify(s.messages);
         if (key !== rows) { rows = key; buildRows(s); }
-        const busy = !!(s.playing || s.recording);
+        const busy = !!(s.playing || recording);
         list.querySelectorAll('button.play').forEach(b => {
             b.disabled = !s.ready || busy;
             b.classList.toggle('on', b.dataset.id === s.playing);
         });
-        recBtn.disabled = !!s.playing || s.transmitting || (!s.recording && s.messages.length >= s.maxMessages);
-        recBtn.classList.toggle('on', !!s.recording);
-        recBtn.textContent = s.recording ? '■ STOP AND KEEP' : '● RECORD';
+        recBtn.disabled = !!s.playing || s.transmitting || (!recording && s.messages.length >= s.maxMessages)
+            || (!recording && source === 'browser' && !browserCanRecord);
+        recBtn.classList.toggle('on', recording);
+        recBtn.textContent = recording ? '\u25a0 STOP AND KEEP' : '\u25cf RECORD';
         importBtn.disabled = busy;
-        const m = meter(s.recording ? s.recordLevel : 0);
+        srcBrowser.disabled = !browserCanRecord || recording;
+        srcPc.disabled = recording;
+        const m = meter(brec ? brec.level : s.recording ? s.recordLevel : 0);
         fill.style.width = `${m.pct}%`;
         bar.classList.toggle('hot', m.hot);
         bar.classList.toggle('quiet', m.quiet);
-        clock.textContent = s.recording ? recordClock(s.recordSeconds, s.maxSeconds) : '';
+        clock.textContent = brec
+            ? recordClock(brec.samples / brec.rate, s.maxSeconds)
+            : s.recording ? recordClock(s.recordSeconds, s.maxSeconds) : '';
     }
 
     async function poll() {
         clearTimeout(timer);
         try { show(await json(`${api}/status`)); } catch { show(null); }
         // Fast while recording or playing, for the level bar and the button lights.
-        timer = setTimeout(poll, last && (last.recording || last.playing || last.transmitting) ? 100 : 1000);
+        timer = setTimeout(poll, brec || (last && (last.recording || last.playing || last.transmitting)) ? 100 : 1000);
     }
 
     async function playMsg(id) {
-        if (!last || !last.ready) return;
+        if (!last || !last.ready || brec) return;
         err.textContent = '';
         try { await post('play', { id }); } catch (e) { err.textContent = e.message; }
         poll();
     }
 
+    /** STOP and Esc: stop a message (unkeys), or stop and keep a recording. */
     async function halt() {
         err.textContent = '';
         try {
-            if (last && last.recording) await post('record/stop', { name: recName.value });
-            else await post('stop');
-            recName.value = last && last.recording ? '' : recName.value;
+            if (brec) return finishBrowserRecording();
+            if (last && last.recording) {
+                await post('record/stop', { name: recName.value });
+                recName.value = '';
+            } else {
+                await post('stop');
+            }
         } catch (e) { err.textContent = e.message; }
         rows = ''; poll();
     }
 
     recBtn.addEventListener('click', async () => {
         err.textContent = '';
-        if (last && last.recording) return halt();
+        if (brec || (last && last.recording)) return halt();
+        if (source === 'browser') return startBrowserRecording();
         try { await post('record'); } catch (e) { err.textContent = e.message; }
         poll();
     });
@@ -223,13 +350,16 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     async function loadDevices() {
         try {
             const d = await json(`${api}/devices`);
-            micSel.replaceChildren(el('option', { value: '', text: 'Windows default microphone' }),
+            micSel.replaceChildren(el('option', { value: '', text: 'First microphone found' }),
                 ...d.inputs.map(n => el('option', { value: n, text: n })));
             outSel.replaceChildren(el('option', { value: '', text: 'Find the USB Audio CODEC' }),
                 ...d.outputs.map(n => el('option', { value: n, text: n })));
             micSel.value = d.inputs.includes(d.input) ? d.input : '';
             outSel.value = d.outputs.includes(d.output) ? d.output : '';
-            devNote.textContent = d.outputInUse ? `Playing to: ${d.outputInUse}` : 'No radio USB sound device found.';
+            devNote.textContent = [
+                d.inputInUse ? `Recording from: ${d.inputInUse}` : 'No microphone on the shack PC (the radio\u2019s USB Audio CODEC is not offered: it is the receiver).',
+                d.outputInUse ? `Playing to: ${d.outputInUse}` : 'No radio USB sound device found.',
+            ].join(' \u00b7 ');
         } catch (e) { devNote.textContent = e.message; }
     }
 
@@ -241,7 +371,11 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
 
     stop.addEventListener('click', halt);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); halt(); } });
+    // Never leave the microphone open when the page goes away.
+    window.addEventListener('pagehide', () => { if (brec) { closeBrowserRecording(brec); brec = null; } });
 
+    showSource();
+    if (source === 'browser') listBrowserMics();
     loadDevices();
     poll();
 }

@@ -87,12 +87,14 @@ namespace Icom_Web_Control.Controllers
 
         [HttpPost("import")]
         [RequestSizeLimit(MaxImportBytes)]
-        public IActionResult Import(IFormFile? file, [FromForm] string? name)
+        public IActionResult Import(IFormFile? file, [FromForm] string? name, [FromForm] string? source)
         {
             if (file is null || file.Length == 0) return BadRequest(new { error = "Choose a .wav file." });
             if (file.Length > MaxImportBytes) return BadRequest(new { error = "That file is too big." });
             using var stream = file.OpenReadStream();
-            var (m, error) = _keyer.Import(stream, string.IsNullOrWhiteSpace(name) ? Path.GetFileNameWithoutExtension(file.FileName) : name);
+            // A browser recording with no name gets "Message n"; an added file, its file name.
+            var fallback = source == "browser" ? null : Path.GetFileNameWithoutExtension(file.FileName);
+            var (m, error) = _keyer.Import(stream, string.IsNullOrWhiteSpace(name) ? fallback : name);
             return m is null ? BadRequest(new { error }) : Ok(new { id = m.Id, name = m.Name, seconds = m.Seconds });
         }
 
@@ -114,10 +116,11 @@ namespace Icom_Web_Control.Controllers
             var s = await _settings.GetSettingsAsync();
             return Ok(new
             {
-                inputs = _keyer.Audio.InputDevices(),
+                inputs = _keyer.Microphones(),
                 outputs = _keyer.Audio.OutputDevices(),
                 input = s.PcVoiceKeyerInputDeviceName,
                 output = s.PcVoiceKeyerOutputDeviceName,
+                inputInUse = await _keyer.MicrophoneAsync(),
                 outputInUse = await _keyer.OutputDeviceAsync(),
             });
         }
@@ -127,7 +130,7 @@ namespace Icom_Web_Control.Controllers
         {
             var input = request.Input?.Trim() ?? "";
             var output = request.Output?.Trim() ?? "";
-            if (input.Length > 0 && !_keyer.Audio.InputDevices().Contains(input, StringComparer.OrdinalIgnoreCase))
+            if (input.Length > 0 && !_keyer.Microphones().Contains(input, StringComparer.OrdinalIgnoreCase))
                 return BadRequest(new { error = "No such microphone." });
             if (output.Length > 0 && !_keyer.Audio.OutputDevices().Contains(output, StringComparer.OrdinalIgnoreCase))
                 return BadRequest(new { error = "No such sound device." });

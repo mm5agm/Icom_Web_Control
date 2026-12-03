@@ -74,6 +74,23 @@ namespace Icom_Web_Control.Services.VoiceKeyer
             return (vfo, mode, null);
         }
 
+        /// <summary>The name every Icom and Yaesu USB sound device carries. As an input it is the receiver, not a microphone.</summary>
+        public const string RadioCodec = "USB Audio CODEC";
+
+        /// <summary>Microphones on this PC, without the radio's USB Audio CODEC (that would record the band, not a voice).</summary>
+        public IReadOnlyList<string> Microphones() =>
+            _audio.InputDevices().Where(d => !d.Contains(RadioCodec, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        /// <summary>The microphone to record from: the saved one if it's present, else the first one that isn't the radio.</summary>
+        public async Task<string?> MicrophoneAsync()
+        {
+            var mics = Microphones();
+            var saved = (await _settings.GetSettingsAsync()).PcVoiceKeyerInputDeviceName?.Trim();
+            if (!string.IsNullOrEmpty(saved))
+                return mics.FirstOrDefault(d => string.Equals(d, saved, StringComparison.OrdinalIgnoreCase));
+            return mics.FirstOrDefault();
+        }
+
         /// <summary>The USB sound device messages play to: the saved one if it's present, else the first "USB Audio CODEC".</summary>
         public async Task<string?> OutputDeviceAsync()
         {
@@ -189,8 +206,10 @@ namespace Icom_Web_Control.Services.VoiceKeyer
                 if (_playingId is not null) return (false, 409, "A message is playing. Press STOP first.");
                 if (Recording) return (false, 409, "Already recording.");
                 if (_store.IsFull) return (false, 409, $"There are already {PcVoiceMessageStore.MaxMessages} messages. Delete one first.");
+                var input = await MicrophoneAsync();
+                if (input is null)
+                    return (false, 409, "No microphone found on this PC. The radio's USB Audio CODEC is its receiver, so it isn't offered. Plug in a microphone, or record in the browser.");
                 var (id, path) = _store.NewFile();
-                var input = (await _settings.GetSettingsAsync()).PcVoiceKeyerInputDeviceName;
                 var error = _audio.StartRecording(input, path);
                 if (error is not null) return (false, 500, error);
                 _recordingId = id;

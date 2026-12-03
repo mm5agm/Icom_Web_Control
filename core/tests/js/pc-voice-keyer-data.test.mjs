@@ -43,3 +43,27 @@ test('mic meter on a dB scale', () => {
     assert.equal(meter(5).pct, 100);
     assert.equal(meter('x').pct, 0);
 });
+
+import { peakOf, encodeWav, defaultSource } from '../../js/pcvoicekeyer/pc-voice-keyer-data.js';
+
+test('browser recording to a .wav', () => {
+    assert.equal(peakOf(new Float32Array([0.1, -0.5, 0.2])), 0.5);
+    assert.equal(peakOf([]), 0);
+    const wav = encodeWav([new Float32Array([0, 1]), new Float32Array([-1])], 44100);
+    const v = new DataView(wav.buffer);
+    assert.equal(wav.length, 44 + 6);
+    assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
+    assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
+    assert.equal(v.getUint16(22, true), 1);        // mono
+    assert.equal(v.getUint32(24, true), 44100);
+    assert.equal(v.getUint16(34, true), 16);
+    assert.equal(v.getUint32(40, true), 6);
+    assert.deepEqual([v.getInt16(44, true), v.getInt16(46, true), v.getInt16(48, true)], [0, 32767, -32768]);
+});
+
+test('where a message is recorded', () => {
+    assert.equal(defaultSource(null, true), 'browser');
+    assert.equal(defaultSource(null, false), 'pc');
+    assert.equal(defaultSource('pc', true), 'pc');
+    assert.equal(defaultSource('browser', false), 'pc');   // not HTTPS here, say
+});

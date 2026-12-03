@@ -4541,7 +4541,7 @@ If you change the addresses, generate the certificate again and restart.
 
 Voice messages kept on this computer and sent at a click: CQ calls, your call sign, a contest exchange. Each message is a .wav file. IWC keys the radio over CI-V and plays the message into the radio's USB sound device, and lets go of the key when the message ends.
 
-The IC-7300's own voice memories need the radio's front panel to record; these are recorded from the PC's microphone, and IWC holds up to 50 of them, up to 60 seconds each.
+The IC-7300's own voice memories need the radio's front panel to record. These are recorded with a microphone on a computer, not the radio's microphone, and IWC holds up to 50 of them, up to 60 seconds each. The microphone can be on the computer or tablet you're operating from, so you can record messages when operating remotely.
 
 Open it with **Voice Keyer** in the Classic top bar. It opens in a window of its own. The address is `/pc-voice-keyer`.
 
@@ -4555,10 +4555,20 @@ On an IC-7300, IC-7300MK2 and IC-9700, IWC reads DATA OFF MOD before every messa
 
 ### 22.2 Recording a message
 
-1. Under **Sound devices**, choose the microphone in **Record from**, and press **Save**. Leave it on *Windows default microphone* to use whatever Windows uses.
-2. Type a name for the message, such as *CQ contest*.
-3. Press **● RECORD** and speak. The **Mic** bar shows the level: it should reach about the middle on your loudest words and never turn red.
-4. Press **■ STOP AND KEEP**, or STOP, or Esc. Recording stops by itself after 60 seconds.
+First choose which microphone:
+
+- **With this computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
+- **With the shack PC's microphone** uses a microphone plugged into the PC IWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, IWC uses the first one it finds.
+
+The radio's **USB Audio CODEC** is never offered as a microphone, on either side: it is the radio's receiver, so it would record the band rather than your voice.
+
+A browser can only use a microphone over HTTPS, or on the shack PC itself (`http://localhost`). From another computer, open IWC by its `https://` address: setting that up is in [21.7](#217-https-for-a-browser-on-another-computer). Until then the page records with the shack PC's microphone.
+
+Then:
+
+1. Type a name for the message, such as *CQ contest*.
+2. Press **● RECORD** and speak. The **Mic** bar shows the level: it should reach about the middle on your loudest words and never turn red.
+3. Press **■ STOP AND KEEP**, or STOP, or Esc. Recording stops by itself after 60 seconds.
 
 Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so under its button: record it again.
 

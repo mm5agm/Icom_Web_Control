@@ -233,6 +233,32 @@ public class PcVoiceKeyerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TheRadiosCodecIsNeverOfferedAsAMicrophone()
+    {
+        Assert.Equal(new[] { "Microphone (Webcam)" }, _keyer.Microphones());
+        await RecordOne();
+        Assert.Equal("Microphone (Webcam)", _audio.RecordedFrom);
+    }
+
+    [Fact]
+    public async Task WithOnlyTheRadiosCodecThereIsNothingToRecordFrom()
+    {
+        _audio.Inputs = new[] { "Microphone (USB Audio CODEC)" };
+        var (ok, _, error) = await _keyer.StartRecordingAsync();
+        Assert.False(ok);
+        Assert.Contains("browser", error);
+        Assert.Null(_audio.RecordedFrom);
+    }
+
+    [Fact]
+    public async Task ASavedMicrophoneThatIsUnpluggedIsNotSwappedForAnother()
+    {
+        _settings.Settings.PcVoiceKeyerInputDeviceName = "Headset Microphone";
+        Assert.Null(await _keyer.MicrophoneAsync());
+        Assert.False((await _keyer.StartRecordingAsync()).Ok);
+    }
+
+    [Fact]
     public async Task AVeryShortRecordingIsNotKept()
     {
         _audio.NextSeconds = 0.1;
@@ -273,12 +299,14 @@ public class PcVoiceKeyerServiceTests : IDisposable
         public IReadOnlyList<string> Outputs = new[] { "Speakers (Realtek Audio)", "Speakers (USB Audio CODEC)" };
 
         public string? Unavailable => null;
-        public IReadOnlyList<string> InputDevices() => new[] { "Microphone (Webcam)" };
+        public IReadOnlyList<string> Inputs = new[] { "Microphone (2- USB Audio CODEC )", "Microphone (Webcam)" };
+        public string? RecordedFrom;
+        public IReadOnlyList<string> InputDevices() => Inputs;
         public IReadOnlyList<string> OutputDevices() => Outputs;
         public double RecordLevel => 0;
         public bool Recording => _recordPath is not null;
 
-        public string? StartRecording(string? inputDevice, string path) { _recordPath = path; return null; }
+        public string? StartRecording(string? inputDevice, string path) { RecordedFrom = inputDevice; _recordPath = path; return null; }
 
         public RecordedSound? StopRecording()
         {

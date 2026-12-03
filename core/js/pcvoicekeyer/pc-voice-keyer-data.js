@@ -44,3 +44,44 @@ export function recordClock(sofar, max) {
     const a = Math.max(0, Math.floor(Number(sofar) || 0));
     return `${a} s of ${Math.round(Number(max) || 60)}`;
 }
+
+/** Loudest sample in a block, 0-1. */
+export function peakOf(samples) {
+    let p = 0;
+    for (let i = 0; i < samples.length; i++) {
+        const a = Math.abs(samples[i]);
+        if (a > p) p = a;
+    }
+    return Math.min(1, p);
+}
+
+/**
+ * Blocks of float samples (-1..1) from the browser's microphone to a 16-bit
+ * mono .wav file. The app levels and resamples it when it saves it.
+ */
+export function encodeWav(blocks, sampleRate) {
+    const n = blocks.reduce((t, b) => t + b.length, 0);
+    const buf = new ArrayBuffer(44 + n * 2);
+    const v = new DataView(buf);
+    const text = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+    const rate = Math.round(sampleRate);
+    text(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); text(8, 'WAVE');
+    text(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    text(36, 'data'); v.setUint32(40, n * 2, true);
+    let at = 44;
+    for (const b of blocks) {
+        for (let i = 0; i < b.length; i++, at += 2) {
+            const s = Math.max(-1, Math.min(1, b[i]));
+            v.setInt16(at, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+    }
+    return new Uint8Array(buf);
+}
+
+/** Where a new message is recorded: in this browser if it can use a microphone here, else on the shack PC. */
+export function defaultSource(saved, browserCanRecord) {
+    if (saved === 'pc') return 'pc';
+    if (saved === 'browser' && browserCanRecord) return 'browser';
+    return browserCanRecord ? 'browser' : 'pc';
+}
