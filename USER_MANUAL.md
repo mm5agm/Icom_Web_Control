@@ -4557,10 +4557,10 @@ On an IC-7300, IC-7300MK2 and IC-9700, IWC reads DATA OFF MOD before every messa
 
 ### 22.2 Recording a message
 
-First choose which microphone:
+First choose which microphone, under **Setup** at the bottom of the page. Setup stays open or shut as you left it.
 
-- **With this computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
-- **With the shack PC's microphone** uses a microphone plugged into the PC IWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, IWC uses the first one it finds.
+- **This computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
+- **The shack PC's microphone** uses a microphone plugged into the PC IWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, IWC uses the first one it finds.
 
 The radio's **USB Audio CODEC** is never offered as a microphone, on either side: it is the radio's receiver, so it would record the band rather than your voice.
 
@@ -4569,20 +4569,20 @@ A browser can only use a microphone over HTTPS, or on the shack PC itself (`http
 Then:
 
 1. Type a name for the message, up to 15 characters, such as *CQ contest*.
-2. Press **● RECORD (after the beep)**. Wait for the short beep, then speak: recording starts just after the beep, so the beep isn't in the message, and you don't need to key the microphone. The **Mic** bar shows the level: it should reach about the middle on your loudest words and never turn red.
-3. Press **■ STOP AND KEEP**, or STOP, or Esc. Recording stops by itself after 60 seconds.
+2. Press **● Record (after the beep)**. Wait for the short beep, then speak: recording starts just after the beep, so the beep isn't in the message, and you don't need to key the microphone. The level bar beside **■ Stop** shows the level: it should reach about the middle on your loudest words and never turn red.
+3. Press **■ Stop and keep**, or **■ Stop**, or Esc. Recording stops by itself after 60 seconds.
 
 Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so on its button: record it again.
 
-To use a recording you already have, choose it with **Add .wav file** (mono or stereo, any sample rate, up to 60 seconds).
+To use a recording you already have, type a name, then choose the file under **Setup**, **Add a .wav file**, and press **Add .wav file** (mono or stereo, any sample rate, up to 60 seconds).
 
-The messages are buttons, 5 to a row, each with its number, name and length. STOP and the status line stay at the top while you scroll; recording and the sound devices are on the right. To rename or delete, tick **Edit names / delete** above the messages: a name box and **Delete** appear under each button. **Delete** asks *Sure?* first: press it again within four seconds. Untick it to put them away.
+The messages are buttons, 5 to a row, each with its number, name and length. The Name box, **● Record** and **■ Stop** sit in one row above them and stay at the top while you scroll. A small label beside them appears only while a message is sending or recording, or when a message can't be sent, for example when the radio is in CW. To rename or delete, tick **Edit names / delete** above the messages: a name box and **Delete** appear under each button. **Delete** asks *Sure?* first: press it again within four seconds. Untick it to put them away.
 
 ### 22.3 Sending a message
 
-Press the message's button. IWC keys the radio, waits 150 ms, and plays the message. The button and the status line turn red while it transmits.
+Press the message's button. IWC keys the radio, waits 150 ms, and plays the message. The button turns red and **■ Stop** lights up while it transmits.
 
-- **STOP** (or Esc) stops it and unkeys at once.
+- **■ Stop** (or Esc) stops it and unkeys at once.
 - The radio is unkeyed when the message ends, if the sound fails, after the message's length plus 3 seconds whatever happens, and when IWC closes.
 - Only one message plays at a time.
 
@@ -4593,7 +4593,7 @@ IWC won't transmit a message when:
 - no radio sound device is found: IWC never plays a message to the PC's speakers;
 - DATA OFF MOD does not include USB.
 
-The status line says which one.
+A yellow label beside **■ Stop** says which one.
 
 ### 22.4 The sound device
 
