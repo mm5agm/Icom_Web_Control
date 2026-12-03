@@ -128,6 +128,34 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     const sure = new Set();
     // A recording made in this browser: the server knows nothing of it until it is sent.
     let brec = null;
+    // True from the RECORD press until the beep has finished and recording starts.
+    let arming = false;
+
+    /** A short beep in this browser; resolves just after it ends, so the beep isn't recorded. */
+    function beep(ctx) {
+        return new Promise(resolve => {
+            let c = ctx;
+            try { c = c || new AudioContext(); } catch { resolve(); return; }
+            const o = c.createOscillator();
+            const g = c.createGain();
+            o.frequency.value = 880;
+            g.gain.value = 0.25;
+            o.connect(g);
+            g.connect(c.destination);
+            let finished = false;
+            const done = () => {
+                if (finished) return;
+                finished = true;
+                if (!ctx) c.close().catch(() => { });
+                setTimeout(resolve, 120);
+            };
+            o.onended = done;
+            const t = c.currentTime;
+            o.start(t);
+            o.stop(t + 0.18);
+            setTimeout(done, 1500);   // a suspended context never ends it
+        });
+    }
 
     const json = async (url, init) => {
         const r = await fetch(url, init);
@@ -165,7 +193,7 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
             const all = await navigator.mediaDevices.enumerateDevices();
             // The radio's USB Audio CODEC is its receiver, not a microphone.
             const mics = all.filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default'
-                && d.deviceId !== 'communications' && !/USB Audio CODEC/i.test(d.label));
+                && d.deviceId !== 'communications' && !/USB\s+Audio\s+CODEC/i.test(d.label));
             const saved = localStorage.getItem(BROWSER_MIC_KEY) || '';
             browserMic.replaceChildren(el('option', { value: '', text: 'Default microphone' }),
                 ...mics.map((d, i) => el('option', { value: d.deviceId, text: d.label || `Microphone ${i + 1}` })));
@@ -190,9 +218,10 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
         const ctx = new AudioContext();
         const input = ctx.createMediaStreamSource(stream);
         const proc = ctx.createScriptProcessor(4096, 1, 1);
-        const rec = { stream, ctx, input, proc, blocks: [], level: 0, started: performance.now(), samples: 0, max: 0, rate: ctx.sampleRate };
+        const rec = { stream, ctx, input, proc, blocks: [], level: 0, started: performance.now(), samples: 0, max: 0, rate: ctx.sampleRate, armed: false };
         rec.max = Math.round(((last && last.maxSeconds) || 60) * ctx.sampleRate);
         proc.onaudioprocess = e => {
+            if (!rec.armed) return;
             const d = e.inputBuffer.getChannelData(0);
             const room = rec.max - rec.samples;
             if (room <= 0) return;
@@ -206,6 +235,11 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
         proc.connect(ctx.destination);   // silent: the processor writes nothing to its output
         brec = rec;
         listBrowserMics();               // the names show once the browser has been allowed
+        show(last);
+        await beep(ctx);
+        if (brec !== rec) return;        // stopped during the beep
+        rec.armed = true;
+        rec.started = performance.now();
         show(last);
         poll();
     }
@@ -269,7 +303,9 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
     function show(s) {
         last = s;
         const recording = !!brec || !!(s && s.recording);
-        state.textContent = brec
+        state.textContent = arming || (brec && !brec.armed)
+            ? 'Recording starts after the beep…'
+            : brec
             ? 'Recording in this browser \u00b7 speak into the microphone \u00b7 press STOP to keep it (does not transmit)'
             : statusWords(s);
         state.classList.toggle('tx', !!(s && (s.playing || s.transmitting)));
@@ -285,7 +321,8 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
         recBtn.disabled = !!s.playing || s.transmitting || (!recording && s.messages.length >= s.maxMessages)
             || (!recording && source === 'browser' && !browserCanRecord);
         recBtn.classList.toggle('on', recording);
-        recBtn.textContent = recording ? '\u25a0 STOP AND KEEP' : '\u25cf RECORD';
+        recBtn.textContent = recording ? '\u25a0 STOP AND KEEP' : '\u25cf RECORD (after the beep)';
+        if (arming) recBtn.disabled = true;
         importBtn.disabled = busy;
         srcBrowser.disabled = !browserCanRecord || recording;
         srcPc.disabled = recording;
@@ -329,9 +366,14 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
 
     recBtn.addEventListener('click', async () => {
         err.textContent = '';
+        if (arming) return;
         if (brec || (last && last.recording)) return halt();
         if (source === 'browser') return startBrowserRecording();
-        try { await post('record'); } catch (e) { err.textContent = e.message; }
+        // The shack PC records only after the beep, so the beep isn't in the message.
+        arming = true;
+        show(last);
+        try { await beep(); await post('record'); } catch (e) { err.textContent = e.message; }
+        finally { arming = false; }
         poll();
     });
 

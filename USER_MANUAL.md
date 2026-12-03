@@ -4567,7 +4567,7 @@ A browser can only use a microphone over HTTPS, or on the shack PC itself (`http
 Then:
 
 1. Type a name for the message, such as *CQ contest*.
-2. Press **● RECORD** and speak. The **Mic** bar shows the level: it should reach about the middle on your loudest words and never turn red.
+2. Press **● RECORD (after the beep)**. Wait for the short beep, then speak: recording starts just after the beep, so the beep isn't in the message, and you don't need to key the microphone. The **Mic** bar shows the level: it should reach about the middle on your loudest words and never turn red.
 3. Press **■ STOP AND KEEP**, or STOP, or Esc. Recording stops by itself after 60 seconds.
 
 Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so under its button: record it again.
