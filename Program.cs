@@ -558,6 +558,14 @@ builder.Services.AddSingleton(_ =>
     return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
 });
 
+// QSO recorder: the radio's RX audio to .wav files in Music\Icom Web
+// Control Recordings. Holds the receive audio only while recording.
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.QsoRecorderService>(sp =>
+    new Icom_Web_Control.Services.Audio.QsoRecorderService(
+        sp.GetRequiredService<Icom_Web_Control.Services.Audio.ReceiveAudioHold>(),
+        sp.GetRequiredService<Icom_Web_Control.Services.RadioStateService>(),
+        sp.GetRequiredService<ILogger<Icom_Web_Control.Services.Audio.QsoRecorderService>>()));
+
 #if WINDOWS
 // Voice control (in-process SAPI). VoiceControlService is the IHostedService
 // that owns the SpeechRecognitionEngine; IntentDispatcher maps recognised
