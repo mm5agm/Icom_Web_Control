@@ -668,6 +668,14 @@ namespace Icom_Web_Control.Services
         Task<bool> SendRawCommandAsync(IReadOnlyList<byte> commandBody, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Plays Voice TX memory T1-T8 (CI-V 28 00 0n), which TRANSMITS it, or
+        /// stops playback with channel 0 (28 00 00). Only the Voice Keyer page
+        /// calls this, from the operator's button press; it checks the mode
+        /// first. Returns whether the radio acknowledged it.
+        /// </summary>
+        Task<bool> PlayVoiceMemoryAsync(int channel, CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Band-scope health for the About page's diagnostics block. "No spectrum"
         /// bug reports are unanswerable without it — whether the scope is switched
         /// on, whether sweeps are arriving at all, and how many are being dropped

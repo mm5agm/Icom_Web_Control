@@ -143,6 +143,7 @@
     - 21.5 [Keying the radio](#215-keying-the-radio)
     - 21.6 [Troubleshooting](#216-troubleshooting)
     - 21.7 [HTTPS for a browser on another computer](#217-https-for-a-browser-on-another-computer)
+22. [Voice Keyer](#22-voice-keyer)
 
 ---
 
@@ -4513,6 +4514,29 @@ Browsers allow MIDI only on a secure page: `https://`, or `http://localhost` on 
 HTTP carries on as before on the HTTP port, so nothing else changes. If the HTTPS port is in use when IWC starts, or no certificate has been generated, IWC stays HTTP-only and says so in its log. The line beside the generate button says whether HTTPS is listening now.
 
 If you change the addresses, generate the certificate again and restart.
+
+---
+
+## 22. Voice Keyer
+
+*New in v1.7.1-pre4.*
+
+The Voice Keyer plays the Voice TX memories recorded in your radio, so you can call CQ or send your call on SSB, AM or FM with one click. Open it from **Menu → Phone → Voice Keyer**, or **Voice Keyer** in the Classic page's menu bar; it opens in a new window.
+
+**Pressing a message button transmits.** Try it into a dummy load first.
+
+- There is a button for each of the radio's eight Voice TX memories, T1 to T8. Type a name in the box under a button (for example "CQ contest") and the button shows it. The names are kept in this browser.
+- **STOP**, or the **Esc** key, stops a message that is playing.
+- The line at the top says which VFO will transmit and its mode, or why the buttons are greyed out.
+- Messages play only when the transmit VFO is in **LSB**, **USB**, **AM** or **FM**. In CW, RTTY, a data mode (USB-D and so on), DV or WFM the buttons are greyed out, so a click can't put a voice message on a data frequency.
+- If a memory is empty the radio refuses it, and the page says so.
+
+**Recording the messages.** Record them on the radio itself, with the Voice TX memory recording steps in the radio's operating manual. IWC only plays them.
+
+**Notes:**
+
+- IWC plays a memory with the CI-V command 28 00 01 to 28 00 08 and stops it with 28 00 00.
+- Left open on its own, the page keeps IWC running.
 
 ---
 

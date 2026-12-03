@@ -34,6 +34,10 @@ namespace Icom_Web_Control.Models
             {
                 new Page("CW Paddle", "/CwPaddle", "bi-soundwave"),
             }),
+            new Group("Phone", new[]
+            {
+                new Page("Voice Keyer", "/voice-keyer", "bi-megaphone"),
+            }),
             new Group("Help", new[]
             {
                 new Page("User Manual", "/UserManual", "bi-book-fill"),

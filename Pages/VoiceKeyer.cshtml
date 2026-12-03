@@ -1,0 +1,36 @@
+@page "/voice-keyer"
+@model Icom_Web_Control.Pages.VoiceKeyerModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Voice keyer";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Icom_Web_Control.AppVersion.Display">
+    <title>Voice keyer - Icom Web Control</title>
+</head>
+<body>
+    <main id="voiceKeyer"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script>
+        // IWC's host shuts down when no page sends the heartbeat. This page has
+        // no site.js, so it sends its own, as the Spot Map does.
+        (function () {
+            const conn = window.rwcHubConnection('/radioHub');
+            const heartbeat = () => conn.invoke('Heartbeat').catch(() => { });
+            setInterval(heartbeat, 5000);
+            conn.start().then(heartbeat).catch(err => console.error('[page]', err));
+        })();
+    </script>
+    <script type="module">
+        import { startVoiceKeyerPage } from "/js/voicekeyer/voice-keyer-page.js?v=@Icom_Web_Control.AppVersion.Display";
+        startVoiceKeyerPage(document.getElementById('voiceKeyer'), { api: '/api/voicekeyer', storeKey: 'iwc.voiceKeyerLabels', howTo: 'Record the messages on the radio first (Voice TX memories T1 to T8): see the Voice Keyer section of the User Manual.' });
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>
