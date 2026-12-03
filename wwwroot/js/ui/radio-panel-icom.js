@@ -66,7 +66,7 @@ function post(url, body) {
 // The IC-7300's filter widths per mode, from ic7300-if-width.js (loaded by
 // the page before this module), so there is one table.
 const widthsForMode = mode => window.IfWidth?.widthsForMode?.(mode) ?? null;
-const VOICE_TITLE = 'Voice control: hold while you speak a command, release when you have finished. Right-click a mic button on Classic for the list of commands';
+const VOICE_TITLE = 'Voice control: hold while you speak a command, release when you have finished. Right-click for the list of commands and Voice Setup';
 // Cross-band watch only: same-band watch reads the one sweep and never retunes.
 const XWATCH_TITLE = 'Cross-band watch: a press lists Off and how often to peek. On, the watch VFO on another band is refreshed by briefly retuning the receiver, which dips your audio. Switch it off for a QSO';
 const XWATCH_SECONDS = [5, 10, 15, 20, 30, 45, 60];
@@ -1073,6 +1073,16 @@ export function startIcomRadioPanel(root, cfg) {
         win.onRadioState(msg);
     });
     if (cfg.voice) {
+        // Right-click the VOICE key for the command list, with its Voice Setup
+        // link, as on Classic's mic buttons (voice-control.js draws it). Not
+        // while the key is held: a long touch is a hold, and the browser can
+        // raise a context menu for it.
+        const voiceKey = [...root.querySelectorAll('.rp-key')]
+            .find(b => b.children[1]?.textContent === 'VOICE');
+        voiceKey?.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            if (!voiceKey.classList.contains('held')) window.iwcVoice?.help();
+        });
         conn.on('VoiceStatusUpdate', showVoice);
         fetch('/api/voice/status').then(x => (x.ok ? x.json() : null)).then(s => { if (s) showVoice(s); }).catch(() => {});
     }

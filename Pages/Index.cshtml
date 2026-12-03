@@ -88,23 +88,15 @@
      silently. The layout's copy comes later in the document, so it was the one
      winning the cascade anyway. -->
 <link rel="stylesheet" href="~/css/closer-to-raw-power.css?v=20260226n" />
+<link rel="stylesheet" href="~/css/voice-help.css" asp-append-version="true" />
 <style>
     #saveMemBtnA, #saveMemBtnB { font-weight: 700 !important; font-size: 0.85rem !important; color: #212529 !important; }
 
     /* .iwc-dialog-close and .iwc-dialog-btn are in site.css: the pop-out
        windows have no Index page and need them too. */
 
-    /* Voice command help popup (right-click a mic button). */
-    #voiceHelpBody .vh-intro   { color: #bbb; font-size: 0.85rem; margin-bottom: 0.75rem; }
-    #voiceHelpBody .vh-group   { margin-bottom: 0.85rem; }
-    #voiceHelpBody .vh-group h6 { color: #4db8ff; font-size: 0.8rem; text-transform: uppercase;
-                                  letter-spacing: 0.04em; margin: 0 0 0.35rem 0; }
-    #voiceHelpBody .vh-item    { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem;
-                                 align-items: baseline; padding: 0.15rem 0; }
-    #voiceHelpBody .vh-what    { flex: 0 0 auto; min-width: 190px; }
-    #voiceHelpBody .vh-ex      { color: #ffd47a; font-size: 0.85rem; }
-    #voiceHelpBody .vh-ex code { color: #ffd47a; background: #333; border-radius: 3px;
-                                 padding: 1px 5px; margin-right: 4px; white-space: nowrap; }
+    /* The voice command list styles are in voice-help.css, shared with the
+       Radio page. */
 
     /* Voice PTT button — three visually distinct states so the operator can
        always tell whether it's listening:
@@ -2067,6 +2059,7 @@
                 onclick="document.getElementById('voiceHelpDialog').close()"
                 aria-label="Close voice command help">✕</button>
     </div>
+    <a class="vh-setup" href="/voice-setup" title="Say each word and see whether it was heard">Voice Setup: test each word with your own voice</a>
     <div id="voiceHelpBody" class="p-3" style="max-height:70vh; overflow-y:auto;">
         <div class="text-muted small">Loading…</div>
     </div>
