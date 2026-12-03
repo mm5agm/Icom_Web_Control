@@ -1,0 +1,36 @@
+@page "/lookup"
+@model Icom_Web_Control.Pages.CallsignLookupModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Callsign lookup";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Icom_Web_Control.AppVersion.Display">
+    <title>Callsign lookup - Icom Web Control</title>
+</head>
+<body>
+    <main id="callsignLookup"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script>
+        // IWC's host shuts down when no page sends the heartbeat. This page has
+        // no site.js, so it sends its own, as the Spot Map does.
+        (function () {
+            const conn = window.rwcHubConnection('/radioHub');
+            const heartbeat = () => conn.invoke('Heartbeat').catch(() => { });
+            setInterval(heartbeat, 5000);
+            conn.start().then(heartbeat).catch(err => console.error('[page]', err));
+        })();
+    </script>
+    <script type="module">
+        import { startCallsignPage } from "/js/callsign/callsign-page.js?v=@Icom_Web_Control.AppVersion.Display";
+        startCallsignPage(document.getElementById('callsignLookup'), { stationUrl: '/api/wsjtx/station' });
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>

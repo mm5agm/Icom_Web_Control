@@ -539,6 +539,24 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.S
 // to N1MM's band map (from YWC #394). Off until turned on in Settings.
 builder.Services.AddSingleton<Icom_Web_Control.Services.N1mm.N1mmSpotFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.N1mm.N1mmSpotFeed>());
+// Propagation page: N0NBH's solar figures from hamqsl.com, fetched at most hourly.
+builder.Services.AddSingleton(_ =>
+{
+    var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
+    return new RadioWebControl.Core.Services.Propagation.SolarDataCache(http);
+});
+// Callsign lookup (core): HamQTH or QRZ.com, login kept in its own file
+// beside the app's other files. A plain HttpClient, so no request logging
+// can write the login URL to the log.
+builder.Services.AddSingleton(_ =>
+{
+    var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
+    var store = new RadioWebControl.Core.Services.Callsign.CallsignLookupSettingsStore(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Icom Web Control", "callsign-lookup.json"));
+    return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
+});
 
 #if WINDOWS
 // Voice control (in-process SAPI). VoiceControlService is the IHostedService

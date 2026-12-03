@@ -63,6 +63,8 @@
    - 9.5 [JS8Call](#95-js8call)
    - 9.6 [Spot Map (PSK Reporter)](#96-spot-map-psk-reporter)
    - 9.7 [N1MM Logger+: click a call, and N1MM has it](#97-n1mm-logger-click-a-call-and-n1mm-has-it)
+   - 9.8 [Propagation](#98-propagation)
+   - 9.9 [Callsign Lookup](#99-callsign-lookup)
 10. [Meter Calibration](#10-meter-calibration)
     - 10.1 [Calibrating the S-Meter (receive)](#101-calibrating-the-s-meter-receive)
     - 10.2 [Calibrating the Power meter (transmit)](#102-calibrating-the-power-meter-transmit)
@@ -2380,6 +2382,60 @@ If N1MM also knows the radio's frequency, the call goes straight into the call-f
 The calls are only clickable while the spot feed is on, and nothing is ever sent without your click. N1MM's Telnet window connects to one cluster at a time, so with **Pass on the DX cluster's spots too** ticked, the spots from the DX cluster in Settings ([§6.5](#65-dx-cluster)) come through the feed as well. Untick it if you don't use IWC's DX cluster. The feed only sends text to N1MM: it never touches the radio. **Allow N1MM on another PC** opens the spot feed to the network too: in N1MM use this PC's address instead of `127.0.0.1`.
 
 If a spot shows in N1MM's Telnet window greyed out, N1MM's own filters stopped it: check the **Filters** and **Bands/Modes** tabs of the Telnet window (for example **Show only spots that are in call history**, or a mode or spot origin filter).
+
+### 9.8 Propagation
+
+*New in v1.7.1-pre4.*
+
+The Propagation page shows the solar and band-condition figures from N0NBH's free feed at [hamqsl.com](https://www.hamqsl.com/solar.html), the numbers behind the familiar solar banner. It is made for a second monitor or a quick look. Open it from **Menu → Receive → Propagation** in any view, or **Propagation** in the Classic page's menu bar; it opens in a new window.
+
+**The tiles** show each figure with a few words on what it means:
+
+- **Solar flux (SFI)**: higher is better for the high bands. Under 80, 10 m and 12 m are mostly closed; over 170, 10 m and even 6 m F2 are possible.
+- **K index** and **A index**: how disturbed the Earth's magnetic field is. Low is quiet; a K of 5 or more is a storm (G1 to G5), which hurts HF, especially on polar paths.
+- **X-ray**: the sun's X-ray class. An M or X flare can black out HF on the daylit side for minutes to hours.
+- **Sunspots**, **Solar wind** (km/s), **Bz** (nT; strongly southward, below −5, makes storms likelier) and **Noise** (N0NBH's estimate of the band noise, in S units).
+- **MUF**, when the feed has a figure.
+
+**HF band conditions** gives N0NBH's Good, Fair or Poor for each group of bands, by day and by night. **VHF** says whether aurora or sporadic E is open. These are N0NBH's estimate for the whole world, not for your path, so treat them as a guide. The words are always written out as well as coloured.
+
+**How fresh it is:** the line under the title gives the time N0NBH updated the figures and when IWC fetched them. N0NBH updates the feed every few hours. IWC fetches it at most once an hour, however many windows are open, and the page checks for new figures every 15 minutes. **Refresh** at the bottom asks again straight away, but you still get the hour-old copy until the hour is up.
+
+**Notes:**
+
+- The PC running IWC needs the internet. If it can't reach hamqsl.com, the page says so, keeps showing the last figures it had, and tries again.
+- The page never touches the radio. Left open on its own, it keeps IWC running, like the main page does.
+- Figures by Paul Herrman N0NBH, hamqsl.com.
+
+### 9.9 Callsign Lookup
+
+*New in v1.7.1-pre4.*
+
+The Callsign Lookup page tells you who a station is and where to point the beam. Open it from **Menu → Receive → Callsign Lookup** in any view, or **Lookup** in the Classic page's menu bar; it opens in a new window.
+
+Type a callsign and press **Look up** (or Enter). You always get, with no account and no internet:
+
+- the **country**, from the callsign's prefix (AD1C's cty.dat, the same table the Spot Map uses);
+- the **distance** and the **beam heading**, short path and long path, from your grid square.
+
+With a callbook set up you also get the operator's **name**, **QTH**, state and county, **grid square**, **CQ and ITU zones**, **QSL via**, and whether they use **LoTW** and **eQSL**. The distance and heading then use the station's own grid instead of the middle of its country, and the page says which it used. Street addresses, e-mail addresses and photos are left out on purpose.
+
+The last ten callsigns you looked up are listed under the box; click one to look it up again. Another page can open a lookup straight away with `/lookup?call=G4ABC`.
+
+**Setting up a callbook:** open **Callbook login** at the bottom of the page. Choose **HamQTH** or **QRZ.com**, type your user name and password for that site, and press **Save and test**. The page says whether the callbook accepted the login.
+
+- **HamQTH** is free: sign up at [hamqth.com](https://www.hamqth.com/).
+- **QRZ.com** gives the full record only with its XML Logbook Data subscription. Without one it gives only the name and country, and the page says so.
+- To change only the callbook or the user name, leave the password blank: the saved one is kept for the same callbook and user. Choose **None** to stop using a callbook; that forgets the login.
+
+**Your grid** (also under **Callbook login**) is where the distance and heading are measured from. If you leave it blank, IWC uses the grid from WSJT-X if it is running, or the station you typed on the Spot Map.
+
+**Notes:**
+
+- The login is kept on this PC in a file of its own (callsign-lookup.json in IWC's settings folder) and is only ever sent to the callbook you chose. The page never shows the password again.
+- Each answer is kept for a day, so looking the same station up twice asks the callbook once. IWC asks the callbook one question at a time.
+- If the PC can't reach the callbook, the page says so and still shows the country, distance and heading.
+- The page never touches the radio. Left open on its own, it keeps IWC running, like the main page does.
 
 ## 10. Meter Calibration
 
