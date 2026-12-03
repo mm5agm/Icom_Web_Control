@@ -168,6 +168,30 @@ public static class RadioKnobs
     public static string Label(RadioKnob knob, string? where = null) =>
         knob.Scope != RadioKnobScope.Global && !string.IsNullOrEmpty(where) ? $"{knob.Name} ({where})" : knob.Name;
 
+    /// <summary>
+    /// The knob's name in words, for messages people read, such as the box on
+    /// closing IWC: "Squelch", not "SQL". The file keeps the radio's names.
+    /// </summary>
+    public static string PlainName(RadioKnob knob) => PlainNames.TryGetValue(knob.Key, out var n) ? n : knob.Name;
+
+    /// <summary>PlainName with the mode or band, as Label does: "Automatic gain control (USB)".</summary>
+    public static string PlainLabel(RadioKnob knob, string? where = null) =>
+        knob.Scope != RadioKnobScope.Global && !string.IsNullOrEmpty(where) ? $"{PlainName(knob)} ({where})" : PlainName(knob);
+
+    private static readonly Dictionary<string, string> PlainNames = new()
+    {
+        ["RFGAIN"] = "RF gain", ["SQL"] = "Squelch", ["AGC"] = "Automatic gain control",
+        ["PREAMP"] = "Preamp", ["ATT"] = "Attenuator", ["IPPLUS"] = "IP Plus",
+        ["NB"] = "Noise blanker", ["NBLEVEL"] = "Noise blanker level",
+        ["NR"] = "Noise reduction", ["NRLEVEL"] = "Noise reduction level",
+        ["ANOTCH"] = "Auto notch", ["MNOTCH"] = "Manual notch",
+        ["NOTCHPOS"] = "Notch position", ["NOTCHWIDTH"] = "Notch width", ["TWINPEAK"] = "Twin peak filter",
+        ["POWER"] = "RF power", ["MIC"] = "Mic gain",
+        ["COMP"] = "Speech compressor", ["COMPLEVEL"] = "Speech compressor level",
+        ["MONITOR"] = "Monitor", ["MONI"] = "Monitor level", ["VOX"] = "VOX gain", ["ANTIVOX"] = "Anti-VOX",
+        ["KEYSPEED"] = "Key speed", ["PITCH"] = "CW pitch", ["BKIN"] = "Break-in", ["BKINDELAY"] = "Break-in delay",
+    };
+
     /// <summary>The mode or band this knob's value is for, at a place.</summary>
     public static string? WhereFor(RadioKnob knob, RadioKnobPlace? place) => knob.Scope switch
     {

@@ -68,7 +68,7 @@ public static class RadioMenuReminder
             if (!live.TryGetValue(line.Address!, out var value) || value is not int now) continue;
             // The value as the file shows it: what Load would set, even if edited by hand.
             if (RadioKnobs.Encode(knob, line.Value, out _) is not int was || knob.Same(was, now)) continue;
-            changes.Add(new(RadioKnobs.Label(knob, where), knob.Show(now), knob.Show(was)));
+            changes.Add(new(RadioKnobs.PlainLabel(knob, where), knob.Show(now), knob.Show(was)));
         }
         return changes;
     }

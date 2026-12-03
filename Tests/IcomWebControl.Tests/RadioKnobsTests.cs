@@ -303,7 +303,24 @@ public class RadioKnobsTests
         Assert.Equal("noknobs", RadioMenuReminder.Check(Saved(2, withKnobs: false), T0, Model, Live(("knob:MIC", 26))).Kind);
         var changed = RadioMenuReminder.Check(Saved(40), T0, Model, Live(("knob:MIC", 26)));
         Assert.Equal("changed", changed.Kind);
-        Assert.Contains("MIC GAIN changed from 50% to 10%", RadioMenuReminder.Message(changed));
+        Assert.Contains("Mic gain changed from 50% to 10%", RadioMenuReminder.Message(changed));
+    }
+
+    // Messages people read say "Squelch", not "SQL": every knob has a name in
+    // words, with no short form left but RF, VOX, CW and IP.
+    [Fact]
+    public void Every_knob_has_a_plain_name()
+    {
+        var allowed = new[] { "RF", "VOX", "CW", "IP" };
+        Assert.All(Knobs, k =>
+        {
+            var plain = RadioKnobs.PlainName(k);
+            Assert.NotEqual(k.Name, plain);
+            var caps = System.Text.RegularExpressions.Regex.Matches(plain, "[A-Z]{2,}").Select(m => m.Value);
+            Assert.All(caps, c => Assert.Contains(c, allowed));
+        });
+        Assert.Equal("Squelch", RadioKnobs.PlainName(K("SQL")));
+        Assert.Equal("Automatic gain control (USB)", RadioKnobs.PlainLabel(K("AGC"), "USB"));
     }
 
     [Fact]
@@ -322,7 +339,7 @@ public class RadioKnobsTests
         // Back in USB with AGC FAST: a change.
         var r = RadioMenuReminder.Check(Saved(2), T0, Model, Live(("knob:AGC@USB", 1)));
         Assert.Equal("changed", r.Kind);
-        Assert.Contains("AGC (USB) changed from MID to FAST", RadioMenuReminder.Message(r));
+        Assert.Contains("Automatic gain control (USB) changed from MID to FAST", RadioMenuReminder.Message(r));
         // PREAMP on another band: not a change.
         Assert.Equal("ok", RadioMenuReminder.Check(Saved(2), T0, Model, Live(("knob:PREAMP@40m", 0))).Kind);
     }
@@ -348,9 +365,9 @@ public class RadioKnobsTests
         Assert.False(RadioMenuReminder.ExitCheck(Saved(2), T0, Model, Live(("knob:MIC", 128), ("knob:COMP", 0))).Ask);
         var (ask, message, changes) = RadioMenuReminder.ExitCheck(Saved(2), T0, Model, Live(("knob:MIC", 128), ("knob:COMP", 1)));
         Assert.True(ask);
-        Assert.Equal("COMP", Assert.Single(changes).Name);
+        Assert.Equal("Speech compressor", Assert.Single(changes).Name);
         Assert.Contains("2 days ago", message);
-        Assert.Contains("COMP changed from OFF to ON", message);
+        Assert.Contains("Speech compressor changed from OFF to ON", message);
     }
 
     [Fact]

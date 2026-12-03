@@ -1683,7 +1683,7 @@ Saving only reads the radio. Nothing on the radio changes.
 IWC reminds you to save when it looks worth doing. When IWC starts, a banner at the top of the page says so if:
 
 - the radio's settings have never been saved;
-- a front panel setting is not what your newest file holds, for example *MIC GAIN changed from 50% to 30%*. AGC, PREAMP, ATT and IP+ are only compared when the radio is on the mode or band they were saved for;
+- a front panel setting is not what your newest file holds, for example *Mic gain changed from 50% to 30%*. The message spells each setting out in words, such as *Squelch* for SQL and *Automatic gain control* for AGC; the file keeps the names the radio uses. AGC, PREAMP, ATT and IP+ are only compared when the radio is on the mode or band they were saved for;
 - your newest file is 30 days old or more;
 - your newest file was saved before IWC saved the front panel settings.
 
