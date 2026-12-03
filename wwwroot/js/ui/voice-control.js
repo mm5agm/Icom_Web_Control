@@ -79,6 +79,10 @@
             });
     }
 
+    // The Radio page has no mic buttons; its VOICE key opens this list on a
+    // right-click through window.iwcVoice.help().
+    window.iwcVoice = { help: openVoiceHelp };
+
     function createVfoVoiceControl(vfo, defaultStepHz) {
         const suffix    = vfo; // 'A' | 'B'
         const container = document.getElementById('voiceMicContainer' + suffix);

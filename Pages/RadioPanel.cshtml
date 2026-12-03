@@ -17,6 +17,10 @@
     <title>Radio - Icom Web Control</title>
     <link rel="icon" href="~/favicon.ico" />
     <style>html, body { margin: 0; height: 100%; background: #0b0d10; }</style>
+    @if (Model.VoiceControlEnabled)
+    {
+        <link rel="stylesheet" href="~/css/voice-help.css" asp-append-version="true" />
+    }
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
 </head>
 <body>
@@ -27,6 +31,23 @@
     @* The IC-7300's filter widths per mode (window.IfWidth), so the panel's
        WIDTH chip uses the same table as Classic. *@
     <script src="~/js/ui/ic7300-if-width.js" asp-append-version="true"></script>
+    @if (Model.VoiceControlEnabled)
+    {
+        @* The VOICE key's command list (right-click): voice-control.js fills
+           it, as it does Classic's. This page has no mic buttons, so the
+           script binds none and only offers window.iwcVoice.help(). *@
+        <script>window.iwcVoiceEnabled = true;</script>
+        <script src="~/js/ui/voice-control.js" asp-append-version="true"></script>
+        <dialog id="voiceHelpDialog" class="rp-voice-help" aria-labelledby="voiceHelpTitle">
+            <div class="rp-voice-help-head">
+                <strong id="voiceHelpTitle">Voice commands</strong>
+                <button type="button" onclick="document.getElementById('voiceHelpDialog').close()"
+                        aria-label="Close voice command help">✕</button>
+            </div>
+            <a class="vh-setup" href="/voice-setup" title="Say each word and see whether it was heard">Voice Setup: test each word with your own voice</a>
+            <div id="voiceHelpBody"></div>
+        </dialog>
+    }
     <script type="module">
         import { startIcomRadioPanel } from '/js/ui/radio-panel-icom.js?v=@Icom_Web_Control.AppVersion.Current';
         // Layout = null, so no site.js: this connection is what tells the host
