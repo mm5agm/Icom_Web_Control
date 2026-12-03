@@ -4547,7 +4547,7 @@ To keep messages in the radio, record them on the radio with its microphone. The
 
 Open it with **PC Voice Keyer** in the Classic top bar, or **Menu → Voice → PC Voice Keyer** in the other views (**MENU** on the Radio panel and RTTY Contest). It opens in a window of its own. The address is `/pc-voice-keyer`.
 
-![The PC Voice Keyer page: the Name box, Record (after the beep) and Stop in one row at the top, with the level bar and Edit names / delete beside them, twelve example messages below as blue buttons five to a row, each with its number, name and length, and Setup folded away at the bottom](pictures/pc-voice-keyer.png)
+![The PC Voice Keyer page: the Name box, Record (after the beep) and Stop in one row at the top, with the level bar and Edit names / delete beside them, a yellow note under them that VFO A is in RTTY-U and voice messages play only in LSB, USB, AM or FM, twelve example messages below as blue buttons five to a row, each with its number, name and length, and Setup folded away at the bottom](pictures/pc-voice-keyer.png)
 
 > **New, and still being tested.** Try it into a dummy load first.
 
@@ -4561,7 +4561,7 @@ On an IC-7300, IC-7300MK2 and IC-9700, IWC reads DATA OFF MOD before every messa
 
 First choose which microphone, under **Setup** at the bottom of the page. Setup stays open or shut as you left it.
 
-![The PC Voice Keyer page with Setup open: under the messages, three boxes. Record with: This computer's microphone or The shack PC's microphone, and Microphone here. Shack PC sound devices: Shack PC microphone, Play to (the radio) and Save. Add a .wav file: Choose File and Add .wav file. The help text is underneath](pictures/pc-voice-keyer2.png)
+![The PC Voice Keyer page with Setup open (the radio is in RTTY-U, so the yellow note shows): under the messages, three boxes. Record with: This computer's microphone or The shack PC's microphone, and Microphone here. Shack PC sound devices: Shack PC microphone, Play to (the radio) and Save. Add a .wav file: Choose File and Add .wav file. The help text is underneath](pictures/pc-voice-keyer2.png)
 
 - **This computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
 - **The shack PC's microphone** uses a microphone plugged into the PC IWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, IWC uses the first one it finds.
