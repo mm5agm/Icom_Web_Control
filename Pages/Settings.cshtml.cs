@@ -151,11 +151,14 @@ namespace Icom_Web_Control.Pages
                 return Page();
             }
 
-            // Validate Serial Port format
-            if (!Settings.SerialPort.StartsWith("COM", StringComparison.OrdinalIgnoreCase))
+            // Validate Serial Port format: COM ports on Windows, device paths
+            // elsewhere (the manual's section 2.4 has Mac users choose /dev/cu.*).
+            if (!IsValidSerialPort(Settings.SerialPort))
             {
                 ModelState.AddModelError("Settings.SerialPort",
-                    "Serial port must start with 'COM' (e.g., COM3, COM4).");
+                    OperatingSystem.IsWindows()
+                        ? "Serial port must start with 'COM' (e.g., COM3, COM4)."
+                        : "Serial port must be a device path (e.g. /dev/cu.usbserial-…).");
                 NetworkAddresses = GetLocalIPAddresses();
                 CwAudioDeviceNames = BuildCwAudioDeviceNames(Settings.CwAudioDeviceName);
                 return Page();
@@ -476,6 +479,15 @@ namespace Icom_Web_Control.Pages
             if (key == " " || key.Equals("Space", StringComparison.OrdinalIgnoreCase))
                 return "Space";
             return key;
+        }
+
+        /// <summary>Windows: COM ports. Mac, Linux and Pi: serial device nodes under /dev.</summary>
+        internal static bool IsValidSerialPort(string? port, bool? windows = null)
+        {
+            if (string.IsNullOrWhiteSpace(port)) return false;
+            if (windows ?? OperatingSystem.IsWindows())
+                return port.StartsWith("COM", StringComparison.OrdinalIgnoreCase);
+            return port.StartsWith("/dev/", StringComparison.Ordinal);
         }
     }
 }
