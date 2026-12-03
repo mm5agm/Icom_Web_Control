@@ -254,6 +254,20 @@ export function startIcomRadioPanel(root, cfg) {
         if (!want.is.test(r.mode[v])) post(`/api/cat/mode/${v.toLowerCase()}`, { mode: want.mode });
     }
 
+    // And the other way: the selected VFO changing into CW or RTTY (CW-R and
+    // RTTY-R too), from a mode key, the radio or a voice command, opens that
+    // window, and changing out of it closes the window. Torn-off pieces and
+    // windows of their own are left as they are. The first mode read as the
+    // page loads, and a change of selected VFO, open and close nothing.
+    function modeWindows(vfo, was, now) {
+        if (vfo !== r.sel || !was || was === now || !win) return;
+        for (const [g, want] of Object.entries(WINDOW_MODE)) {
+            const before = want.is.test(was), after = want.is.test(now);
+            if (after && !before) panel.windows.open(g);
+            else if (before && !after && panel.windows.isOpen(g)) panel.windows.close(g);
+        }
+    }
+
     // ---- WSJT-X TX light ----------------------------------------------------
     async function pollWsjtx() {
         let d = null;
@@ -956,8 +970,8 @@ export function startIcomRadioPanel(root, cfg) {
         FrequencyB: v => { if (wheelHolds('B')) return; r.freq.B = num(v); panel.setFrequency('B', r.freq.B); checkBand('B'); refreshSeg('B'); },
         BandA: v => { if (v !== r.band.A) { r.band.A = v; panel.clearSpectrum('A'); } panel.setBand(r.band[r.sel]); refreshSeg('A'); collapseWatch(); },
         BandB: v => { if (v !== r.band.B) { r.band.B = v; panel.clearSpectrum('B'); } panel.setBand(r.band[r.sel]); refreshSeg('B'); collapseWatch(); },
-        ModeA: v => { const m = String(v ?? ''); if (m !== r.mode.A && r.sel === 'A') readPbt(); r.mode.A = m; panel.setMode('A', MODE_LABEL[m] ?? m); refreshWidth('A'); showModIn(); },
-        ModeB: v => { const m = String(v ?? ''); if (m !== r.mode.B && r.sel === 'B') readPbt(); r.mode.B = m; panel.setMode('B', MODE_LABEL[m] ?? m); refreshWidth('B'); showModIn(); },
+        ModeA: v => { const m = String(v ?? ''), was = r.mode.A; if (m !== was && r.sel === 'A') readPbt(); r.mode.A = m; panel.setMode('A', MODE_LABEL[m] ?? m); refreshWidth('A'); showModIn(); modeWindows('A', was, m); },
+        ModeB: v => { const m = String(v ?? ''), was = r.mode.B; if (m !== was && r.sel === 'B') readPbt(); r.mode.B = m; panel.setMode('B', MODE_LABEL[m] ?? m); refreshWidth('B'); showModIn(); modeWindows('B', was, m); },
         IfWidthA: v => { r.widthHz.A = v === '' || v == null ? null : num(v); refreshWidth('A'); },
         IfWidthB: v => { r.widthHz.B = v === '' || v == null ? null : num(v); refreshWidth('B'); },
         SelectedFilterA: v => { r.fil.A = String(v ?? ''); refreshKeys(); },
