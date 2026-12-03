@@ -138,6 +138,7 @@
     - 20.9 [What the tuner changes on your radio](#209-what-the-tuner-changes-on-your-radio)
     - 20.10 [Contest Mode: the tuner on its own](#2010-contest-mode-the-tuner-on-its-own)
 21. [CW Paddle](#21-cw-paddle)
+22. [Voice Keyer](#22-voice-keyer)
     - 21.1 [What you need](#211-what-you-need)
     - 21.2 [The HaliKey MIDI](#212-the-halikey-midi)
     - 21.3 [An ESP32-S3 board as the adapter](#213-an-esp32-s3-board-as-the-adapter)
@@ -4533,6 +4534,68 @@ Browsers allow MIDI only on a secure page: `https://`, or `http://localhost` on 
 HTTP carries on as before on the HTTP port, so nothing else changes. If the HTTPS port is in use when IWC starts, or no certificate has been generated, IWC stays HTTP-only and says so in its log. The line beside the generate button says whether HTTPS is listening now.
 
 If you change the addresses, generate the certificate again and restart.
+
+---
+
+## 22. Voice Keyer
+
+Voice messages kept on this computer and sent at a click: CQ calls, your call sign, a contest exchange. Each message is a .wav file. IWC keys the radio over CI-V and plays the message into the radio's USB sound device, and lets go of the key when the message ends.
+
+The IC-7300's own voice memories need the radio's front panel to record; these are recorded from the PC's microphone, and IWC holds up to 50 of them, up to 60 seconds each.
+
+Open it with **Voice Keyer** in the Classic top bar. It opens in a window of its own. The address is `/pc-voice-keyer`.
+
+> **New, and still being tested.** Try it into a dummy load first.
+
+### 22.1 Setting up the radio
+
+The radio has to transmit the sound that comes in over USB. On the radio, set **DATA OFF MOD** to **USB**, or to **MIC,USB** so the microphone still works too: **MENU → SET → Connectors → MOD Input → DATA OFF MOD**. **MOD IN** on the Radio panel sets it as well.
+
+On an IC-7300, IC-7300MK2 and IC-9700, IWC reads DATA OFF MOD before every message and refuses to transmit unless it includes USB.
+
+### 22.2 Recording a message
+
+1. Under **Sound devices**, choose the microphone in **Record from**, and press **Save**. Leave it on *Windows default microphone* to use whatever Windows uses.
+2. Type a name for the message, such as *CQ contest*.
+3. Press **● RECORD** and speak. The **Mic** bar shows the level: it should reach about the middle on your loudest words and never turn red.
+4. Press **■ STOP AND KEEP**, or STOP, or Esc. Recording stops by itself after 60 seconds.
+
+Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so under its button: record it again.
+
+To use a recording you already have, choose it with **Add .wav file** (mono or stereo, any sample rate, up to 60 seconds).
+
+Change a message's name in the box under its button. **Delete** asks *Sure?* first: press it again within four seconds.
+
+### 22.3 Sending a message
+
+Press the message's button. IWC keys the radio, waits 150 ms, and plays the message. The button and the status line turn red while it transmits.
+
+- **STOP** (or Esc) stops it and unkeys at once.
+- The radio is unkeyed when the message ends, if the sound fails, after the message's length plus 3 seconds whatever happens, and when IWC closes.
+- Only one message plays at a time.
+
+IWC won't transmit a message when:
+
+- the transmit VFO is not in LSB, USB, AM or FM (in split, the transmit VFO is the one that counts);
+- the radio is not connected, or is already transmitting;
+- no radio sound device is found: IWC never plays a message to the PC's speakers;
+- DATA OFF MOD does not include USB.
+
+The status line says which one.
+
+### 22.4 The sound device
+
+IWC plays messages to the radio's **USB Audio CODEC**. With one radio plugged in, leave **Play to (the radio)** on *Find the USB Audio CODEC*. With more than one, choose the right one and press **Save**. If the one you saved is unplugged, IWC refuses rather than playing to another.
+
+### 22.5 Checking the level
+
+Into a dummy load, send a message and watch the radio's ALC meter. If the ALC goes past the top of its zone, turn down **USB MOD Level** (**MENU → SET → Connectors**). The messages are all saved at the same level, so once one is right, they all are.
+
+### 22.6 Where the messages are kept
+
+In `%AppData%\MM5AGM\Icom Web Control\voice-messages`: one .wav per message, and `messages.json` for the names and order. Copy the folder to keep them, or to move them to another computer.
+
+The Voice Keyer works on Windows only for now.
 
 ---
 
