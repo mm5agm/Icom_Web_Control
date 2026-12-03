@@ -1,0 +1,86 @@
+@page "/setup"
+@model Icom_Web_Control.Pages.SetupModel
+@using Icom_Web_Control.Services
+@{
+    Layout = null;
+    ViewData["Title"] = "Set up";
+    var opts = new
+    {
+        models = SetupWizardOptions.Models.Select(m => new { value = m.Value, label = m.Label, note = m.Note }),
+        bauds = SetupWizardOptions.Bauds.Select(b => new { value = b, label = b == 19200 ? "19200 (Default)" : b.ToString() }),
+        bandPlans = SetupWizardOptions.BandPlans.Select(b => new { value = b.Value, label = b.Label }),
+        baudFor = SetupWizardOptions.Models.ToDictionary(m => m.Value, m => SetupWizardOptions.SuggestedBaud(m.Value)),
+        canFind = OperatingSystem.IsWindows(),
+        portHelp = OperatingSystem.IsWindows()
+            ? "Choose the radio's COM port, or press Find my radio and IWC will try each port until an Icom answers. On the original IC-7300 and the IC-7100, install Icom's USB driver first."
+            : "Choose the radio's port: on a Mac the /dev/cu. one.",
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Icom_Web_Control.AppVersion.Display">
+    <title>Set up - Icom Web Control</title>
+</head>
+<body>
+    <main id="setupWizard"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script>
+        // IWC's host shuts down when no page sends the heartbeat. This page has
+        // no site.js, so it sends its own, as the Spot Map does.
+        (function () {
+            const conn = window.rwcHubConnection('/radioHub');
+            const heartbeat = () => conn.invoke('Heartbeat').catch(() => { });
+            setInterval(heartbeat, 5000);
+            conn.start().then(heartbeat).catch(err => console.error('[page]', err));
+        })();
+    </script>
+    <script id="setupOptions" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(opts))</script>
+    <script type="module">
+        import { startSetupWizard } from "/js/setup/setup-wizard-page.js?v=@Icom_Web_Control.AppVersion.Display";
+        const opts = JSON.parse(document.getElementById('setupOptions').textContent);
+        const baudNotes = {
+            'IC-7300MK2': 'Leave this at 19200. The MkII has no baud rate menu for its USB port, so there is nothing to match on the radio.',
+            'IC-7300': 'Use 115200: the original IC-7300 sends no band scope data at a lower rate. On the radio, set CI-V USB Port to Unlink from [REMOTE], then CI-V USB Baud Rate to 115200 (MENU → SET → Connectors → CI-V).',
+            'IC-7100': 'Use 19200, the fastest it offers, with the radio’s CI-V Baud Rate on Auto (MENU → SET → Connectors → CI-V).',
+            'IC-9700': 'Use 115200. On the radio, set CI-V USB Port to Unlink from [REMOTE] and CI-V Baud Rate to 115200 (MENU → SET → Connectors → CI-V).',
+        };
+        // Settings → Find my radio: tries every port at every rate for a CI-V
+        // ID answer and saves nothing; the wizard fills in what it found.
+        async function findRadio() {
+            const r = await fetch('/api/cat/find-radio', { method: 'POST' });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+            if (d.found) {
+                const name = (opts.models.find(m => m.value === d.model) || {}).label || d.model;
+                return { radioModel: d.model, serialPort: d.port, baudRate: d.baud,
+                         message: `Found an ${name} on ${d.port} at ${d.baud} baud.` };
+            }
+            const probed = d.portsProbed || [], busy = d.portsBusy || [];
+            let message = 'No radio answered. ';
+            if (!probed.length && !busy.length) message += 'This PC has no COM ports. Check the USB cable at both ends.';
+            else {
+                if (probed.length) message += `Tried ${probed.join(', ')} at every speed. `;
+                if (busy.length) message += `${busy.join(', ')} ${busy.length > 1 ? 'are' : 'is'} in use by another program and could not be tried. `;
+                message += 'Check the radio is on and close any other program that talks to it, then try again.';
+            }
+            return { message };
+        }
+        startSetupWizard(document.getElementById('setupWizard'), Object.assign(opts, {
+            api: '/api/setup-wizard',
+            portsApi: '/api/ports',
+            testApi: '/api/cat/reinitialize',
+            appName: 'Icom Web Control',
+            baudFallback: 19200,
+            baudNote: m => baudNotes[m] || '',
+            findRadio: opts.canFind ? findRadio : null,
+            doneHref: '/radio',
+        }));
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>
