@@ -12,6 +12,26 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre4 (2026-12-03)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Rotator control (testers wanted).** A new **Rotator** page shows where the beam points and turns it, through a Yaesu GS-232A/B rotator controller on a COM port, or a box that copies one (ERC and others). ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#911-rotator))
+  - Choose the controller's COM port under **Setup**. Saving only reads the heading: **the rotator turns only when you press a Turn button**. STOP, or Esc, stops it at once.
+  - Type a bearing or a callsign; short path and long path buttons for a callsign.
+  - Once it is set up, the Callsign Lookup page gets **Turn rotator** buttons, each DX spot gets a compass button, and on the **Spot Map** a click on a station, or on any empty part of the map, gives **Turn rotator** and **Long path** buttons for that heading.
+  - The Spot Map's hover text now shows the beam heading to each station, short and long path, with or without a rotator, and a click no longer has to be exactly on the dot.
+  - It has been tested with a simulated controller, not yet with a real rotator. Please report how it goes on your rotator.
+- **Propagation page.** Solar and band-condition figures from N0NBH's free feed at hamqsl.com, each with a few words on what it means. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#98-propagation))
+- **Callsign Lookup page.** Type a callsign for its country, distance and beam heading, with no account needed. With a QRZ or HamQTH login it adds the name, grid and QTH. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#99-callsign-lookup))
+- **QSO Recorder.** Records what the radio receives to .wav files on this PC. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#910-qso-recorder))
+- **Setup wizard.** The first time IWC starts on a computer it opens a wizard that asks one question at a time: radio, port, baud rate, a connection test (nothing is transmitted) and band plan. Run it again from the link at the top of **Settings → Radio Connection**. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#31-setup-wizard))
+- **N1MM Logger+: a clicked call stays on top.** When you click a call in the CW Reader, other spots close by no longer push it off N1MM's band map while the radio stays on that frequency. The Settings help now says **Edit Favorites**. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#97-n1mm-logger-click-a-call-and-n1mm-has-it))
+- **Voice Setup link.** Right-click the Radio panel's **VOICE** key for the command list, with a link to Voice Setup at the top. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#178-voice-setup-test-your-words))
+- **Mac, Linux and Pi: Settings accepts /dev serial ports.** Saving Settings no longer refuses `/dev/cu.*` and `/dev/ttyUSB*` ports. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#24-mac-linux-and-pi-the-usb-lines))
+
+---
+
 ### v1.7.1-pre3 (2026-12-03)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
