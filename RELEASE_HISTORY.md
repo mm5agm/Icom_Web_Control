@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre3 (2026-12-03)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Radio page: the mode opens the CW and RTTY windows.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#520-radio-panel))
+  - Changing to CW or CW-R opens the CW window; changing to RTTY or RTTY-R opens the RTTY window.
+  - Changing to any other mode closes that window again, so pressing USB while the RTTY window is open closes it and changes the mode.
+  - It follows the radio's own mode, so the radio's mode key and voice control do the same.
+- **Front panel reminder in plain words.** The reminder when you exit now says *Squelch changed from 47% to 31%* rather than *SQL*, and the same for every setting: *Automatic gain control*, *Noise blanker*, *Speech compressor*, *Break-in* and so on. Saved files are unchanged. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#radio-menu))
+- **Radio page: the SCOPE light says it's a light.** Its hover text now says it shows whether the band scope is running, and that the scope's on / off switch is on the Classic page.
+
+---
+
 ### v1.7.1-pre2 (2026-12-02)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
