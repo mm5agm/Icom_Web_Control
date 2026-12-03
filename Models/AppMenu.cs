@@ -32,7 +32,7 @@ namespace Icom_Web_Control.Models
             }),
             new Group("Voice", new[]
             {
-                new Page("Voice Keyer", "/pc-voice-keyer", "bi-megaphone"),
+                new Page("PC Voice Keyer", "/pc-voice-keyer", "bi-megaphone"),
             }),
             new Group("CW", new[]
             {

@@ -138,7 +138,7 @@
     - 20.9 [What the tuner changes on your radio](#209-what-the-tuner-changes-on-your-radio)
     - 20.10 [Contest Mode: the tuner on its own](#2010-contest-mode-the-tuner-on-its-own)
 21. [CW Paddle](#21-cw-paddle)
-22. [Voice Keyer](#22-voice-keyer)
+22. [PC Voice Keyer](#22-pc-voice-keyer)
     - 21.1 [What you need](#211-what-you-need)
     - 21.2 [The HaliKey MIDI](#212-the-halikey-midi)
     - 21.3 [An ESP32-S3 board as the adapter](#213-an-esp32-s3-board-as-the-adapter)
@@ -4537,7 +4537,7 @@ If you change the addresses, generate the certificate again and restart.
 
 ---
 
-## 22. Voice Keyer
+## 22. PC Voice Keyer
 
 Voice messages kept on this computer and sent at a click: CQ calls, your call sign, a contest exchange. Each message is a .wav file. IWC keys the radio over CI-V and plays the message into the radio's USB sound device, and lets go of the key when the message ends.
 
@@ -4545,7 +4545,7 @@ The IC-7300's own voice memories need the radio's front panel to record. These a
 
 To keep messages in the radio, record them on the radio with its microphone. The messages here stay on the PC and can't be copied into the radio.
 
-Open it with **Voice Keyer** in the Classic top bar, or **Menu → Voice → Voice Keyer** in the other views (**MENU** on the Radio panel and RTTY Contest). It opens in a window of its own. The address is `/pc-voice-keyer`.
+Open it with **PC Voice Keyer** in the Classic top bar, or **Menu → Voice → PC Voice Keyer** in the other views (**MENU** on the Radio panel and RTTY Contest). It opens in a window of its own. The address is `/pc-voice-keyer`.
 
 ![The PC Voice Keyer page: the Name box, Record (after the beep) and Stop in one row at the top, with the level bar and Edit names / delete beside them, twelve example messages below as blue buttons five to a row, each with its number, name and length, and Setup folded away at the bottom](pictures/pc-voice-keyer.png)
 
@@ -4609,7 +4609,7 @@ Into a dummy load, send a message and watch the radio's ALC meter. If the ALC go
 
 In `%AppData%\MM5AGM\Icom Web Control\voice-messages`: one .wav per message, and `messages.json` for the names and order. Copy the folder to keep them, or to move them to another computer.
 
-The Voice Keyer works on Windows only for now.
+The PC Voice Keyer works on Windows only for now.
 
 ---
 
