@@ -29,6 +29,7 @@ namespace Icom_Web_Control.Models
                 new Page("Propagation", "/propagation", "bi-brightness-high"),
                 new Page("Callsign Lookup", "/lookup", "bi-person-vcard"),
                 new Page("QSO Recorder", "/recorder", "bi-record-circle"),
+                new Page("Rotator", "/rotator", "bi-compass"),
             }),
             new Group("CW", new[]
             {

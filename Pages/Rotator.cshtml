@@ -1,0 +1,36 @@
+@page "/rotator"
+@model Icom_Web_Control.Pages.RotatorModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Rotator";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Icom_Web_Control.AppVersion.Display">
+    <title>Rotator - Icom Web Control</title>
+</head>
+<body>
+    <main id="rotator"></main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script>
+        // IWC's host shuts down when no page sends the heartbeat. This page has
+        // no site.js, so it sends its own, as the Spot Map does.
+        (function () {
+            const conn = window.rwcHubConnection('/radioHub');
+            const heartbeat = () => conn.invoke('Heartbeat').catch(() => { });
+            setInterval(heartbeat, 5000);
+            conn.start().then(heartbeat).catch(err => console.error('[page]', err));
+        })();
+    </script>
+    <script type="module">
+        import { startRotatorPage } from "/js/rotator/rotator-page.js?v=@Icom_Web_Control.AppVersion.Display";
+        startRotatorPage(document.getElementById('rotator'), { stationUrl: '/api/wsjtx/station' });
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>
