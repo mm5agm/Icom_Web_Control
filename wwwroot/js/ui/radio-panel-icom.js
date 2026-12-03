@@ -112,7 +112,7 @@ export function startIcomRadioPanel(root, cfg) {
         menu: cfg.menu ?? [],
         lamps: [
             { id: 'cat', label: 'CI-V', click: true, title: "The radio's CI-V link: click to disconnect or connect, as Classic's Connect key" },
-            { id: 'sdr', label: 'SCOPE', title: "The radio's own band scope" },
+            { id: 'sdr', label: 'SCOPE', title: "Light, not a switch: green while the radio's band scope is sending, amber while it starts, red for a fault. The scope is in the middle of the panel; its on / off switch is on the Classic page" },
             { id: 'dx', label: 'DX' },
         ],
         statusChips: [{ id: 'wsjtx', label: 'WSJT-X TX', title: 'Lit while WSJT-X is transmitting through IWC' }],
