@@ -4561,6 +4561,8 @@ On an IC-7300, IC-7300MK2 and IC-9700, IWC reads DATA OFF MOD before every messa
 
 First choose which microphone, under **Setup** at the bottom of the page. Setup stays open or shut as you left it.
 
+![The PC Voice Keyer page with Setup open: under the messages, three boxes. Record with: This computer's microphone or The shack PC's microphone, and Microphone here. Shack PC sound devices: Shack PC microphone, Play to (the radio) and Save. Add a .wav file: Choose File and Add .wav file. The help text is underneath](pictures/pc-voice-keyer2.png)
+
 - **This computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
 - **The shack PC's microphone** uses a microphone plugged into the PC IWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, IWC uses the first one it finds.
 
@@ -4595,7 +4597,7 @@ IWC won't transmit a message when:
 - no radio sound device is found: IWC never plays a message to the PC's speakers;
 - DATA OFF MOD does not include USB.
 
-A yellow label beside **■ Stop** says which one.
+A yellow label at the end of the top row says which one.
 
 ### 22.4 The sound device
 
