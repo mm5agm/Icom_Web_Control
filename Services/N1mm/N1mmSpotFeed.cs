@@ -7,12 +7,14 @@ namespace Icom_Web_Control.Services.N1mm
     /// <summary>
     /// The spot feed for N1MM Logger+'s Telnet window (from YWC #394, Rick
     /// W2JAZ in CQ WW CW). N1MM takes no callsign from other programs, but it
-    /// takes spots: in N1MM, Telnet window, Clusters tab, Edit List, add
+    /// takes spots: in N1MM, Telnet window, Clusters tab, Edit Favorites, add
     /// 127.0.0.1:this port, as for CW Skimmer. A call clicked in the CW
     /// Reader is spotted on the radio's frequency and lands in N1MM's band
     /// map, where a double-click puts it in the callsign box. With
     /// RelayCluster on, the DX cluster's spots come through too, because
-    /// N1MM's Telnet window holds one connection.
+    /// N1MM's Telnet window holds one connection. While the radio stays on a
+    /// clicked call, relayed spots of other calls near it wait
+    /// (<see cref="ClickedSpotHold"/>), so they can't take its place in N1MM.
     ///
     /// Read-only: it sends text to N1MM and never touches the radio.
     /// Settings are read every two seconds, like the rigctld bridge.
@@ -27,6 +29,7 @@ namespace Icom_Web_Control.Services.N1mm
         private readonly WsjtxUdpService? _wsjtx;
         private readonly ILogger<N1mmSpotFeed> _logger;
         private readonly SpotFeedServer _server;
+        private readonly ClickedSpotHold _hold = new();
         private (int Port, bool Network)? _running;
         private volatile bool _relayCluster;
         private volatile string _loginCall = "";
@@ -62,7 +65,10 @@ namespace Icom_Web_Control.Services.N1mm
             var hz = _radio.FrequencyA;
             if (hz <= 0) return (false, "The radio's frequency isn't known yet", null);
             var mode = ModeWord(_radio.ModeA);
-            var line = ClusterSpotLine.Format(Spotter(), hz, clean, $"{mode} clicked in IWC".Trim(), DateTime.UtcNow);
+            var now = DateTime.UtcNow;
+            var line = ClusterSpotLine.Format(Spotter(), hz, clean, $"{mode} clicked in IWC".Trim(), now);
+            // What an earlier click held back goes first, so this spot is the newest.
+            PublishAll(_hold.Clicked(clean, hz, now));
             _server.Publish(line);
             _logger.LogInformation("[N1MM spots] Sent {Line}", line);
             return _server.Clients > 0
@@ -96,8 +102,15 @@ namespace Icom_Web_Control.Services.N1mm
             var parts = (spot.Comment ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
             if (parts.Count > 0 && parts[^1].Length == 5 && parts[^1].EndsWith('Z') && parts[^1][..4].All(char.IsAsciiDigit))
                 parts.RemoveAt(parts.Count - 1);
-            _server.Publish(ClusterSpotLine.Format(spot.Spotter, spot.FrequencyHz, spot.Callsign,
-                string.Join(' ', parts), spot.ReceivedUtc));
+            var line = ClusterSpotLine.Format(spot.Spotter, spot.FrequencyHz, spot.Callsign,
+                string.Join(' ', parts), spot.ReceivedUtc);
+            PublishAll(_hold.Release(_radio.FrequencyA, DateTime.UtcNow));
+            if (!_hold.TryHold(spot.Callsign, spot.FrequencyHz, line)) _server.Publish(line);
+        }
+
+        private void PublishAll(IReadOnlyList<string> lines)
+        {
+            foreach (var l in lines) _server.Publish(l);
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -107,6 +120,7 @@ namespace Icom_Web_Control.Services.N1mm
                 while (!stoppingToken.IsCancellationRequested)
                 {
                     await ReconcileAsync();
+                    if (_server.Listening) PublishAll(_hold.Release(_radio.FrequencyA, DateTime.UtcNow));
                     await Task.Delay(SettingsPoll, stoppingToken);
                 }
             }
