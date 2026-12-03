@@ -33,11 +33,11 @@ namespace Icom_Web_Control.Services
         // Set by SettingsService when this start found no settings file.
         public static bool FirstRun { get; set; }
 
-        // The page a new installation opens on.
-        public const string FirstRunPath = "/Settings";
+        // The page a new installation opens on: the setup wizard.
+        public const string FirstRunPath = "/setup";
 
-        // The URL to open: the named page under rootUrl; with none, Settings
-        // on a new installation, otherwise /start.
+        // The URL to open: the named page under rootUrl; with none, the setup
+        // wizard on a new installation, otherwise /start.
         public static string At(string rootUrl) =>
             rootUrl.TrimEnd('/') + (Path is null ? (FirstRun ? FirstRunPath : "/start") : Path == "/" ? "/" : Path);
     }

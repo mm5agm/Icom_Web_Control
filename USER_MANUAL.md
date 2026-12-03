@@ -11,6 +11,8 @@
    - 2.3 [Linux and Raspberry Pi with Docker (test build)](#23-linux-and-raspberry-pi-with-docker-test-build)
    - 2.4 [Mac, Linux and Pi: the USB lines](#24-mac-linux-and-pi-the-usb-lines)
 3. [First-Time Setup](#3-first-time-setup)
+   - 3.1 [Setup wizard](#31-setup-wizard)
+   - 3.2 [Setting up by hand](#32-setting-up-by-hand)
 4. [Starting the Application](#4-starting-the-application)
 5. [Main Control Panel](#5-main-control-panel)
    - 5.1 [Top Bar](#51-top-bar)
@@ -324,6 +326,22 @@ IWC won't open the port until you confirm in Settings that you've done this. Onc
 
 Before the app can communicate with your radio you need to tell it which serial port the radio is connected to and what baud rate to use.
 
+### 3.1 Setup wizard
+
+The first time IWC starts on a computer, the browser opens on the **setup wizard** (`/setup`). It asks one question at a time:
+
+1. **Which radio?** Pick your model from the list: IC-7300 MkII, IC-7300, IC-7100 (under test) or IC-9700.
+2. **Which port?** Pick the radio's USB serial port. If you have used IWC before, the port you saved is chosen. Press **Refresh** after plugging the radio in. On Windows, **Find my radio** tries each port at each speed until an Icom answers, then fills in the radio, port and baud rate for you. On the original IC-7300 install Icom's USB driver first, or there is no port to choose (see step 4 of [§3.2](#32-setting-up-by-hand)).
+3. **Which baud rate?** The wizard suggests the rate for your radio: 19200 on the IC-7300 MkII and IC-7100, 115200 on the original IC-7300 and the IC-9700. The note under the list says what to set on the radio; the table in [§3.2](#32-setting-up-by-hand) has the details.
+4. **Test the connection.** Switch the radio on and press **Save and test**. This saves the radio, port and baud rate, reconnects, and asks the radio for its ID. Nothing is transmitted. If the test fails, press **Back** and try another port or rate, or press **Next (skip the test)** to carry on and fix it later. On a Mac, Linux or a Pi, IWC won't open a new port until you confirm the radio's USB lines are off ([§2.4](#24-mac-linux-and-pi-the-usb-lines)), so the wizard says so instead of testing: finish it, then confirm in **Settings → Radio & CAT**.
+5. **Which band plan?** Region 1, 2, 3 or Japan.
+
+The last page shows what was saved, with a button to open the radio page. Everything else (audio, the DX cluster, the band scope and so on) is in **Settings**. You can run the wizard again at any time from the link at the top of **Settings → Radio Connection**, or by going to `/setup`. If you change the radio model on a computer where IWC was already set up, the wizard asks you to restart IWC from its tray icon so every page uses the new radio. *New in v1.7.1-pre4.*
+
+The wizard saves only the radio model, serial port, baud rate and band plan. The steps below do the same job by hand in Settings.
+
+### 3.2 Setting up by hand
+
 **Required — radio connection:**
 
 1. Open a browser and go to **http://localhost:8080**. If port 8080 was already in use on your PC (e.g. Plex, Jenkins, MiniTool ShadowMaker), IWC will have automatically picked the next free port from 8081–8089. **Hover over the IWC tray icon** down by the Windows clock to see the actual URL — or simply double-click the tray icon to have IWC open the right URL in your default browser.
@@ -366,7 +384,7 @@ None of these are required for basic operation. Get the radio connection working
 
 ## 4. Starting the Application
 
-Double-click the **Icom Web Control** shortcut on your desktop. The app starts in the background and your default browser opens automatically to whichever port IWC managed to bind (usually `http://localhost:8080`, but IWC will fall back to 8081–8089 if 8080 was already in use on your PC). The very first time IWC starts on a computer, the browser opens on **Settings**, so you can choose your radio and its port before anything else. If YWC is installed, IWC copies your callsign and other shared settings from it, but you still choose the Icom's port. Once your settings are saved, IWC opens on its usual page from then on.
+Double-click the **Icom Web Control** shortcut on your desktop. The app starts in the background and your default browser opens automatically to whichever port IWC managed to bind (usually `http://localhost:8080`, but IWC will fall back to 8081–8089 if 8080 was already in use on your PC). The very first time IWC starts on a computer, the browser opens on the **setup wizard** ([§3.1](#31-setup-wizard)), so you can choose your radio and its port before anything else. If YWC is installed, IWC copies your callsign and other shared settings from it, but you still choose the Icom's port. Once your settings are saved, IWC opens on its usual page from then on.
 
 A small **IWC tray icon** appears in the Windows system tray (down by the clock, possibly under the **Show hidden icons ︿** arrow). The tray icon is your "the app is running" indicator and gives you a clean way to manage it without juggling Task Manager:
 
@@ -1407,6 +1425,8 @@ Clicking **Restart Now** stops IWC and (when running as the installed exe) autom
 ![Settings → Radio Connection with IC-7300 MkII chosen: the Radio Model dropdown, the Serial Port dropdown with its Refresh and Find my radio buttons, and the Baud Rate box set to 19200](pictures/Settings_Radio_Connection_7300MK2.png)
 
 *With **IC-7300 MkII** chosen — three fields, and nothing to set on the radio.*
+
+The [setup wizard](#31-setup-wizard) sets the same three fields and the band plan one step at a time, and tests the connection.
 
 **Choose IC-7300 instead, and the page tells you what the original model needs:**
 
