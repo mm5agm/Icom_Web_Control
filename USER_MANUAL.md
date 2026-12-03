@@ -65,6 +65,7 @@
    - 9.7 [N1MM Logger+: click a call, and N1MM has it](#97-n1mm-logger-click-a-call-and-n1mm-has-it)
    - 9.8 [Propagation](#98-propagation)
    - 9.9 [Callsign Lookup](#99-callsign-lookup)
+   - 9.10 [QSO Recorder](#910-qso-recorder)
 10. [Meter Calibration](#10-meter-calibration)
     - 10.1 [Calibrating the S-Meter (receive)](#101-calibrating-the-s-meter-receive)
     - 10.2 [Calibrating the Power meter (transmit)](#102-calibrating-the-power-meter-transmit)
@@ -2436,6 +2437,31 @@ The last ten callsigns you looked up are listed under the box; click one to look
 - Each answer is kept for a day, so looking the same station up twice asks the callbook once. IWC asks the callbook one question at a time.
 - If the PC can't reach the callbook, the page says so and still shows the country, distance and heading.
 - The page never touches the radio. Left open on its own, it keeps IWC running, like the main page does.
+
+### 9.10 QSO Recorder
+
+*New in v1.7.1-pre4.*
+
+The QSO Recorder records what the radio receives to .wav files on this PC. Open it from **Menu → Receive → QSO Recorder**, or **Recorder** in the menu bar; it opens in a new window.
+
+Type the other station's call in **Their call** if you like, and press **Record**. The page shows the time so far and the received audio level. Press **Stop** when the QSO is over.
+
+- The level bar should sit in the middle, marked **good**. **quiet** or **no audio** means the radio's USB audio level is too low or the audio isn't reaching the PC; **clipping** means it is too loud. The radio's USB audio output level sets it, the same level WSJT-X uses.
+- It listens to the same recording device as the CW Reader, the **Audio input device** in Settings → CW Reader ([§6.7](#67-cw-reader)). If that isn't set, the page says so when you press Record. The CW Reader and the RTTY tuner can run while you record.
+- It records only what you receive, never your own transmit audio.
+
+Each file is named from when it started, the frequency, the mode and the call, for example `2026-12-03_143205Z_14.205MHz_USB_G4ABC.wav`. A call with a slash is saved with a dash (EA8-G4ABC), because file names can't hold a slash.
+
+Your recordings are listed under the Record button, newest first. Play one in the page, **Download** it, or **Delete** it: click **Delete**, then click again within four seconds to make sure. The recording in progress can be played but not deleted.
+
+**Notes:**
+
+- The files are in **Music\Icom Web Control Recordings**, shown at the bottom of the page. They stay on this PC.
+- A recording stops by itself after 2 hours, or if the disk fills.
+- When the folder passes 5 GB, IWC deletes the oldest recordings when you start a new one. Move any you want to keep somewhere else.
+- The files are mono, 48 kHz, 16-bit: about 5.5 MB a minute.
+- Another page can fill in the call with `/recorder?call=G4ABC`.
+- Left open on its own, the page keeps IWC running, like the main page does.
 
 ## 10. Meter Calibration
 

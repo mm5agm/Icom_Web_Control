@@ -101,6 +101,8 @@ Icom Web Control runs on your own PC and does not send your data anywhere. It ma
 - To hamqsl.com, only while a Propagation page is open, for N0NBH's solar and band-condition figures. IWC fetches them at most once an hour and sends nothing about you or your station.
 - To hamqth.com or xmldata.qrz.com, only if you choose a callbook on the Callsign Lookup page and look a callsign up. IWC sends your callbook login and the callsign you looked up, and nothing else. The login is kept in a file on your PC and never shown back in the browser.
 
+The QSO Recorder's recordings stay on your PC, in the Icom Web Control Recordings folder in your Music folder. They are never uploaded.
+
 ## Licence
 
 GPL-3.0, the same as YWC. See [LICENSE](LICENSE).
