@@ -29,7 +29,7 @@
     </script>
     <script type="module">
         import { startRotatorPage } from "/js/rotator/rotator-page.js?v=@Icom_Web_Control.AppVersion.Display";
-        startRotatorPage(document.getElementById('rotator'), { stationUrl: '/api/wsjtx/station' });
+        startRotatorPage(document.getElementById('rotator'), { stationUrl: '/api/wsjtx/station', settingsUrl: '/Settings#rotator-settings' });
     </script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>

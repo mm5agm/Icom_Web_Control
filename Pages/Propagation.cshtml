@@ -13,24 +13,32 @@
     <title>Propagation - Icom Web Control</title>
 </head>
 <body>
+    <button type="button" id="popBack" hidden style="position: fixed; top: 10px; right: 10px; z-index: 10; background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: 14px system-ui, sans-serif;" title="Put Propagation back in the Spot Map and close this window">Back to Spot Map</button>
     <main id="propagation"></main>
 
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
-    <script>
-        // IWC's host shuts down when no page sends the heartbeat. This page has
-        // no site.js, so it sends its own, as the Spot Map does.
-        (function () {
+    @* Also shown in a panel on the Spot Map (an iframe), which sends the
+       heartbeat and has its own TX alert; then this page leaves both to it.
+       In a window of its own (popped out) it sends its own heartbeat: IWC's
+       host shuts down when no page does, and this page has no site.js. *@
+    <script type="module">
+        import { PopoutChild, isEmbedded } from "/js/popout/popout.js?v=@Icom_Web_Control.AppVersion.Display";
+        const popout = new PopoutChild({ name: 'spotmap-propagation', fallbackUrl: '/spot-map' }).start();
+        if (!isEmbedded(window)) {
+            const back = document.getElementById('popBack');
+            back.hidden = false;
+            back.addEventListener('click', () => popout.reattach());
             const conn = window.rwcHubConnection('/radioHub');
             const heartbeat = () => conn.invoke('Heartbeat').catch(() => { });
             setInterval(heartbeat, 5000);
             conn.start().then(heartbeat).catch(err => console.error('[page]', err));
-        })();
+            import("/js/txalert/tx-alert.js?v=@Icom_Web_Control.AppVersion.Display");
+        }
     </script>
     <script type="module">
         import { startPropagationPage } from "/js/propagation/propagation-page.js?v=@Icom_Web_Control.AppVersion.Display";
         startPropagationPage(document.getElementById('propagation'));
     </script>
-    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
 </html>

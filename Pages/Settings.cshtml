@@ -182,6 +182,22 @@
         </div>
     </div>
 
+    @* Rotator: saved at once through /api/rotator, not by Save Settings, so it
+       sits outside the settings form. core/js/rotator/rotator-settings.js.
+       The Spot Map's Rotator setup button opens it with #rotator-settings. *@
+    <details class="settings-section" id="rotator-settings">
+        <summary><i class="bi bi-compass" aria-hidden="true"></i>&nbsp;Rotator</summary>
+        <div class="section-body">
+            <p class="text-muted small">A GS-232 rotator controller on a COM port. Turn it from the
+                <a href="/rotator" target="iwc-rotator">Rotator page</a> (Setup in the Menu).</p>
+            <div id="rotatorSetup"></div>
+        </div>
+    </details>
+    <script type="module">
+        import { startRotatorSettings } from "/js/rotator/rotator-settings.js?v=@Icom_Web_Control.AppVersion.Display";
+        startRotatorSettings(document.getElementById('rotatorSetup'), { api: '/api/rotator' });
+    </script>
+
     <form method="post" id="settingsForm">
 
     <!-- Spectrum Display section -->
