@@ -1405,9 +1405,11 @@ Drag the right edge, the bottom edge or the bottom-right corner of the spectrum,
 
 Access Settings from the navigation bar or by clicking the settings icon. Changes take effect only after clicking **Save Settings**.
 
+**Tabs** (*new in v1.7.1-pre5*). A row of tabs along the top groups the settings: **Overview**, **Radio**, **Spectrum**, **Programs & Spots**, **CW & RTTY**, **Voice & Accessibility**, **Rotator**, **Network** and **Backup**. Click a tab to see just that group. **All settings** shows the whole page in one list, as it was before the tabs. The arrow keys move between tabs too, and the page opens on the tab you used last. A link such as `/Settings#tab-rotator` opens a tab directly. **Save Settings** shows on every tab.
+
 **Unsaved changes.** Once you change anything on the page, a yellow bar at the bottom says the changes are not saved yet, with its own **Save Settings** button. If you try to leave the page before saving, the browser asks first. Changing a setting back to what it was makes the bar go away. A page that was already open in another tab (the main page, for example) keeps the old setting until you reload it.
 
-**Finding a setting.** The search box at the top of the page finds a setting by its name, by words in its help text, or by a word you might try for it, such as *sideband* or *PTT*. Matching settings are listed under the box and the sections with no match are hidden while you search. Choose a result to open its section and jump to it; press Esc to clear the search and put the page back as it was. Each setting also has its own link, such as `/Settings#band-plan` added to your IWC address, which you can bookmark or send to someone.
+**Finding a setting.** The search box at the top of the page finds a setting by its name, by words in its help text, or by a word you might try for it, such as *sideband* or *PTT*. Matching settings are listed under the box, from every tab, and the sections with no match are hidden while you search. Choose a result to open its section and jump to it; press Esc to clear the search and put the page back as it was. Each setting also has its own link, such as `/Settings#band-plan` added to your IWC address, which you can bookmark or send to someone.
 
 At the top of the page, the **Network Access URLs** card lists the addresses you can use to reach IWC from this PC and from other devices on the LAN; the **Current Configuration** card on the right shows a one-line summary of what IWC is using right now (radio model, serial port, baud rate, network interface, web port, SDR device). The web port shown here is whichever port IWC actually managed to bind — usually 8080 but possibly 8081–8089 if 8080 was already in use on your PC.
 
@@ -2376,7 +2378,7 @@ Drag the bar between the map and the right-hand side to resize them.
 
 The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**), and the tooltip says who it is working, for example "In QSO with DL1ABC", so nothing depends on the colour alone. This needs WSJT-X (or WS, JTDX) connected over the UDP link; PSK Reporter doesn't say what a station was doing.
 
-**Colours** (*new in v1.7.0-pre34*): click **Colours** at the top to change the colour of any kind of spot. Your colours are kept in that browser. **Standard colours** puts them back. The standard colours were picked to stay apart for people with red-green or blue-yellow colour blindness, as well as for normal sight.
+**Colours** (*new in v1.7.0-pre34*): click **Colours** at the top to change the colour of any kind of spot. Your colours are kept in that browser. **Standard colours** puts them back. All six colours are always listed. The four for what decoded stations are doing (calling CQ, calling you, in a QSO, sent 73) only show on the map when your callsign comes from WSJT-X; until then the box says so. The standard colours were picked to stay apart for people with red-green or blue-yellow colour blindness, as well as for normal sight.
 
 **Calling a station** (*new in v1.7.0-pre34*): **double-click** a station you decoded, on the map or in the list, to call it straight away. A single click opens its popup with a **Call** button, which does the same. Either way, it does the same as double-clicking that station's last decode in WSJT-X's Band Activity: WSJT-X sets up the QSO and, if **Enable Tx** is on (or its settings turn it on), **starts transmitting** on the next period. If the station is **In QSO**, the button says "Call anyway": it's better manners to wait for its 73. A double-click calls an In QSO station too, so check its colour first. WSJT-X can answer only a decode still in its Band Activity window, and IWC won't send a call for a decode older than 30 minutes. If WSJT-X doesn't start calling, double-click the station in WSJT-X instead. Stations seen only through PSK Reporter have no Call button.
 
@@ -2384,7 +2386,7 @@ The list shows a short tag after the callsign (**CQ**, **You**, **QSO**, **73**)
 
 **Station details** (*new in v1.7.1-pre5*): **right-click** a station, on the map, in the list or in Best DX, and the **Lookup** panel opens with that station looked up: name, QTH, grid, distance and beam heading. If Lookup is popped out, its window looks the station up and comes to the front.
 
-**Rotator setup** (*new in v1.7.1-pre5*): **Rotator setup** at the top opens the **Rotator** section of Settings, to choose the rotator's COM port ([9.11](#911-rotator)). Once a rotator is set up, click a station for the **Turn rotator** buttons.
+**Rotator setup** (*new in v1.7.1-pre5*): **Rotator setup** at the top opens the **Rotator** tab of Settings, to choose the rotator's COM port ([9.11](#911-rotator)). Once a rotator is set up, click a station for the **Turn rotator** buttons.
 
 **Notes:**
 
@@ -2496,7 +2498,7 @@ Your recordings are listed under the Record button, newest first. Play one in th
 
 The Rotator page shows where your beam points and turns it, through a **Yaesu GS-232A or GS-232B** rotator controller on a COM port, or a box that copies one (ERC and many other rotator interfaces). Open it from **Menu → Setup → Rotator** in any view (*moved in v1.7.1-pre5*), or **Rotator** in the Classic page's menu bar; it opens in a new window.
 
-**Setting it up:** open **Settings** and its **Rotator** section (*new in v1.7.1-pre5*), or press **Rotator setup** on the Spot Map, or the **Settings, Rotator** link under **Setup** on the Rotator page. Choose the controller's **COM port** and **baud rate** (GS-232 is usually 9600) and press **Save rotator port**. It saves at once; you don't need **Save Settings**. Close PSTRotator, HRD Rotator or any other program using that port first. The radio's own CAT port is greyed out and can't be chosen. Then type **Your grid** under **Setup** on the Rotator page, for headings to a callsign; it is shared with the Callsign Lookup page.
+**Setting it up:** open **Settings** and its **Rotator** tab (*new in v1.7.1-pre5*), or press **Rotator setup** on the Spot Map, or the **Settings, Rotator** link under **Setup** on the Rotator page. Choose the controller's **COM port** and **baud rate** (GS-232 is usually 9600) and press **Save rotator port**. It saves at once; you don't need **Save Settings**. Close PSTRotator, HRD Rotator or any other program using that port first. The radio's own CAT port is greyed out and can't be chosen. Then type **Your grid** under **Setup** on the Rotator page, for headings to a callsign; it is shared with the Callsign Lookup page.
 
 Saving only reads the heading. **The rotator turns only when you press a Turn button.**
 

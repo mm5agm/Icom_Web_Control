@@ -48,6 +48,22 @@
 </style>
 
 <div class="mt-4">
+    @* Settings tabs, as in YWC: each section below says which tab it's under
+       with data-tab; core/js/settings/settings-tabs.js does the rest. Hidden
+       until that script runs, so without it the page is the long one. *@
+    <nav id="settingsTabs" class="settings-tabs" aria-label="Settings groups" data-default="overview" hidden>
+        <button type="button" class="settings-tab" data-show-tab="overview"><i class="bi bi-house-door" aria-hidden="true"></i><span>Overview</span></button>
+        <button type="button" class="settings-tab" data-show-tab="radio"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Radio</span></button>
+        <button type="button" class="settings-tab" data-show-tab="spectrum"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i><span>Spectrum</span></button>
+        <button type="button" class="settings-tab" data-show-tab="programs"><i class="bi bi-plug" aria-hidden="true"></i><span>Programs &amp; Spots</span></button>
+        <button type="button" class="settings-tab" data-show-tab="cw"><i class="bi bi-keyboard" aria-hidden="true"></i><span>CW &amp; RTTY</span></button>
+        <button type="button" class="settings-tab" data-show-tab="voice"><i class="bi bi-mic-fill" aria-hidden="true"></i><span>Voice &amp; Accessibility</span></button>
+        <button type="button" class="settings-tab" data-show-tab="rotator"><i class="bi bi-compass" aria-hidden="true"></i><span>Rotator</span></button>
+        <button type="button" class="settings-tab" data-show-tab="network"><i class="bi bi-globe" aria-hidden="true"></i><span>Network</span></button>
+        <button type="button" class="settings-tab" data-show-tab="backup"><i class="bi bi-box-arrow-up" aria-hidden="true"></i><span>Backup</span></button>
+        <button type="button" class="settings-tab" data-show-tab="all"><i class="bi bi-list-ul" aria-hidden="true"></i><span>All settings</span></button>
+    </nav>
+
     <div id="settingsSearch"></div>
 
     @* Restart-required banner — shown when a setting like the radio model was
@@ -74,7 +90,7 @@
     }
 
     <!-- Network Access URLs Card -->
-    <div class="row mb-4">
+    <div class="row mb-4" data-tab="overview network">
         <div class="col-lg-6 mb-4 mb-lg-0">
             <div class="card border-info h-100">
                 <div class="card-header bg-info text-white">
@@ -185,7 +201,7 @@
     @* Rotator: saved at once through /api/rotator, not by Save Settings, so it
        sits outside the settings form. core/js/rotator/rotator-settings.js.
        The Spot Map's Rotator setup button opens it with #rotator-settings. *@
-    <details class="settings-section" id="rotator-settings">
+    <details class="settings-section" data-tab="rotator" id="rotator-settings">
         <summary><i class="bi bi-compass" aria-hidden="true"></i>&nbsp;Rotator</summary>
         <div class="section-body">
             <p class="text-muted small">A GS-232 rotator controller on a COM port. Turn it from the
@@ -201,7 +217,7 @@
     <form method="post" id="settingsForm">
 
     <!-- Spectrum Display section -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="spectrum" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-bar-chart-steps" aria-hidden="true"></i>&nbsp;Spectrum Display</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -250,7 +266,7 @@
     </details>
 
     <!-- Accessibility section -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="voice" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-universal-access" aria-hidden="true"></i>&nbsp;Accessibility</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -302,7 +318,7 @@
                     Optional browser shortcut for toggling transmit. Disabled when blank. For safety,
                     IWC ignores this shortcut while you are typing in an input or text box.
                 </div>
-                <div class="form-text text-warning">
+                <div class="form-text text-danger fw-semibold">
                     Warning: this directly keys the transmitter. Choose a key you will not press by accident.
                 </div>
                 <div class="form-text" id="txToggleKeyDisplay"></div>
@@ -314,7 +330,7 @@
          in the Linux and macOS builds. -->
     @if (OperatingSystem.IsWindows())
     {
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="voice" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-mic-fill" aria-hidden="true"></i>&nbsp;Voice Control</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -1958,7 +1974,7 @@
     <!-- Radio & CAT. Open when the radio is not connected: that is the
          state the main page's "port not found" banner sends people here
          from, and the fields they need must not be hidden (#43). -->
-    <details class="settings-section" id="radio-cat" @(ViewContext.ModelState.IsValid && Model.RadioConnected ? "" : "open")>
+    <details class="settings-section" data-tab="radio" id="radio-cat" @(ViewContext.ModelState.IsValid && Model.RadioConnected ? "" : "open")>
         <summary><i class="bi bi-broadcast" aria-hidden="true"></i>&nbsp;Radio &amp; CAT</summary>
         <div class="section-body">
                 @if (!OperatingSystem.IsWindows())
@@ -2396,7 +2412,7 @@
     </details>
 
     <!-- Transmit alerts (YWC Discussion #257) -->
-    <details class="settings-section" id="txAlertSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="radio" id="txAlertSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>&nbsp;Transmit alerts (high SWR, high ALC)</summary>
         <div class="section-body">
                 <p class="form-text mt-0">
@@ -2441,7 +2457,7 @@
     </details>
 
     <!-- Web / HTTP -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="network" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-globe" aria-hidden="true"></i>&nbsp;Web / HTTP</summary>
         <div class="section-body">
                 <h5 class="mb-3">Web Server</h5>
@@ -2567,7 +2583,7 @@
     </details>
 
     <!-- DX Cluster -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="programs" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-globe2" aria-hidden="true"></i>&nbsp;DX Cluster</summary>
         <div class="section-body">
                     <p class="text-muted mb-3">
@@ -2664,7 +2680,7 @@
     </details>
 
     <!-- N1MM Logger+ spot feed (from YWC #394) -->
-    <details class="settings-section" id="n1mmSpotFeed">
+    <details class="settings-section" data-tab="programs" id="n1mmSpotFeed">
         <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;N1MM Logger+</summary>
         <div class="section-body">
                     <p class="text-muted mb-3">
@@ -2778,7 +2794,7 @@
     </div>
 
     <!-- CW Memory Messages -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-keyboard" aria-hidden="true"></i>&nbsp;CW Memory Messages (M1–M5)</summary>
         <div class="section-body">
                     <p class="text-muted small mb-3">
@@ -2802,7 +2818,7 @@
     </details>
 
     <!-- CW Reader -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-soundwave" aria-hidden="true"></i>&nbsp;CW Reader</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -2879,7 +2895,7 @@
     </details>
 
     <!-- RTTY Tuner -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-activity" aria-hidden="true"></i>&nbsp;RTTY Tuner</summary>
         <div class="section-body">
             <p class="text-muted small mb-3">
@@ -3016,7 +3032,7 @@
     </form>
 
     <!-- Backup / Restore — outside the main form so the import button doesn't trigger a save -->
-    <details class="settings-section" @(ViewContext.ModelState.IsValid ? "" : "open")>
+    <details class="settings-section" data-tab="backup" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-box-arrow-up" aria-hidden="true"></i>&nbsp;Backup &amp; Restore</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -3049,7 +3065,7 @@
     </details>
 
     <!-- Radio Menu — the radio's own SET menu, not IWC's settings -->
-    <details class="settings-section">
+    <details class="settings-section" data-tab="radio">
         <summary><i class="bi bi-list-check" aria-hidden="true"></i>&nbsp;Radio Menu</summary>
         <div class="section-body">
             <p class="text-muted">
@@ -3902,6 +3918,7 @@
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/ui/settings-search-keywords.js" asp-append-version="true"></script>
     <script src="~/js/settings/settings-search.js" asp-append-version="true"></script>
+    <script src="~/js/settings/settings-tabs.js" asp-append-version="true"></script>
     <script src="~/js/settings/settings-unsaved.js" asp-append-version="true"></script>
     <script>
         // Per-section "Save Settings" buttons. Colin: scrolling to the single
