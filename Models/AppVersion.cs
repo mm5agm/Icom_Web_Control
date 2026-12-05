@@ -11,7 +11,7 @@ public static class AppVersion
     // way: finish-release.ps1 checks it against the same three-part number in
     // installer.nsi and the csproj, and those two cannot carry a suffix at all
     // (NSIS and AssemblyVersion both want X.Y.Z). Put the suffix in PreRelease.
-    public const string Current = "1.7.0";
+    public const string Current = "1.7.1";
 
     /// <summary>
     /// Pre-release suffix without the leading hyphen ("pre4"), or empty for a
