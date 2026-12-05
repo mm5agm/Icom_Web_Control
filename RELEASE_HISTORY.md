@@ -12,6 +12,25 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre5 (2026-12-05)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Voice Keyer: one page, two places to keep messages.** The PC Voice Keyer and the radio's Voice Keyer are now one **Voice Keyer** page. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre5/USER_MANUAL.md#22-voice-keyer))
+  - A switch at the top, **Messages kept in**, chooses **This computer** or **The radio (T1–T8)**. It opens on This computer and remembers your choice.
+  - **This computer:** messages recorded in IWC and kept as .wav files on the shack PC. IWC keys the radio and plays them over its USB audio.
+  - **The radio:** the messages in the radio's own Voice TX memories, played from the radio.
+  - Open it with **Voice Keyer** in the Classic top bar, or **Menu → Voice → Voice Keyer** in the other views. The old PC Voice Keyer address opens the new page.
+- **Voice Keyer: plays to the Icom's own sound device.** **Play to (the radio)** now finds the sound device inside the Icom by its USB connection. Before, it picked the first USB AUDIO CODEC it saw, which on a desk with a Yaesu as well could be the Yaesu's sound card, so the Icom transmitted with no sound.
+- **Rotator in Settings.** The rotator's COM port and baud rate move to a new **Rotator** tab in Settings. In the Menu, Rotator moves to Setup. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre5/USER_MANUAL.md#911-rotator))
+- **Settings in tabs.** Settings is split into tabs, like YWC: Overview, Radio, Spectrum, Programs & Spots, CW & RTTY, Voice & Accessibility, Rotator, Network, Backup and All settings.
+- **Spot Map: Propagation and Lookup panels.** Propagation and Callsign Lookup open in panels over the Spot Map that you can drag, resize or pop out to their own window. They leave the Menu and the Classic nav bar. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre5/USER_MANUAL.md#96-spot-map-psk-reporter))
+  - Right-click a station on the map, in the list or in Best DX to look it up.
+  - The waiting notice says why spots can take a few minutes, and Propagation shows its figures in a table.
+  - Keys and clicks in the Colours box and the panels no longer reach the map, and Colours always lists all six colours.
+
+---
+
 ### v1.7.1-pre4 (2026-12-03)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
