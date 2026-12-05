@@ -77,9 +77,18 @@ namespace Icom_Web_Control.Services.VoiceKeyer
         /// <summary>The name every Icom and Yaesu USB sound device carries. As an input it is the receiver, not a microphone.</summary>
         public const string RadioCodec = "USB Audio CODEC";
 
+        /// <summary>
+        /// True for the radio's USB sound device. Windows may show the name with
+        /// more than one space and in capitals (the IC-7300MK2 is "USB AUDIO  CODEC"),
+        /// so any run of spaces and any case match.
+        /// </summary>
+        public static bool IsRadioCodec(string? name) =>
+            !string.IsNullOrEmpty(name)
+            && System.Text.RegularExpressions.Regex.IsMatch(name, @"USB\s+Audio\s+CODEC", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         /// <summary>Microphones on this PC, without the radio's USB Audio CODEC (that would record the band, not a voice).</summary>
         public IReadOnlyList<string> Microphones() =>
-            _audio.InputDevices().Where(d => !d.Contains(RadioCodec, StringComparison.OrdinalIgnoreCase)).ToList();
+            _audio.InputDevices().Where(d => !IsRadioCodec(d)).ToList();
 
         /// <summary>The microphone to record from: the saved one if it's present, else the first one that isn't the radio.</summary>
         public async Task<string?> MicrophoneAsync()
@@ -98,7 +107,7 @@ namespace Icom_Web_Control.Services.VoiceKeyer
             var saved = (await _settings.GetSettingsAsync()).PcVoiceKeyerOutputDeviceName?.Trim();
             if (!string.IsNullOrEmpty(saved))
                 return devices.FirstOrDefault(d => string.Equals(d, saved, StringComparison.OrdinalIgnoreCase));
-            return devices.FirstOrDefault(d => d.Contains("USB Audio CODEC", StringComparison.OrdinalIgnoreCase));
+            return devices.FirstOrDefault(IsRadioCodec);
         }
 
         /// <summary>

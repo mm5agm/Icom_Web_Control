@@ -240,6 +240,24 @@ public class PcVoiceKeyerServiceTests : IDisposable
         Assert.Equal("Microphone (Webcam)", _audio.RecordedFrom);
     }
 
+    // The IC-7300MK2 shows up in Windows as "USB AUDIO  CODEC": capitals and two spaces.
+    [Theory]
+    [InlineData("Speakers (USB AUDIO  CODEC)")]
+    [InlineData("Speakers (2- USB Audio CODEC)")]
+    [InlineData("Speakers (usb audio codec)")]
+    public async Task FindsTheRadiosCodecWhateverItsSpacingAndCase(string codec)
+    {
+        _audio.Outputs = new[] { "Speakers (Realtek Audio)", codec };
+        Assert.Equal(codec, await _keyer.OutputDeviceAsync());
+    }
+
+    [Fact]
+    public void TheMk2sCodecIsNotOfferedAsAMicrophone()
+    {
+        _audio.Inputs = new[] { "Microphone (UGREEN Camera Audio)", "Line (USB AUDIO  CODEC)" };
+        Assert.Equal(new[] { "Microphone (UGREEN Camera Audio)" }, _keyer.Microphones());
+    }
+
     [Fact]
     public async Task WithOnlyTheRadiosCodecThereIsNothingToRecordFrom()
     {
