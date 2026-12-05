@@ -32,6 +32,7 @@ namespace Icom_Web_Control.Services.VoiceKeyer
         private readonly PcVoiceMessageStore _store;
         private readonly IPcVoiceAudio _audio;
         private readonly ILogger<PcVoiceKeyerService> _logger;
+        private readonly Func<global::Icom_Web_Control.Services.Audio.RadioAudioDevices.Found> _radioDevices;
         private readonly SemaphoreSlim _gate = new(1, 1);
 
         private string? _playingId;
@@ -43,8 +44,10 @@ namespace Icom_Web_Control.Services.VoiceKeyer
         private CancellationTokenSource? _recordLimit;
 
         public PcVoiceKeyerService(IRadioController radio, RadioStateService state, ISettingsService settings,
-            PcVoiceMessageStore store, IPcVoiceAudio audio, ILogger<PcVoiceKeyerService> logger)
+            PcVoiceMessageStore store, IPcVoiceAudio audio, ILogger<PcVoiceKeyerService> logger,
+            Func<global::Icom_Web_Control.Services.Audio.RadioAudioDevices.Found>? radioDevices = null)
         {
+            _radioDevices = radioDevices ?? global::Icom_Web_Control.Services.Audio.RadioAudioDevices.Find;
             _radio = radio;
             _state = state;
             _settings = settings;
@@ -86,9 +89,15 @@ namespace Icom_Web_Control.Services.VoiceKeyer
             !string.IsNullOrEmpty(name)
             && System.Text.RegularExpressions.Regex.IsMatch(name, @"USB\s+Audio\s+CODEC", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
-        /// <summary>Microphones on this PC, without the radio's USB Audio CODEC (that would record the band, not a voice).</summary>
-        public IReadOnlyList<string> Microphones() =>
-            _audio.InputDevices().Where(d => !IsRadioCodec(d)).ToList();
+        /// <summary>
+        /// Microphones on this PC, without the Icom's own sound device or any
+        /// USB Audio CODEC (a radio's receiver: it would record the band, not a voice).
+        /// </summary>
+        public IReadOnlyList<string> Microphones()
+        {
+            var radio = _radioDevices();
+            return _audio.InputDevices().Where(d => !IsRadioCodec(d) && !radio.IsRadio(d, input: true)).ToList();
+        }
 
         /// <summary>The microphone to record from: the saved one if it's present, else the first one that isn't the radio.</summary>
         public async Task<string?> MicrophoneAsync()
@@ -100,14 +109,21 @@ namespace Icom_Web_Control.Services.VoiceKeyer
             return mics.FirstOrDefault();
         }
 
-        /// <summary>The USB sound device messages play to: the saved one if it's present, else the first "USB Audio CODEC".</summary>
+        /// <summary>
+        /// The sound device messages play to: the saved one if it's present, else
+        /// the one Windows says is inside the Icom. Never a device found by name
+        /// alone: a Yaesu's "USB AUDIO CODEC" plugged in beside the Icom has the
+        /// same kind of name (2026-12-05, IC-7300MK2 with an FTdx101MP), and the
+        /// message would go to the wrong radio. Never the Windows default.
+        /// </summary>
         public async Task<string?> OutputDeviceAsync()
         {
             var devices = _audio.OutputDevices();
             var saved = (await _settings.GetSettingsAsync()).PcVoiceKeyerOutputDeviceName?.Trim();
             if (!string.IsNullOrEmpty(saved))
                 return devices.FirstOrDefault(d => string.Equals(d, saved, StringComparison.OrdinalIgnoreCase));
-            return devices.FirstOrDefault(IsRadioCodec);
+            var radio = _radioDevices();
+            return devices.FirstOrDefault(d => radio.IsRadio(d, input: false));
         }
 
         /// <summary>

@@ -4587,7 +4587,7 @@ First choose which microphone, under **Setup** at the bottom of the page. Setup 
 - **This computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
 - **The shack PC's microphone** uses a microphone plugged into the PC IWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, IWC uses the first one it finds.
 
-The radio's **USB Audio CODEC** is never offered as a microphone, on either side: it is the radio's receiver, so it would record the band rather than your voice.
+The radio's own sound device (on the IC-7300MK2 Windows calls it *USB Audio Device*; on other radios *USB Audio CODEC*) is never offered as a microphone, on either side: it is the radio's receiver, so it would record the band rather than your voice. Nor is any *USB Audio CODEC*, which may be another radio's.
 
 A browser can only use a microphone over HTTPS, or on the shack PC itself (`http://localhost`). From another computer, open IWC by its `https://` address: setting that up is in [21.7](#217-https-for-a-browser-on-another-computer). Until then the page records with the shack PC's microphone.
 
@@ -4622,7 +4622,7 @@ A yellow label at the end of the top row says which one.
 
 ### 22.5 This computer: the sound device
 
-IWC plays messages to the radio's **USB Audio CODEC**. With one radio plugged in, leave **Play to (the radio)** on *Find the USB Audio CODEC*. With more than one, choose the right one and press **Save**. If the one you saved is unplugged, IWC refuses rather than playing to another.
+IWC plays messages to the sound device inside the Icom. Windows tells IWC which one that is: it sits on the same USB hub, inside the radio, as the radio's COM ports. On the IC-7300MK2 it is called *USB Audio Device*. Leave **Play to (the radio)** on *Find the radio's sound device* and IWC finds it, even with another radio's *USB Audio CODEC* plugged in beside it. If IWC can't find it, it refuses to send rather than guess: choose the device under **Play to (the radio)** and press **Save**. If the one you saved is unplugged, IWC refuses rather than playing to another.
 
 ### 22.6 This computer: checking the level
 

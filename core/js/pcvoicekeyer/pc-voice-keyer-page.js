@@ -454,7 +454,7 @@ export function startPcVoiceKeyerPage(root, { api = '/api/pc-voice-keyer', modHe
             const d = await json(`${api}/devices`);
             micSel.replaceChildren(el('option', { value: '', text: 'First microphone found' }),
                 ...d.inputs.map(n => el('option', { value: n, text: n })));
-            outSel.replaceChildren(el('option', { value: '', text: 'Find the USB Audio CODEC' }),
+            outSel.replaceChildren(el('option', { value: '', text: "Find the radio's sound device" }),
                 ...d.outputs.map(n => el('option', { value: n, text: n })));
             micSel.value = d.inputs.includes(d.input) ? d.input : '';
             outSel.value = d.outputs.includes(d.output) ? d.output : '';

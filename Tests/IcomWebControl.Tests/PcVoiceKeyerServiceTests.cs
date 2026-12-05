@@ -32,8 +32,18 @@ public class PcVoiceKeyerServiceTests : IDisposable
         _state.ActiveVfo = 0;
         _radioProxy = FakeRadio.Create(out _radio);
         _store = new PcVoiceMessageStore(_dir);
-        _keyer = new PcVoiceKeyerService(_radioProxy, _state, _settings, _store, _audio, NullLogger<PcVoiceKeyerService>.Instance);
+        _keyer = new PcVoiceKeyerService(_radioProxy, _state, _settings, _store, _audio, NullLogger<PcVoiceKeyerService>.Instance,
+            () => _inTheIcom);
     }
+
+    // What Windows says is inside the Icom (by USB hub). The fake audio's
+    // "Speakers (USB Audio CODEC)" is the Icom's unless a test changes this.
+    private Icom_Web_Control.Services.Audio.RadioAudioDevices.Found _inTheIcom = Icom(
+        outputs: new[] { "Speakers (USB Audio CODEC)" }, inputs: new[] { "Microphone (2- USB Audio CODEC )" });
+
+    private static Icom_Web_Control.Services.Audio.RadioAudioDevices.Found Icom(string[] outputs, string[] inputs) =>
+        new(new HashSet<string>(inputs, StringComparer.OrdinalIgnoreCase),
+            new HashSet<string>(outputs, StringComparer.OrdinalIgnoreCase));
 
     public void Dispose()
     {
@@ -240,22 +250,51 @@ public class PcVoiceKeyerServiceTests : IDisposable
         Assert.Equal("Microphone (Webcam)", _audio.RecordedFrom);
     }
 
-    // The IC-7300MK2 shows up in Windows as "USB AUDIO  CODEC": capitals and two spaces.
-    [Theory]
-    [InlineData("Speakers (USB AUDIO  CODEC)")]
-    [InlineData("Speakers (2- USB Audio CODEC)")]
-    [InlineData("Speakers (usb audio codec)")]
-    public async Task FindsTheRadiosCodecWhateverItsSpacingAndCase(string codec)
+    // Colin's shack, 2026-12-05: the IC-7300MK2's sound card is a C-Media
+    // "USB Audio Device"; the "USB AUDIO  CODEC" is the FTdx101MP's. Playing
+    // Mary to the first CODEC keyed the MK2 with no audio.
+    [Fact]
+    public async Task PlaysToTheSoundDeviceInsideTheIcomNotAYaesusCodec()
     {
-        _audio.Outputs = new[] { "Speakers (Realtek Audio)", codec };
-        Assert.Equal(codec, await _keyer.OutputDeviceAsync());
+        _audio.Outputs = new[] { "Speakers (USB AUDIO  CODEC)", "Speakers (3- USB Audio Device)", "Speakers (QSB)" };
+        _inTheIcom = Icom(outputs: new[] { "Speakers (3- USB Audio Device)" }, inputs: new[] { "Microphone (3- USB Audio Device)" });
+        Assert.Equal("Speakers (3- USB Audio Device)", await _keyer.OutputDeviceAsync());
     }
 
     [Fact]
-    public void TheMk2sCodecIsNotOfferedAsAMicrophone()
+    public async Task ACodecThatIsNotInsideTheIcomIsNeverChosenOnItsOwn()
     {
-        _audio.Inputs = new[] { "Microphone (UGREEN Camera Audio)", "Line (USB AUDIO  CODEC)" };
+        var id = await RecordOne();
+        _audio.Outputs = new[] { "Speakers (Realtek Audio)", "Speakers (USB AUDIO  CODEC)" };
+        _inTheIcom = Icom(outputs: Array.Empty<string>(), inputs: Array.Empty<string>());
+        Assert.Null(await _keyer.OutputDeviceAsync());
+        Assert.False((await _keyer.PlayAsync(id, default)).Ok);
+        Assert.Empty(_radio.Transmits);
+    }
+
+    [Fact]
+    public async Task ACodecChosenUnderSetupIsStillUsed()
+    {
+        _audio.Outputs = new[] { "Speakers (USB AUDIO  CODEC)", "Speakers (3- USB Audio Device)" };
+        _inTheIcom = Icom(outputs: new[] { "Speakers (3- USB Audio Device)" }, inputs: Array.Empty<string>());
+        _settings.Settings.PcVoiceKeyerOutputDeviceName = "Speakers (USB AUDIO  CODEC)";
+        Assert.Equal("Speakers (USB AUDIO  CODEC)", await _keyer.OutputDeviceAsync());
+    }
+
+    [Fact]
+    public void NeitherTheIcomsSoundDeviceNorAnyCodecIsOfferedAsAMicrophone()
+    {
+        _audio.Inputs = new[] { "Microphone (UGREEN Camera Audio)", "Line (USB AUDIO  CODEC)", "Microphone (3- USB Audio Device)" };
+        _inTheIcom = Icom(outputs: Array.Empty<string>(), inputs: new[] { "Microphone (3- USB Audio Device)" });
         Assert.Equal(new[] { "Microphone (UGREEN Camera Audio)" }, _keyer.Microphones());
+    }
+
+    [Fact]
+    public void AShortenedWindowsNameStillMatches()
+    {
+        var found = Icom(outputs: new[] { "Speakers (3- USB Audio Device) [Icom IC-7300MK2]" }, inputs: Array.Empty<string>());
+        Assert.True(found.IsRadio("Speakers (3- USB Audio Device) [I", input: false));
+        Assert.False(found.IsRadio("Speakers", input: false));
     }
 
     [Fact]
