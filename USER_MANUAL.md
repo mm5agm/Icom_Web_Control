@@ -11,6 +11,8 @@
    - 2.3 [Linux and Raspberry Pi with Docker (test build)](#23-linux-and-raspberry-pi-with-docker-test-build)
    - 2.4 [Mac, Linux and Pi: the USB lines](#24-mac-linux-and-pi-the-usb-lines)
 3. [First-Time Setup](#3-first-time-setup)
+   - 3.1 [Setup wizard](#31-setup-wizard)
+   - 3.2 [Setting up by hand](#32-setting-up-by-hand)
 4. [Starting the Application](#4-starting-the-application)
 5. [Main Control Panel](#5-main-control-panel)
    - 5.1 [Top Bar](#51-top-bar)
@@ -144,6 +146,14 @@
     - 21.6 [Troubleshooting](#216-troubleshooting)
     - 21.7 [HTTPS for a browser on another computer](#217-https-for-a-browser-on-another-computer)
 22. [Voice Keyer](#22-voice-keyer)
+    - 22.1 [Where the messages are kept](#221-where-the-messages-are-kept)
+    - 22.2 [This computer: setting up the radio](#222-this-computer-setting-up-the-radio)
+    - 22.3 [This computer: recording a message](#223-this-computer-recording-a-message)
+    - 22.4 [This computer: sending a message](#224-this-computer-sending-a-message)
+    - 22.5 [This computer: the sound device](#225-this-computer-the-sound-device)
+    - 22.6 [This computer: checking the level](#226-this-computer-checking-the-level)
+    - 22.7 [This computer: where the messages are kept](#227-this-computer-where-the-messages-are-kept)
+    - 22.8 [The radio: messages in its Voice TX memories](#228-the-radio-messages-in-its-voice-tx-memories)
 
 ---
 
@@ -325,6 +335,22 @@ IWC won't open the port until you confirm in Settings that you've done this. Onc
 
 Before the app can communicate with your radio you need to tell it which serial port the radio is connected to and what baud rate to use.
 
+### 3.1 Setup wizard
+
+The first time IWC starts on a computer, the browser opens on the **setup wizard** (`/setup`). It asks one question at a time:
+
+1. **Which radio?** Pick your model from the list: IC-7300 MkII, IC-7300, IC-7100 (under test) or IC-9700.
+2. **Which port?** Pick the radio's USB serial port. If you have used IWC before, the port you saved is chosen. Press **Refresh** after plugging the radio in. On Windows, **Find my radio** tries each port at each speed until an Icom answers, then fills in the radio, port and baud rate for you. On the original IC-7300 install Icom's USB driver first, or there is no port to choose (see step 4 of [§3.2](#32-setting-up-by-hand)).
+3. **Which baud rate?** The wizard suggests the rate for your radio: 19200 on the IC-7300 MkII and IC-7100, 115200 on the original IC-7300 and the IC-9700. The note under the list says what to set on the radio; the table in [§3.2](#32-setting-up-by-hand) has the details.
+4. **Test the connection.** Switch the radio on and press **Save and test**. This saves the radio, port and baud rate, reconnects, and asks the radio for its ID. Nothing is transmitted. If the test fails, press **Back** and try another port or rate, or press **Next (skip the test)** to carry on and fix it later. On a Mac, Linux or a Pi, IWC won't open a new port until you confirm the radio's USB lines are off ([§2.4](#24-mac-linux-and-pi-the-usb-lines)), so the wizard says so instead of testing: finish it, then confirm in **Settings → Radio & CAT**.
+5. **Which band plan?** Region 1, 2, 3 or Japan.
+
+The last page shows what was saved, with a button to open the radio page. Everything else (audio, the DX cluster, the band scope and so on) is in **Settings**. You can run the wizard again at any time from the link at the top of **Settings → Radio Connection**, or by going to `/setup`. If you change the radio model on a computer where IWC was already set up, the wizard asks you to restart IWC from its tray icon so every page uses the new radio. *New in v1.7.1-pre4.*
+
+The wizard saves only the radio model, serial port, baud rate and band plan. The steps below do the same job by hand in Settings.
+
+### 3.2 Setting up by hand
+
 **Required — radio connection:**
 
 1. Open a browser and go to **http://localhost:8080**. If port 8080 was already in use on your PC (e.g. Plex, Jenkins, MiniTool ShadowMaker), IWC will have automatically picked the next free port from 8081–8089. **Hover over the IWC tray icon** down by the Windows clock to see the actual URL — or simply double-click the tray icon to have IWC open the right URL in your default browser.
@@ -367,7 +393,7 @@ None of these are required for basic operation. Get the radio connection working
 
 ## 4. Starting the Application
 
-Double-click the **Icom Web Control** shortcut on your desktop. The app starts in the background and your default browser opens automatically to whichever port IWC managed to bind (usually `http://localhost:8080`, but IWC will fall back to 8081–8089 if 8080 was already in use on your PC). The very first time IWC starts on a computer, the browser opens on **Settings**, so you can choose your radio and its port before anything else. If YWC is installed, IWC copies your callsign and other shared settings from it, but you still choose the Icom's port. Once your settings are saved, IWC opens on its usual page from then on.
+Double-click the **Icom Web Control** shortcut on your desktop. The app starts in the background and your default browser opens automatically to whichever port IWC managed to bind (usually `http://localhost:8080`, but IWC will fall back to 8081–8089 if 8080 was already in use on your PC). The very first time IWC starts on a computer, the browser opens on the **setup wizard** ([§3.1](#31-setup-wizard)), so you can choose your radio and its port before anything else. If YWC is installed, IWC copies your callsign and other shared settings from it, but you still choose the Icom's port. Once your settings are saved, IWC opens on its usual page from then on.
 
 A small **IWC tray icon** appears in the Windows system tray (down by the clock, possibly under the **Show hidden icons ︿** arrow). The tray icon is your "the app is running" indicator and gives you a clean way to manage it without juggling Task Manager:
 
@@ -1408,6 +1434,8 @@ Clicking **Restart Now** stops IWC and (when running as the installed exe) autom
 ![Settings → Radio Connection with IC-7300 MkII chosen: the Radio Model dropdown, the Serial Port dropdown with its Refresh and Find my radio buttons, and the Baud Rate box set to 19200](pictures/Settings_Radio_Connection_7300MK2.png)
 
 *With **IC-7300 MkII** chosen — three fields, and nothing to set on the radio.*
+
+The [setup wizard](#31-setup-wizard) sets the same three fields and the band plan one step at a time, and tests the connection.
 
 **Choose IC-7300 instead, and the page tells you what the original model needs:**
 
@@ -4521,9 +4549,92 @@ If you change the addresses, generate the certificate again and restart.
 
 *New in v1.7.1-pre5.*
 
-The Voice Keyer plays the Voice TX memories recorded in your radio, so you can call CQ or send your call on SSB, AM or FM with one click. Open it from **Menu → Phone → Voice Keyer**, or **Voice Keyer** in the Classic page's menu bar; it opens in a new window.
+Voice messages sent at a click: CQ calls, your call sign, a contest exchange. Open it with **Voice Keyer** in the Classic top bar, or **Menu → Voice → Voice Keyer** in the other views (**MENU** on the Radio panel and RTTY Contest). It opens in a window of its own. The address is `/voice-keyer`; the old `/pc-voice-keyer` address opens it too.
 
 **Pressing a message button transmits.** Try it into a dummy load first.
+
+### 22.1 Where the messages are kept
+
+The switch at the top of the page, **Messages kept in**, chooses where the recordings are. The page remembers your choice.
+
+| | **This computer** | **The radio (T1–T8)** |
+|---|---|---|
+| The recordings are | .wav files on the PC IWC runs on | the radio's Voice TX memories, on its SD card |
+| You record them | in IWC, with a microphone on the computer or tablet you're using | on the radio's own screen |
+| How many | up to 50, up to 60 seconds each | 8 |
+| When you press a button | IWC keys the radio and plays the file into its USB sound device | IWC tells the radio "play T1", and the radio plays it |
+| Without IWC | not available | play them from the radio's VOICE screen |
+| Works on | Windows | every computer IWC runs on |
+
+The two sets are separate. A message recorded on the computer can't be copied into the radio, and the radio's memories don't appear on the computer side.
+
+Choose **This computer** if you operate remotely or want more than eight messages. Choose **The radio** if you already have messages recorded in it, or want them to go portable with the radio.
+
+![The Voice Keyer page, This computer side: the Name box, Record (after the beep) and Stop in one row at the top, with the level bar and Edit names / delete beside them, a yellow note under them that VFO A is in RTTY-U and voice messages play only in LSB, USB, AM or FM, twelve example messages below as blue buttons five to a row, each with its number, name and length, and Setup folded away at the bottom](pictures/pc-voice-keyer.png)
+
+### 22.2 This computer: setting up the radio
+
+The radio has to transmit the sound that comes in over USB. On the radio, set **DATA OFF MOD** to **USB**, or to **MIC,USB** so the microphone still works too: **MENU → SET → Connectors → MOD Input → DATA OFF MOD**. **MOD IN** on the Radio panel sets it as well.
+
+On an IC-7300, IC-7300MK2 and IC-9700, IWC reads DATA OFF MOD before every message and refuses to transmit unless it includes USB.
+
+### 22.3 This computer: recording a message
+
+First choose which microphone, under **Setup** at the bottom of the page. Setup stays open or shut as you left it.
+
+![The Voice Keyer page, This computer side, with Setup open (the radio is in RTTY-U, so the yellow note shows): under the messages, three boxes. Record with: This computer's microphone or The shack PC's microphone, and Microphone here. Shack PC sound devices: Shack PC microphone, Play to (the radio) and Save. Add a .wav file: Choose File and Add .wav file. The help text is underneath](pictures/pc-voice-keyer2.png)
+
+- **This computer's microphone** uses a microphone on the computer or tablet the page is open on, and sends the recording to the shack PC. Use it when operating remotely. Choose the microphone in **Microphone here**. The first time, the browser asks to use the microphone: allow it.
+- **The shack PC's microphone** uses a microphone plugged into the PC IWC runs on. Choose it in **Shack PC microphone** and press **Save**. Left on *First microphone found*, IWC uses the first one it finds.
+
+The radio's **USB Audio CODEC** is never offered as a microphone, on either side: it is the radio's receiver, so it would record the band rather than your voice.
+
+A browser can only use a microphone over HTTPS, or on the shack PC itself (`http://localhost`). From another computer, open IWC by its `https://` address: setting that up is in [21.7](#217-https-for-a-browser-on-another-computer). Until then the page records with the shack PC's microphone.
+
+Then:
+
+1. Type a name for the message, up to 15 characters, such as *CQ contest*.
+2. Press **● Record (after the beep)**. Wait for the short beep, then speak: recording starts just after the beep, so the beep isn't in the message, and you don't need to key the microphone. The level bar beside **■ Stop** shows the level: it should reach about the middle on your loudest words and never turn red.
+3. Press **■ Stop and keep**, or **■ Stop**, or Esc. Recording stops by itself after 60 seconds.
+
+Recording never transmits. Every message is levelled to the same peak when it is saved, so they all drive the radio the same. A message that clipped, or was very quiet, says so on its button: record it again.
+
+To use a recording you already have, type a name, then choose the file under **Setup**, **Add a .wav file**, and press **Add .wav file** (mono or stereo, any sample rate, up to 60 seconds).
+
+The messages are buttons, 5 to a row, each with its number, name and length. The Name box, **● Record** and **■ Stop** sit in one row above them and stay at the top while you scroll. A small label beside them appears only while a message is sending or recording, or when a message can't be sent, for example when the radio is in CW. To rename or delete, tick **Edit names / delete** above the messages: a name box and **Delete** appear under each button. **Delete** asks *Sure?* first: press it again within four seconds. Untick it to put them away.
+
+### 22.4 This computer: sending a message
+
+Press the message's button. IWC keys the radio, waits 150 ms, and plays the message. The button turns red and **■ Stop** lights up while it transmits.
+
+- **■ Stop** (or Esc) stops it and unkeys at once.
+- The radio is unkeyed when the message ends, if the sound fails, after the message's length plus 3 seconds whatever happens, and when IWC closes.
+- Only one message plays at a time.
+
+IWC won't transmit a message when:
+
+- the transmit VFO is not in LSB, USB, AM or FM (in split, the transmit VFO is the one that counts);
+- the radio is not connected, or is already transmitting;
+- no radio sound device is found: IWC never plays a message to the PC's speakers;
+- DATA OFF MOD does not include USB.
+
+A yellow label at the end of the top row says which one.
+
+### 22.5 This computer: the sound device
+
+IWC plays messages to the radio's **USB Audio CODEC**. With one radio plugged in, leave **Play to (the radio)** on *Find the USB Audio CODEC*. With more than one, choose the right one and press **Save**. If the one you saved is unplugged, IWC refuses rather than playing to another.
+
+### 22.6 This computer: checking the level
+
+Into a dummy load, send a message and watch the radio's ALC meter. If the ALC goes past the top of its zone, turn down **USB MOD Level** (**MENU → SET → Connectors**). The messages are all saved at the same level, so once one is right, they all are.
+
+### 22.7 This computer: where the messages are kept
+
+In `%AppData%\MM5AGM\Icom Web Control\voice-messages`: one .wav per message, and `messages.json` for the names and order. Copy the folder to keep them, or to move them to another computer.
+
+Messages kept on this computer work on Windows only for now. On a Mac, Linux or Raspberry Pi the **This computer** button is greyed out.
+
+### 22.8 The radio: messages in its Voice TX memories
 
 > **The recordings are in the radio, not in IWC.** The radio keeps its Voice TX memories on its SD card. IWC holds only the button names, and pressing a button just tells the radio "play T1". So:
 >

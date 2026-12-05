@@ -30,13 +30,13 @@ namespace Icom_Web_Control.Models
                 new Page("Callsign Lookup", "/lookup", "bi-person-vcard"),
                 new Page("QSO Recorder", "/recorder", "bi-record-circle"),
             }),
+            new Group("Voice", new[]
+            {
+                new Page("Voice Keyer", "/voice-keyer", "bi-megaphone"),
+            }),
             new Group("CW", new[]
             {
                 new Page("CW Paddle", "/CwPaddle", "bi-soundwave"),
-            }),
-            new Group("Phone", new[]
-            {
-                new Page("Voice Keyer", "/voice-keyer", "bi-megaphone"),
             }),
             new Group("Help", new[]
             {
