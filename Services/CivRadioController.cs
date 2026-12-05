@@ -3516,6 +3516,25 @@ namespace Icom_Web_Control.Services
             return ok;
         }
 
+        // -- Voice keyer -------------------------------------------------------
+        // 28 00 0n plays Voice TX memory Tn and transmits it; 28 00 00 stops.
+        // The bytes come from core VoiceKeyerCommands. Bench-checked on an
+        // IC-7300MK2 2026-12-05. The radio answers NG at once if the memory is
+        // empty or there is no SD card, which holds the recordings.
+
+        public async Task<bool> PlayVoiceMemoryAsync(int channel, CancellationToken cancellationToken = default)
+        {
+            var body = channel == 0
+                ? RadioWebControl.Core.Services.VoiceKeyer.VoiceKeyerCommands.IcomStop()
+                : RadioWebControl.Core.Services.VoiceKeyer.VoiceKeyerCommands.IcomPlay(channel);
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress, body);
+            var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
+            bool ok = reply != null && reply.Cmd == CivProtocol.AckOk;
+            if (!ok)
+                _logger.LogWarning("[CivRadioController] Voice memory {Channel} was not acknowledged", channel);
+            return ok;
+        }
+
         /// <summary>Append a 14-byte RX-or-TX block: freq(5) mode(1) filter(1) data/tone(1) rptrTone(3) toneSql(3).</summary>
         private static void AppendModeBlock(List<byte> body, long freqHz, string mode, int filter)
         {

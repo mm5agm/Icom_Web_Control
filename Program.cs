@@ -578,6 +578,18 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.QsoRecorderService
         sp.GetRequiredService<Icom_Web_Control.Services.RadioStateService>(),
         sp.GetRequiredService<ILogger<Icom_Web_Control.Services.Audio.QsoRecorderService>>()));
 
+// PC voice keyer: voice messages as .wav files on this PC, played by keying
+// the radio and sending the sound to its USB sound device. Windows sound
+// only for now; the Mac build says so. The hosted service unkeys at exit.
+builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.PcVoiceMessageStore>();
+#if WINDOWS
+builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.IPcVoiceAudio, Icom_Web_Control.Services.Voice.NAudioPcVoiceAudio>();
+#else
+builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.IPcVoiceAudio, Icom_Web_Control.Services.VoiceKeyer.UnavailablePcVoiceAudio>();
+#endif
+builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>());
+
 #if WINDOWS
 // Voice control (in-process SAPI). VoiceControlService is the IHostedService
 // that owns the SpeechRecognitionEngine; IntentDispatcher maps recognised

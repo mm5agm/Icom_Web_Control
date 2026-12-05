@@ -518,6 +518,14 @@
         // while the Windows default stays pointed at WSJT-X, rig audio, etc.
         public string VoiceOutputDeviceName { get; set; } = "";
 
+        // PC voice keyer (/pc-voice-keyer): the PC microphone its messages are
+        // recorded from (empty = the Windows default recording device), and the
+        // radio's USB sound device they play to while the radio is keyed (empty
+        // = the first "USB Audio CODEC"; never the Windows default, so the radio
+        // is never keyed with the sound going to the PC's speakers). WinMM names.
+        public string PcVoiceKeyerInputDeviceName { get; set; } = "";
+        public string PcVoiceKeyerOutputDeviceName { get; set; } = "";
+
         // Voice Setup page (docs/design/voice-setup-tiles.md §2 in Yaesu Web
         // Control): how many word tiles across and down, each 1 to 6. 3 x 3
         // gives big tiles for a switch or eye-gaze user; 5 x 5 suits a big monitor.
