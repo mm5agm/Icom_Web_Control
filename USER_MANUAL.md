@@ -4519,19 +4519,25 @@ If you change the addresses, generate the certificate again and restart.
 
 ## 22. Voice Keyer
 
-*New in v1.7.1-pre4.*
+*New in v1.7.1-pre5.*
 
 The Voice Keyer plays the Voice TX memories recorded in your radio, so you can call CQ or send your call on SSB, AM or FM with one click. Open it from **Menu → Phone → Voice Keyer**, or **Voice Keyer** in the Classic page's menu bar; it opens in a new window.
 
 **Pressing a message button transmits.** Try it into a dummy load first.
 
+> **The recordings are in the radio, not in IWC.** The radio keeps its Voice TX memories on its SD card. IWC holds only the button names, and pressing a button just tells the radio "play T1". So:
+>
+> - Record the messages on the radio before you use the Voice Keyer.
+> - No SD card, a different card, or a card formatted since you recorded means there is nothing to play, and the page says the radio didn't accept the message.
+> - Taking the radio out portable is fine: the recordings go with it on the card, and you can play them from the radio's own VOICE screen without IWC. The names you typed in IWC stay in the browser on the computer.
+
 - There is a button for each of the radio's eight Voice TX memories, T1 to T8. Type a name in the box under a button (for example "CQ contest") and the button shows it. The names are kept in this browser.
 - **STOP**, or the **Esc** key, stops a message that is playing.
 - The line at the top says which VFO will transmit and its mode, or why the buttons are greyed out.
 - Messages play only when the transmit VFO is in **LSB**, **USB**, **AM** or **FM**. In CW, RTTY, a data mode (USB-D and so on), DV or WFM the buttons are greyed out, so a click can't put a voice message on a data frequency.
-- If a memory is empty the radio refuses it, and the page says so.
+- If a memory is empty, or there is no SD card in the radio, the radio refuses it and the page says so.
 
-**Recording the messages.** Record them on the radio itself, with the Voice TX memory recording steps in the radio's operating manual. IWC only plays them.
+**Recording the messages.** Record them on the radio itself. On the IC-7300MK2: **MENU → VOICE**, open the record screen, choose a memory (T1 to T8), and use the screen's **REC** and **STOP** controls while you speak into the mic. Don't press the mic's PTT: on that screen it transmits rather than records. The screen's play control lets you listen back without transmitting. Other radios have the same steps in their operating manual. IWC only plays the messages.
 
 **Notes:**
 

@@ -61,7 +61,7 @@ namespace Icom_Web_Control.Controllers
             {
                 _logger.LogInformation("Voice memory T{Channel} (VFO {Vfo}, {Mode})", request.Channel, vfo, mode);
                 if (!await _radio.PlayVoiceMemoryAsync(request.Channel, ct))
-                    return StatusCode(502, new { error = $"The radio didn't accept T{request.Channel}. Is a message recorded in it?" });
+                    return StatusCode(502, new { error = $"The radio didn't accept T{request.Channel}. Check that its SD card is in and T{request.Channel} has a recording." });
                 return Ok(new { playing = request.Channel });
             }
             catch (Exception ex)

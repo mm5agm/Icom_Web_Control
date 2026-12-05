@@ -3518,7 +3518,9 @@ namespace Icom_Web_Control.Services
 
         // -- Voice keyer -------------------------------------------------------
         // 28 00 0n plays Voice TX memory Tn and transmits it; 28 00 00 stops.
-        // The bytes come from core VoiceKeyerCommands. Not yet bench-checked.
+        // The bytes come from core VoiceKeyerCommands. Bench-checked on an
+        // IC-7300MK2 2026-12-05. The radio answers NG at once if the memory is
+        // empty or there is no SD card, which holds the recordings.
 
         public async Task<bool> PlayVoiceMemoryAsync(int channel, CancellationToken cancellationToken = default)
         {
