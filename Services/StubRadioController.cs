@@ -505,6 +505,14 @@ namespace Icom_Web_Control.Services
 
         // -- Raw command escape hatch (voice macros; nothing to send here) ------
 
+        public Task<bool> PlayVoiceMemoryAsync(int channel, CancellationToken cancellationToken = default)
+        {
+            if (channel < 0 || channel > RadioWebControl.Core.Services.VoiceKeyer.VoiceKeyerCommands.IcomChannels)
+                throw new ArgumentOutOfRangeException(nameof(channel));
+            _logger.LogInformation("[StubRadioController] Voice memory {Channel} accepted (no hardware)", channel);
+            return Task.FromResult(true);
+        }
+
         public Task<bool> SendRawCommandAsync(System.Collections.Generic.IReadOnlyList<byte> commandBody, CancellationToken cancellationToken = default)
         {
             if (commandBody == null || commandBody.Count == 0) return Task.FromResult(false);

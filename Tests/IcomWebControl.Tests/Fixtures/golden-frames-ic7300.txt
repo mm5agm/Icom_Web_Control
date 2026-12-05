@@ -141,6 +141,8 @@ NudgeIfFilterWidthAsync(A, 1)
   FE FE 94 E0 26 00 FD
   FE FE 94 E0 1A 03 FD
   FE FE 94 E0 1A 03 35 FD
+PlayVoiceMemoryAsync(5)
+  FE FE 94 E0 28 00 05 FD
 ReadMemoryChannelAsync(5)
   FE FE 94 E0 1A 00 00 05 FD
 ReadMenuItemAsync(5)
