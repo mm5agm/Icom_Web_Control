@@ -21,13 +21,12 @@ namespace Icom_Web_Control.Models
                 new Page("Memories", "/Memories", "bi-bookmarks-fill"),
                 new Page("Accessibility Labels", "/Labels", "bi-universal-access"),
                 new Page("Meter Calibration", "/MeterCalibration", "bi-speedometer2"),
+                new Page("Rotator", "/rotator", "bi-compass"),
                 new Page("Diagnostics", "/Diagnostics", "bi-activity"),
             }),
             new Group("Receive", new[]
             {
                 new Page("Spot Map", "/spot-map", "bi-globe-europe-africa"),
-                new Page("Propagation", "/propagation", "bi-brightness-high"),
-                new Page("Callsign Lookup", "/lookup", "bi-person-vcard"),
                 new Page("QSO Recorder", "/recorder", "bi-record-circle"),
             }),
             new Group("Voice", new[]
