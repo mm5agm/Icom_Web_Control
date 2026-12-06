@@ -427,6 +427,14 @@
         public bool N1mmSpotFeedRelayCluster { get; set; } = true;
         public bool N1mmSpotFeedAllowNetwork { get; set; } = false;
 
+        // A clicked DX spot's call goes to Log4OM's callsign box through its
+        // UDP Remote Control interface (Services/Loggers/LoggerCallsignService;
+        // from YWC, Rick W2JAZ 2026-12-06). Off by default. Log4OM follows
+        // frequency and mode through rigctld already.
+        public bool Log4omCallsignEnabled { get; set; } = false;
+        public string Log4omHost { get; set; } = "127.0.0.1";
+        public int Log4omPort { get; set; } = 2241;
+
         // Optional roofing filters installed in the radio (FTdx101MP/D only).
         // "6"=12kHz and "7"=3kHz are always fitted. "8"=1.2kHz, "9"=600Hz, "A"=300Hz are optional.
         // FTdx10 has fixed roofing filters and ignores this setting.
