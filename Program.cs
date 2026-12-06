@@ -539,6 +539,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.S
 // to N1MM's band map (from YWC #394). Off until turned on in Settings.
 builder.Services.AddSingleton<Icom_Web_Control.Services.N1mm.N1mmSpotFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.N1mm.N1mmSpotFeed>());
+// A clicked spot's call for Log4OM's callsign box (from YWC, Rick W2JAZ 2026-12-06).
+builder.Services.AddSingleton<Icom_Web_Control.Services.Loggers.LoggerCallsignService>();
 // Propagation page: N0NBH's solar figures from hamqsl.com, fetched at most hourly.
 builder.Services.AddSingleton(_ =>
 {

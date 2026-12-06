@@ -10,6 +10,7 @@
 import { autoModeForHz } from '../ui/band-plan.js';
 import { tuningStep } from '../ui/tuning-step.js';
 import { formatTuningStep } from '../tuning/tuning-step-store.js';
+import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
 
 // Drag-to-tune: CSS pixels a press may wander and still count as a click,
 // and the shortest gap between frequency writes while dragging.
@@ -1337,6 +1338,8 @@ export class SpectrumPanel {
             const sx = ((s.frequencyHz - leftHz) / this._lastSpanHz) * W;
             if (Math.abs(sx - canvasX) <= 8) {
                 targetHz = s.frequencyHz;
+                // The spot's call goes to the logger too (Log4OM, when switched on).
+                if (s.callsign) sendCallToLogger(s.callsign);
                 break;
             }
         }
