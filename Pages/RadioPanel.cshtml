@@ -67,6 +67,7 @@
             canWriteMemories: @(Model.Profile.CanWriteMemories ? "true" : "false"),
             hasApf: @(Model.Profile.HasApf ? "true" : "false"),
             hasDeltaTx: @(Model.Profile.HasDeltaTx ? "true" : "false"),
+            txBlocked: @(Model.Profile.TransmitBlocked ? "true" : "false"),
             hasModInput: @(Model.Profile.ModInput is not null ? "true" : "false"),
             bandPlan: '@Model.BandPlan',
             pseudoDual: @(Model.PseudoDualReceiverEnabled ? "true" : "false"),

@@ -15,8 +15,10 @@
 // operating VFO. Without pseudo-dual it is always sent as 'A', so it is drawn
 // in the selected VFO's pane; with pseudo-dual the server tags each pane.
 //
-// Nothing here transmits. No TUNE and no VOX key: both key the radio, and
-// Classic has them. No WSJT-X / JTAlert / Log4OM launcher links and no
+// TUNE is the one key here that transmits: it takes two presses, as YWC's
+// Radio view does, and a press while tuning stops it (Paul VK2AHB asked for
+// it on D#51, 2026-12-06). It is left off on a model under test. ATU only
+// puts the tuner in line or through. No VOX key: Classic has it. No WSJT-X / JTAlert / Log4OM launcher links and no
 // accessibility layer: both were Colin's call on 2026-10-13. Classic keeps them.
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
@@ -120,6 +122,8 @@ export function startIcomRadioPanel(root, cfg) {
             { id: 'mainsub', label: 'VFO A / B', title: 'Select VFO A or VFO B: the keys, knobs and rows act on the selected VFO' },
             { id: 'proc', label: 'COMP', title: 'Speech compressor on / off (transmit audio only)' },
             { id: 'moni', label: 'MONI', title: 'Monitor on / off: hear your own transmit audio. It does not transmit' },
+            { id: 'atu', label: 'ATU', title: 'Antenna tuner in line (ON) or through (THRU). It does not transmit' },
+            ...(cfg.txBlocked ? [] : [{ id: 'tune', label: 'TUNE', title: 'ATU TUNE - transmits a carrier: press twice. Pressed while tuning, it stops' }]),
             // Classic's mic button, as a key: held while speaking, released to
             // end the command. Only with Settings > Voice Control on.
             ...(cfg.voice ? [{ id: 'voice', label: 'VOICE', hold: true, title: VOICE_TITLE }] : []),
@@ -224,7 +228,7 @@ export function startIcomRadioPanel(root, cfg) {
         xwatch: false, xwatchSec: 15,
         forcedView: null,      // { was, now }: the spectrum tab collapseWatch chose, and the one it replaced
         mic: null, procl: null, power: null, mon: null, speed: null, pitch: null,
-        tx: false, txMeterRaw: {}, sel: 'A', split: 0, proc: false, moni: false, catOn: false,
+        tx: false, txMeterRaw: {}, sel: 'A', split: 0, proc: false, moni: false, atu: false, atuTuning: false, catOn: false,
     };
     let stepHz = (() => { try { return num(localStorage.getItem(STEP_KEY)); } catch { return 0; } })();
     if (!STEPS_HZ.includes(stepHz)) stepHz = 100;
@@ -637,6 +641,8 @@ export function startIcomRadioPanel(root, cfg) {
                     case 'apf': return post(`/api/cat/apf/${rx}`, { width: (r.apf + 1) % 4 });
                     case 'proc': return post('/api/cat/proc', { enabled: !r.proc });
                     case 'moni': return post('/api/cat/monitoron', { on: !r.moni });
+                    case 'atu': return post('/api/cat/atu', { enabled: !r.atu });
+                    case 'tune': return tunePress();
                     case 'modin': return modInList();
                 }
                 return;
@@ -665,6 +671,30 @@ export function startIcomRadioPanel(root, cfg) {
                 if (id === 'mtovfo') return memoryToVfo(rx);
                 if (id === 'vfotom') return vfoToMemory(rx);
         }
+    }
+
+    // ---- ATU and TUNE ----------------------------------------------------
+    // The IC-7300 reports a tune in progress (CI-V 1C 01 02), so the key shows
+    // the radio's own state. The first press only arms it for 4 s; the second
+    // sends the tune. While tuning, a press stops it.
+    let tuneArmed = false, tuneArmTimer = null;
+    function disarmTune() { tuneArmed = false; clearTimeout(tuneArmTimer); }
+    function refreshAtu() {
+        panel.setKey('atu', { on: r.atu, sub: r.atu ? 'ON' : 'THRU' });
+        panel.setKey('tune', { tx: tuneArmed || r.atuTuning, sub: r.atuTuning ? 'STOP' : tuneArmed ? 'AGAIN' : '' });
+    }
+    function tunePress() {
+        if (r.atuTuning) return post('/api/cat/atu/tune');
+        if (!tuneArmed) {
+            tuneArmed = true;
+            clearTimeout(tuneArmTimer);
+            tuneArmTimer = setTimeout(() => { tuneArmed = false; refreshAtu(); }, 4000);
+            refreshAtu();
+            return;
+        }
+        disarmTune();
+        refreshAtu();
+        return post('/api/cat/atu/tune');
     }
 
     // ---- the turned knobs ----------------------------------------------
@@ -1006,6 +1036,8 @@ export function startIcomRadioPanel(root, cfg) {
         IsTransmitting: v => { r.tx = on(v); panel.setTx(r.tx); },
         ProcEnabled: v => { r.proc = on(v); panel.setKey('proc', { on: r.proc }); refreshSharedKnobs(); },
         MonitorOn: v => { r.moni = on(v); panel.setKey('moni', { on: r.moni }); },
+        AtuEnabled: v => { r.atu = on(v); refreshAtu(); },
+        AtuTuning: v => { r.atuTuning = on(v); if (r.atuTuning) disarmTune(); refreshAtu(); },
         AfGainA: v => { r.af = num(v); refreshRxKnobs(); },
         RfGainA: v => { r.rf = num(v); refreshRxKnobs(); },
         PbtInner: v => { r.pbtIn = knobFrom('pbtin', num(v)); refreshRxKnobs(); },
@@ -1046,11 +1078,21 @@ export function startIcomRadioPanel(root, cfg) {
             const span = num(v.spanHz);
             const key = pseudoDual ? id : 'A';
             if (scopeState[key] !== 'streaming') { scopeState[key] = 'streaming'; refreshScopeLamp(); }
-            panel.setSpectrumSource({ label: 'SCOPE', spanHz: span, status: null }, pane);
-            // RF-ordered already; shift so the pane's dial sits in the middle.
+            // CENT: the dial sits in the middle. FIX and the SCROLL modes: the
+            // radio shows a range of its own, so it is drawn where it is and
+            // the dial line moves across it, as on the radio's screen. Shifting
+            // it to centre the dial left part of the pane flat (Paul VK2AHB,
+            // D#51: the trace stopped at 14.100, the top of 20 m's fixed range).
+            const mode = String(v.mode ?? 'CENT');
+            const fixed = mode !== 'CENT' && mode !== '?';
+            panel.setSpectrumSource({ label: fixed ? 'SCOPE ' + mode : 'SCOPE', spanHz: span, status: null }, pane);
             let bins = v.bins;
             const dial = r.freq[pane];
-            if (dial > 0 && num(v.centreHz) > 0) bins = alignBins(bins, num(v.centreHz) - dial, span);
+            const centre = num(v.centreHz);
+            if (dial > 0 && centre > 0) {
+                if (fixed) panel.setViewOffset(pane, centre - dial);
+                else { panel.setViewOffset(pane, 0); bins = alignBins(bins, centre - dial, span); }
+            }
             if (!specAway) panel.pushSpectrum(bins, pane);
         },
         DxSpot: addSpot,
