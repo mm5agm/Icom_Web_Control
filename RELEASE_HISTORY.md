@@ -12,6 +12,17 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre6 (2026-12-06)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Log4OM: click a spot, and its call goes into Log4OM.** Switch on **Send a clicked spot's call to Log4OM** in **Settings, Programs, Log4OM** (off by default; `127.0.0.1`, port `2241`), and tick **Enable remote control** in Log4OM (Connections, Remote Control tab). Clicking a spot in DX Spots, on the spectrum or waterfall, or a callsign in the CW Reader tunes the radio and puts the call in Log4OM's callsign box. Log4OM already follows the frequency and mode through rigctld. Asked for by Rick W2JAZ. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre6/USER_MANUAL.md#93-log4om))
+- **Rotator: turn the beam when I call a station.** A new tick box in **Settings, Rotator**, off by default. When it's ticked, calling a station from the Spot Map turns the beam to its short-path heading. A single click never turns it. The rotator has now been tested on a real one: Rick W2JAZ's Yaesu G-800DXA. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre6/USER_MANUAL.md#911-rotator))
+- **Radio view: ATU and TUNE keys.** **ATU** puts the tuner in line or through; it doesn't transmit. **TUNE** transmits a carrier, so it takes two presses: the first lights it red with AGAIN for 4 seconds. Asked for on Discussion #51. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre6/USER_MANUAL.md#520-radio-panel))
+- **Radio view: the scope in Fixed and Scroll mode** now shows the radio's range where it is (caption SCOPE FIX), instead of centring on the dial and drawing past the fixed edge as a flat line.
+
+---
+
 ### v1.7.1-pre5 (2026-12-05)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
