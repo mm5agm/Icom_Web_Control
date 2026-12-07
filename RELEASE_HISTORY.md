@@ -12,6 +12,14 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre10 (2026-12-07)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Setup wizard: old errors clear.** An error from pressing **Next** (a DX cluster or logger page that couldn't be saved, say) now goes as soon as you change a field, the callsign or the grid square, instead of staying under choices that have put it right. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre10/USER_MANUAL.md#31-setup-wizard))
+
+---
+
 ### v1.7.1-pre9 (2026-12-07)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
