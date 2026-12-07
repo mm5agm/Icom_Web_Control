@@ -35,6 +35,7 @@
             popout,
             pseudoDual: @(Model.PseudoDualReceiverEnabled ? "true" : "false"),
             autoModeChangeOnTune: @(Model.AutoModeChangeOnTune ? "true" : "false"),
+            bandPlan: '@Model.BandPlan',
         });
         offerScreenPermission(root.querySelector('.rp-spop-body'));
     </script>
