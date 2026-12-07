@@ -12,6 +12,14 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre9 (2026-12-07)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Setup wizard: About you and tick boxes.** After the band plan, **About you** asks your callsign and grid square, both optional. The DX cluster logs in with the callsign; the Spot Map, Callsign Lookup and Rotator pages use the grid square. Then **What else do you want to use?** has tick boxes for FT8 with WSJT-X, DX spots, a logging program (Log4OM, N1MM Logger+), CW, voice control and the rotator. Each ticked one gets a short page: DX spots and the logger save their settings there; the others explain what to do and link to the right page and manual section. Tick nothing and the wizard finishes as before. Nothing in the wizard transmits or turns the rotator. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre9/USER_MANUAL.md#31-setup-wizard))
+
+---
+
 ### v1.7.1-pre8 (2026-12-07)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
