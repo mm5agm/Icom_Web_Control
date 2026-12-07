@@ -37,6 +37,8 @@ export function startIcomSpectrumPopout(root, cfg) {
     const pseudoDual = !!cfg.pseudoDual;
     // band-plan.js reads this to decide whether a click may change mode.
     if (cfg.autoModeChangeOnTune === false) globalThis.iwcAutoModeChangeOnTune = false;
+    // ...and this for the region: Region 2 keeps the US CW-only slices in CW.
+    if (cfg.bandPlan) globalThis.bandPlan = cfg.bandPlan;
     const panes = [{ id: 'A', tab: 'VFO-A', name: 'VFO-A · SCOPE' }, { id: 'B', tab: 'VFO-B', name: 'VFO-B · SCOPE' }];
 
     const pop = mountSpectrumPopout(root, {

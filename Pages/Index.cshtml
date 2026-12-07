@@ -2161,7 +2161,7 @@
         import { SdrSpectrumPipeline }  from "/js/sdr/sdr-spectrum-pipeline.js?v=@Icom_Web_Control.AppVersion.Display";
         import { SpectrumPanel }        from "/js/sdr/spectrum-panel.js?v=@Icom_Web_Control.AppVersion.Display";
         import { tuningStep }           from "/js/ui/tuning-step.js?v=@Icom_Web_Control.AppVersion.Display";
-        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz } from "/js/ui/band-plan.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz, autoModeForSpot } from "/js/ui/band-plan.js?v=@Icom_Web_Control.AppVersion.Display";
         import { loadLabels }           from "/js/ui/a11y-labels.js?v=@Icom_Web_Control.AppVersion.Display";
         import { initFreqKeyboard }     from "/js/ui/freq-keyboard.js?v=@Icom_Web_Control.AppVersion.Display";
         import { initMemoriesPanel }   from "/js/ui/memories.js?v=@Icom_Web_Control.AppVersion.Display";
@@ -2815,7 +2815,7 @@
             // configured — relies only on the DxSpot/FrequencyA event stream.
             // The panel is core's, so it is handed this page's own band-plan
             // instance rather than importing a second copy of it.
-            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz });
+            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz, autoModeForSpot });
             window.dxSpotsPanel.init();
             window.dxSpotsPanel.setVfoFrequency(@Model.RadioState.FrequencyA);
             // A compass button per spot once a rotator is set up (opens the Rotator page).

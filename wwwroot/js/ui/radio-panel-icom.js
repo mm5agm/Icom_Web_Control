@@ -98,6 +98,8 @@ export function startIcomRadioPanel(root, cfg) {
     const pseudoDual = !!cfg.pseudoDual;
     // band-plan.js reads this to decide whether a spectrum click may change mode.
     if (cfg.autoModeChangeOnTune === false) globalThis.iwcAutoModeChangeOnTune = false;
+    // ...and this for the region: Region 2 keeps the US CW-only slices in CW.
+    if (cfg.bandPlan) globalThis.bandPlan = cfg.bandPlan;
     const edges = () => BAND_EDGES[cfg.bandPlan] || BAND_EDGES.Region1;
     // 4 m only where the region has it.
     const bands = (cfg.bands ?? BANDS).filter(b => b !== '4m' || edges().some(e => e.name === '4m'));
