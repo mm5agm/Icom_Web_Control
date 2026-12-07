@@ -12,6 +12,14 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre7 (2026-12-07)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **DX spot click: the right mode.** A spot that says its mode (CW, SSB, FT8, RTTY and so on, in the mode column or the comment) now sets that mode when you click it, in the DX Spots list and the DX Spots window. SSB means LSB below 10 MHz (USB on 60 m) and USB above. With no mode in the spot, the band plan picks it as before, and Region 2 now has CW on the US CW-only segments: 7.100-7.125, 14.099-14.150, 21.149-21.200 and 28.190-28.300 MHz. The Radio and Spectrum pop-out windows now use your band plan region too. Reported by Rick W2JAZ. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre7/USER_MANUAL.md#517-dx-spots-list))
+
+---
+
 ### v1.7.1-pre6 (2026-12-06)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
