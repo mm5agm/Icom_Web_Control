@@ -953,9 +953,12 @@ const connection = window.rwcHubConnection("/radioHub");
 // What the CW Paddle page sent, for the CW Send log.
 connection.on("CwPaddleText", (text, live) => window.cwSendPanel?.paddleText?.(text, live));
 
-// Redirect to Settings page if the backend signals an init failure
+// The backend couldn't open the radio's port: open the setup wizard.
+// Not from Settings, where the user may already be fixing it by hand.
 connection.on("ShowSettingsPage", function () {
-    window.location.href = "/Settings";
+    const path = window.location.pathname.toLowerCase();
+    if (path === "/settings" || path === "/setup") return;
+    window.location.href = "/setup";
 });
 
 // "Reading radio settings…" overlay shown during single-receiver ping-pong
@@ -1824,7 +1827,7 @@ async function pollInitStatus() {
             updateRadioPowerButton();
             // ...removed debug logging...
         } else if (data.status === "error") {
-            statusText.innerHTML = "COM port error. <a href='/Settings' class='text-white'>Go to Settings</a> to configure the serial port.";
+            statusText.innerHTML = "COM port error. <a href='/setup' id='initErrorSetupLink' class='text-white fw-bold'>Run the setup wizard</a> to choose the radio and port, or <a href='/Settings' class='text-white'>go to Settings</a>.";
             overlay.style.display = "block";
             // Don't auto-redirect - let user choose
         } else {
@@ -1838,7 +1841,8 @@ async function pollInitStatus() {
             if (detail) {
                 const safe = detail.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 statusText.innerHTML = safe +
-                    " <a href='/Settings#radio-cat' class='text-white text-decoration-underline'>Open Settings</a>";
+                    " <a href='/setup' id='initDetailSetupLink' class='text-white fw-bold text-decoration-underline'>Run the setup wizard</a>" +
+                    " or <a href='/Settings#radio-cat' class='text-white text-decoration-underline'>Open Settings</a>";
             } else {
                 statusText.innerText = "Initializing radio, please wait...";
             }
