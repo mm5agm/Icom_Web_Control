@@ -12,6 +12,14 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre8 (2026-12-07)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **The setup wizard is easy to find.** A green **Setup wizard** tab is the first thing in the tab row on **Settings**, and the tray icon has a **Setup wizard** item. When IWC can't reach the radio (no port chosen, the wrong port, or a port error), the message over the page offers **Run the setup wizard** beside **Open Settings**. The wizard asks for the radio, port, baud rate and band plan one at a time and tests the connection. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre8/USER_MANUAL.md#31-setup-wizard))
+
+---
+
 ### v1.7.1-pre7 (2026-12-07)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).

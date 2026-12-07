@@ -346,7 +346,7 @@ The first time IWC starts on a computer, the browser opens on the **setup wizard
 4. **Test the connection.** Switch the radio on and press **Save and test**. This saves the radio, port and baud rate, reconnects, and asks the radio for its ID. Nothing is transmitted. If the test fails, press **Back** and try another port or rate, or press **Next (skip the test)** to carry on and fix it later. On a Mac, Linux or a Pi, IWC won't open a new port until you confirm the radio's USB lines are off ([§2.4](#24-mac-linux-and-pi-the-usb-lines)), so the wizard says so instead of testing: finish it, then confirm in **Settings → Radio & CAT**.
 5. **Which band plan?** Region 1, 2, 3 or Japan.
 
-The last page shows what was saved, with a button to open the radio page. Everything else (audio, the DX cluster, the band scope and so on) is in **Settings**. You can run the wizard again at any time from the link at the top of **Settings → Radio Connection**, or by going to `/setup`. If you change the radio model on a computer where IWC was already set up, the wizard asks you to restart IWC from its tray icon so every page uses the new radio. *New in v1.7.1-pre4.*
+The last page shows what was saved, with a button to open the radio page. Everything else (audio, the DX cluster, the band scope and so on) is in **Settings**. You can run the wizard again at any time from the green **Setup wizard** tab at the start of the tabs on **Settings**, the tray icon's **Setup wizard** item, the link at the top of **Settings → Radio Connection**, or by going to `/setup`. If IWC can't reach the radio (no port chosen, the wrong port, or a port error), the message over the page has a **Run the setup wizard** link as well as **Open Settings**. *Tray item and links: new in v1.7.1-pre8.* If you change the radio model on a computer where IWC was already set up, the wizard asks you to restart IWC from its tray icon so every page uses the new radio. *New in v1.7.1-pre4.*
 
 The wizard saves only the radio model, serial port, baud rate and band plan. The steps below do the same job by hand in Settings.
 
@@ -405,6 +405,7 @@ A small **IWC tray icon** appears in the Windows system tray (down by the clock,
 | Menu item | What it does |
 |---|---|
 | Open Icom Web Control | Opens IWC in your default browser. |
+| Setup wizard | Opens the setup wizard ([§3.1](#31-setup-wizard)), to choose the radio, port, baud rate and band plan again. |
 | About — version vX.Y.Z | Shows version, release date, and licence. The browser About page (top nav bar) has full details and a Copy diagnostics button. |
 | Open user data folder | Opens `%APPDATA%\MM5AGM\Icom Web Control\` in File Explorer — handy for grabbing the backup zip after export, or inspecting/editing JSON files. |
 | Exit Icom Web Control | Confirms then shuts the app down cleanly. WSJT-X / Log4OM / JTAlert / GridTracker / Fldigi lose their CAT connection until you restart IWC. If a front panel setting (MIC GAIN, NB, AGC and so on) has changed since you last saved the radio's settings, it offers to save them first: **Yes** saves then stops, **No** stops without saving, **Cancel** keeps IWC running. See [Radio Menu](#radio-menu). |
