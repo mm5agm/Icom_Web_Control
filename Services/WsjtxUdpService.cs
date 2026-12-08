@@ -34,6 +34,10 @@ namespace Icom_Web_Control.Services
         private string _deCall = "";
         private string _deGrid = "";
         private long _dialFrequency;
+
+        // Copies WSJT-X's dial to the radio only when WSJT-X moved, not when
+        // it is still reporting where the radio was. See WsjtxDialFollower.
+        private readonly Wsjtx.WsjtxDialFollower _dialFollower = new();
         private IPEndPoint? _wsjtxEndPoint;
         private UdpClient? _udpClient;
 
@@ -110,6 +114,12 @@ namespace Icom_Web_Control.Services
             _radioStateService = radioStateService;
             _logger = logger;
             _settingsService = settingsService;
+            _dialFollower.NoteRadioFrequency(_radioStateService.FrequencyA, DateTime.UtcNow);
+            _radioStateService.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(RadioStateService.FrequencyA))
+                    _dialFollower.NoteRadioFrequency(_radioStateService.FrequencyA, DateTime.UtcNow);
+            };
             _logger.LogInformation("WsjtxUdpService constructor called. Service is being constructed.");
         }
 
@@ -251,7 +261,11 @@ namespace Icom_Web_Control.Services
                     _logger.LogDebug("WSJT-X Status: Id={Id}, DialFreq={Freq}, Mode={Mode}, TX={TX}",
                         msg.Id, msg.DialFrequency, msg.Mode, msg.Transmitting);
 
-                    // Sync frequency to radio if meaningfully different (>100 Hz).
+                    // Sync frequency to radio when WSJT-X itself moved (its dial
+                    // changed) and it differs from the radio by more than 100 Hz.
+                    // A dial that only lags behind the radio is never copied:
+                    // in YWC that dragged the radio back after every spot click
+                    // (Rick W2JAZ, 2026-12-08). See WsjtxDialFollower.
                     // WSJT-X sends dial frequency changes when:
                     // - Band is changed
                     // - User clicks outside current passband on wide graph
@@ -261,7 +275,7 @@ namespace Icom_Web_Control.Services
                         var currentFreq = _radioStateService.FrequencyA;
                         var diff = Math.Abs(msg.DialFrequency - currentFreq);
 
-                        if (diff > 100)
+                        if (_dialFollower.ShouldMoveRadio(msg.DialFrequency, currentFreq, DateTime.UtcNow))
                         {
                             _logger.LogInformation("[WSJT-X UDP] Frequency change detected: {OldFreq} Hz → {NewFreq} Hz (diff={Diff} Hz)",
                                 currentFreq, msg.DialFrequency, diff);

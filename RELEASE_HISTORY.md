@@ -12,6 +12,15 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre13 (2026-12-08)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Chase CW and SSB with WSJT-X open.** Tuning away from FT8 (a spot click, a band button, the knob) no longer jumps back: IWC copies WSJT-X's frequency to the radio only when you change it in WSJT-X. And WSJT-X no longer turns the radio to a data mode behind you: when the radio is more than 5 kHz from where WSJT-X last tuned it, IWC keeps your mode, and the log says so. No need to close WSJT-X or set its Mode to None. *Ported from Yaesu Web Control, where Rick W2JAZ reported it.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre13/USER_MANUAL.md#91-wsjt-x))
+- **Rotator problems in the log.** The log now says when the rotator controller stops answering or its COM port can't be opened, and when it comes back. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre13/USER_MANUAL.md#911-rotator))
+
+---
+
 ### v1.7.1-pre12 (2026-12-08)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
