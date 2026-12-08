@@ -298,6 +298,7 @@ namespace Icom_Web_Control.Services
             ["get_xit"]        = new[] { "XIT" },
             ["get_vfo_info"]   = new[] { "Freq", "Mode", "Width", "Split", "SatMode" },
             ["get_powerstat"]  = new[] { "Power Status" },
+            ["get_lock_mode"]  = new[] { "Locked" },
             ["get_info"]       = new[] { "Info" },
         };
 
@@ -407,7 +408,11 @@ namespace Icom_Web_Control.Services
                 "get_info"       => GetInfo(),
                 "set_band"       => Arg(0) is { } band ? await SetBandAsync(band, clientId) : "RPRT -1",
                 "get_powerstat"  => _radioStateService.RadioPowerOn ? "1" : "0",
-                "chk_vfo"        => "CHKVFO 0",
+                // Hamlib 4.7 clients ask for the lock mode around a mode change and
+                // wait 20 s without an answer (YWC #572, krisfail). 0 = unlocked.
+                "get_lock_mode"  => "0\nRPRT 0",
+                "set_lock_mode"  => "RPRT 0",
+                "chk_vfo"        => "0",   // what rigctld itself sends
                 "dump_state"     => GetDumpState(),
                 _                => "RPRT -1"
             };
@@ -766,11 +771,13 @@ namespace Icom_Web_Control.Services
                                 // ranges; without it the first RX range is taken
                                 // as the region and every line after is one off.
             };
+            // Mode bitmask 0x1dff = 0x1ff (AM..RTTYR) | 0x400 PKTLSB | 0x800 PKTUSB | 0x1000 PKTFM,
+            // so WSJT-X and other data clients see the packet modes (YWC #572).
             foreach (var r in profile.Frequencies.Receive)
-                lines.Add(FormattableString.Invariant($"{r.LoHz:F6} {r.HiHz:F6} 0x1ff -1 -1 0x10000003 0x3"));
+                lines.Add(FormattableString.Invariant($"{r.LoHz:F6} {r.HiHz:F6} 0x1dff -1 -1 0x10000003 0x3"));
             lines.Add("0 0 0 0 0 0 0");  // end of RX ranges
             foreach (var t in profile.Frequencies.Transmit)
-                lines.Add(FormattableString.Invariant($"{t.LoHz:F6} {t.HiHz:F6} 0x1ff 2 {t.MaxWatts} 0x10000003 0x3"));
+                lines.Add(FormattableString.Invariant($"{t.LoHz:F6} {t.HiHz:F6} 0x1dff 2 {t.MaxWatts} 0x10000003 0x3"));
             lines.Add("0 0 0 0 0 0 0");  // end of TX ranges
             lines.AddRange(new[]
             {

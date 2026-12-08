@@ -80,6 +80,25 @@ public class RigctldProtocolTests
         Assert.StartsWith("30000.000000 ", lines[3]);
     }
 
+    // YWC #572 ported: the mode bitmask carries PKTLSB, PKTUSB and PKTFM in
+    // every RX and TX range, so WSJT-X and other data clients see the packet modes.
+    [Theory]
+    [MemberData(nameof(Radios))]
+    public void DumpState_AdvertisesPacketModesInEveryRange(string model)
+    {
+        const int pktMask = (1 << 10) | (1 << 11) | (1 << 12); // PKTLSB | PKTUSB | PKTFM
+        var profile = ProfileFor(model);
+        // Range lines are the 7-field lines after the region line, up to the
+        // second "0 0 0 0 0 0 0" terminator (RX ranges, then TX ranges).
+        var ranges = RigctldServer.DumpState(profile).Split('\n').Skip(3)
+            .Where(l => l.Split(' ').Length == 7 && !l.StartsWith("0 "))
+            .Take(profile.Frequencies.Receive.Count() + profile.Frequencies.Transmit.Count())
+            .ToList();
+        Assert.Equal(profile.Frequencies.Receive.Count() + profile.Frequencies.Transmit.Count(), ranges.Count);
+        foreach (var line in ranges)
+            Assert.Equal(pktMask, Convert.ToInt32(line.Split(' ')[2], 16) & pktMask);
+    }
+
     [Fact]
     public void TakeLines_SplitsSeveralCommandsInOneRead()
     {
@@ -151,6 +170,9 @@ public class RigctldProtocolTests
                 "get_vfo_info" => RigctldServer.VfoInfo(onB ? "14074000" : "7074000", "USB", false),
                 "get_split_vfo"=> "0\nVFOA",
                 "get_level"    => "-54",
+                "get_lock_mode"=> "0\nRPRT 0",
+                "set_lock_mode"=> "RPRT 0",
+                "chk_vfo"      => "0",
                 "set_freq"     => onB ? "RPRT -1" : "RPRT 0",
                 _              => "RPRT -1",
             });
@@ -171,6 +193,7 @@ public class RigctldProtocolTests
     [InlineData(";s",                   "get_split_vfo:;Split: 0;TX VFO: VFOA;RPRT 0")]
     [InlineData(";l STRENGTH",          "get_level: STRENGTH;-54;RPRT 0")]
     [InlineData(";F 14074000",          "set_freq: 14074000;RPRT 0")]
+    [InlineData("+\\get_lock_mode",     "get_lock_mode:\nLocked: 0\nRPRT 0")]
     [InlineData(";t",                   "get_ptt:;RPRT -1")]
     [InlineData(";q",                   "RPRT 0")]
     public async Task ExtendedCommands_AreAnsweredInHamlibsFormat(string line, string expected)
@@ -181,6 +204,9 @@ public class RigctldProtocolTests
     [InlineData("\\get_freq", "7074000")]
     [InlineData("V ?", "VFOA VFOB \nRPRT 0")]
     [InlineData("\\get_vfo_info VFOA", "7074000\nUSB\n0\n0\n0")]
+    [InlineData("\\get_lock_mode", "0\nRPRT 0")]
+    [InlineData("\\set_lock_mode 0", "RPRT 0")]
+    [InlineData("\\chk_vfo", "0")]
     [InlineData("s", "0\nVFOA")]
     public async Task PlainCommands_AreUnchanged(string line, string expected)
         => Assert.Equal(expected, await RigctldServer.AnswerLineAsync(line, FakeRig().Plain));
