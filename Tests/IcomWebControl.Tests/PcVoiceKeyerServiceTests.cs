@@ -83,6 +83,23 @@ public class PcVoiceKeyerServiceTests : IDisposable
         Assert.Null(_keyer.PlayingId);
     }
 
+    [Fact]
+    public async Task ClosingWithTheShutdownDeadlinePassedStillUnkeysAndDoesNotThrow()
+    {
+        // The host cancels the StopAsync token after 2 s. That used to make
+        // the gate wait throw "A task was canceled" (shown as a Startup Error)
+        // and skip the unkey.
+        var id = await RecordOne();
+        Assert.True((await _keyer.PlayAsync(id, default)).Ok);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await ((Microsoft.Extensions.Hosting.IHostedService)_keyer).StopAsync(cts.Token);
+
+        Assert.Equal(new[] { true, false }, _radio.Transmits);
+        Assert.Null(_keyer.PlayingId);
+    }
+
     [Theory]
     [InlineData("CW")]
     [InlineData("RTTY")]
