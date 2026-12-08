@@ -12,6 +12,16 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre12 (2026-12-08)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **WSJT-X with Hamlib 4.7: no more 20-second stall.** WSJT-X built on Hamlib 4.7 asks rigctld (port 4532) about the radio's lock around each mode change. IWC now answers at once, where WSJT-X used to wait 20 seconds. IWC also tells rigctld programs that it can set the data modes (PKTUSB, PKTLSB, PKTFM), and it answers `chk_vfo` the way Hamlib's own rigctld does. Nothing new transmits. *Ported from krisfail's fix for Yaesu Web Control.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre12/USER_MANUAL.md#91-wsjt-x))
+
+**Fix:** closing Icom Web Control could show "Startup Error: A task was canceled". The voice keyer now always releases the radio on close, and a problem while closing is only logged.
+
+---
+
 ### v1.7.1-pre11 (2026-12-08)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
