@@ -35,12 +35,18 @@ namespace Icom_Web_Control.Hubs
         private static readonly TimeSpan ShutdownGrace = TimeSpan.FromSeconds(30);
         private static CancellationTokenSource? _shutdownCts;
         private static readonly object _shutdownLock = new();
+        // Set when the countdown found WSJT-X or a logger still connected, so
+        // the log says so once rather than every 30 s.
+        private static bool _keptForCatClients;
+        private readonly CatClientPresence? _catClients;
 
         public RadioHub(ILogger<RadioHub> logger, IHostApplicationLifetime lifetime,
                         RadioStateService radioState, IRadioController radio,
                         ISettingsService settings,
-                        Icom_Web_Control.Services.Cw.CwKeyingService cwKeying)
+                        Icom_Web_Control.Services.Cw.CwKeyingService cwKeying,
+                        CatClientPresence? catClients = null)
         {
+            _catClients = catClients;
             _logger   = logger;
             _lifetime = lifetime ?? throw new ArgumentNullException(nameof(lifetime));
             _radioState = radioState;
@@ -206,6 +212,22 @@ namespace Icom_Web_Control.Hubs
                 {
                     if (!t.IsCanceled && _connections.IsEmpty)
                     {
+                        // WSJT-X or a logger still using the radio through IWC:
+                        // closing now would cut it off (Paul VK2AHB, WSPR
+                        // overnight, 2026-12-07; YWC's W2JAZ fix, 2026-11-27).
+                        // Look again in another ShutdownGrace.
+                        if (_catClients is { Any: true } cat)
+                        {
+                            if (!_keptForCatClients)
+                            {
+                                _keptForCatClients = true;
+                                _logger.LogInformation(
+                                    "No browser tabs open, but {Programs} connected to IWC, so IWC keeps running. It closes about {s}s after they disconnect, unless a browser reconnects.",
+                                    cat.Describe(), ShutdownGrace.TotalSeconds);
+                            }
+                            ScheduleShutdown();
+                            return;
+                        }
                         _logger.LogInformation("No clients reconnected — stopping application.");
                         _lifetime.StopApplication();
                     }
@@ -217,6 +239,7 @@ namespace Icom_Web_Control.Hubs
         {
             lock (_shutdownLock)
             {
+                _keptForCatClients = false;
                 if (_shutdownCts is not null)
                 {
                     _shutdownCts.Cancel();
