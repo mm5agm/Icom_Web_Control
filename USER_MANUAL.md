@@ -429,7 +429,7 @@ If the radio is switched **off**, the panel clears straight away and leaves you 
 
 **Closing the app:** Three ways:
 1. **Right-click the tray icon → Exit Icom Web Control.** Cleanest — confirms first, then shuts the server down properly.
-2. **Close the browser tab and walk away.** The app detects no browser is connected and begins a 30-second countdown; if no browser reconnects within 30 seconds it exits automatically.
+2. **Close the browser tab and walk away.** The app detects no browser is connected and begins a 30-second countdown; if no browser reconnects within 30 seconds it exits automatically. It stays open while WSJT-X, JS8Call or a logger is connected through rigctld (port 4532), and closes about 30 seconds after the last of them disconnects *(new in v1.7.1-pre11)*.
 3. **Force-quit** via Task Manager (Ctrl+Shift+Esc → find `Icom_Web_Control.exe` → End Task). Use this only if something has hung.
 
 **Accessing the app from another device:** If you set **Network Interface** to `0.0.0.0 (all interfaces)` in Settings (the default), the app is also accessible from any device on your local network. The Settings page shows the full URL for each network interface — bookmark one of these on your tablet or phone.
@@ -2978,7 +2978,8 @@ If **No** cannot shift it, the app says so and asks you to end `Icom_Web_Control
 **App shuts down unexpectedly after closing the browser**
 
 - This is normal behaviour. When the last browser tab is closed, the app waits 30 seconds for a reconnection before exiting, so closing the last tab closes the app.
-- If you want it to keep running with no browser open — while WSJT-X or Log4OM is using it via rigctld, say, or while a DX cluster feed is up — turn off **Automatically exit when no browser is connected** in **Settings → Web Server**, and quit it from the system tray instead. The change takes effect straight away; no restart needed. Otherwise, just leave any one tab open.
+- IWC stays open while WSJT-X, JS8Call, Log4OM or another program is connected through rigctld (port 4532), even with no browser open. It closes about 30 seconds after the last of them disconnects *(new in v1.7.1-pre11)*.
+- If you want it to keep running with nothing connected at all, while a DX cluster feed is up, say, turn off **Automatically exit when no browser is connected** in **Settings → Web Server**, and quit it from the system tray instead. The change takes effect straight away; no restart needed. Otherwise, just leave any one tab open.
 - If you need to force-quit immediately without waiting, open Windows Task Manager (**Ctrl+Shift+Esc**), find **Icom_Web_Control.exe**, and click **End Task**.
 
 **Cannot access the app from a tablet**

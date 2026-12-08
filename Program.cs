@@ -383,6 +383,9 @@ builder.Services.AddSingleton<StarvationMonitor>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<StarvationMonitor>());
 
 // Register the rigctld server as a background service
+// Programs on the rigctld port (WSJT-X, loggers): while any is connected,
+// closing the last browser tab doesn't close IWC.
+builder.Services.AddSingleton<CatClientPresence>();
 builder.Services.AddHostedService<RigctldServer>();
 
 // High SWR / high ALC alert for every page (YWC Discussion #257); GET /api/txalert.

@@ -108,8 +108,12 @@ namespace Icom_Web_Control.Services
         // Limits come from the radio that answered, not from Settings.
         private RadioProfile Profile => RadioProfile.OrDefault(_radio.ModelId);
 
-        public RigctldServer(IRadioController radio, RadioStateService radioStateService, ILogger<RigctldServer> logger)
+        private readonly CatClientPresence? _presence;
+
+        public RigctldServer(IRadioController radio, RadioStateService radioStateService, ILogger<RigctldServer> logger,
+            CatClientPresence? presence = null)
         {
+            _presence = presence;
             _radio = radio;
             _radioStateService = radioStateService;
             _logger = logger;
@@ -133,6 +137,7 @@ namespace Icom_Web_Control.Services
                     {
                         _clients.Add(client);
                     }
+                    _presence?.RigctldConnected();
 
                     _ = Task.Run(() => HandleClientAsync(client, stoppingToken), stoppingToken);
                 }
@@ -223,6 +228,7 @@ namespace Icom_Web_Control.Services
                 await ReleasePttIfClientHeldAsync(clientId);
 
                 client.Close();
+                _presence?.RigctldDisconnected();
                 _logger.LogInformation("[{ClientId}] Client disconnected", clientId);
             }
         }
