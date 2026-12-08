@@ -34,6 +34,10 @@ namespace Icom_Web_Control.Services
         // State for split commands. The IC-7300's split always transmits on the
         // other VFO (B), so the TX-VFO argument from Hamlib is accepted but the
         // radio side is fixed: RX on A, TX on B.
+        // Keeps WSJT-X's set_mode PKTUSB from undoing the operator's CW/SSB
+        // after they tune away. See RigctldDataModeGuard.
+        private readonly RigctldDataModeGuard _dataModeGuard = new();
+
         private bool _splitEnabled = false;
         private long _splitFrequency = 0;
         private int _ritOffset = 0;
@@ -226,6 +230,7 @@ namespace Icom_Web_Control.Services
                 // Safety net: never leave the radio keyed because a client that
                 // held PTT went away without releasing it.
                 await ReleasePttIfClientHeldAsync(clientId);
+                _dataModeGuard.Forget(clientId);
 
                 client.Close();
                 _presence?.RigctldDisconnected();
@@ -465,6 +470,7 @@ namespace Icom_Web_Control.Services
             if (!Profile.CanTune(freq))
                 return "RPRT -1";
 
+            _dataModeGuard.NoteSetFrequency(clientId, freq, _radioStateService.FrequencyA);
             await _radio.SetFrequencyHzAsync(RadioVfo.A, freq, CancellationToken.None);
 
             // Update the cache immediately so the very next get_freq WSJT-X sends
@@ -496,6 +502,18 @@ namespace Icom_Web_Control.Services
         {
             if (!HamlibToDisplayMode.TryGetValue(mode, out var displayMode))
                 return "RPRT -1"; // E_MODE: mode this rig does not have
+
+            // The operator has tuned well away from where this client last put
+            // the radio (chasing a CW spot, say). Keep their mode. RPRT 0, not
+            // an error: WSJT-X shows a rig-control error dialog on RPRT -1.
+            if (_dataModeGuard.ShouldIgnoreMode(clientId, mode, _radioStateService.FrequencyA))
+            {
+                _logger.LogInformation(
+                    "Rigctld set_mode {Mode} ignored: the radio is on {Freq} Hz, more than {Away} Hz from {Home} Hz where this client last tuned it, so the operator's mode is kept (client: {ClientId})",
+                    mode, _radioStateService.FrequencyA, RigctldDataModeGuard.AwayHz,
+                    _dataModeGuard.HomeOf(clientId), clientId);
+                return "RPRT 0";
+            }
 
             await _radio.SetModeAsync(RadioVfo.A, displayMode, CancellationToken.None);
             _logger.LogInformation("Rigctld set_mode: {Hamlib} → {Display} (client: {ClientId})", mode, displayMode, clientId);
