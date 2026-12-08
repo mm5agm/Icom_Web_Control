@@ -659,6 +659,9 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Rtty.RttyAutoService>();
 builder.Logging.ClearProviders();
 builder.Host.UseSerilog();
 
+// Set once the app has started. An exception after that is a shutdown
+// problem, not a startup failure, so it must not show "Startup Error".
+var appStarted = false;
 
 try
 {
@@ -785,7 +788,8 @@ try
     // when each shutdown phase fires. Helps diagnose "what's the framework
     // doing for 30 s between ApplicationStopping and the first hosted-service
     // StopAsync" — see project todo memory.
-    lifetime.ApplicationStopping.Register(() => Log.Information("[Lifecycle] ApplicationStopping fired"));
+    lifetime.ApplicationStarted.Register(() => appStarted = true);
+    lifetime.ApplicationStopping.Register(() => { appStarted = true; Log.Information("[Lifecycle] ApplicationStopping fired"); });
     lifetime.ApplicationStopped.Register(()  => Log.Information("[Lifecycle] ApplicationStopped fired"));
 
     // Hard-exit watchdog. Shutdown is capped (HostOptions.ShutdownTimeout = 2 s)
@@ -822,6 +826,13 @@ try
 
     app.Run();
     Log.Information("app.Run() returned cleanly — flushing logs and exiting");
+    Log.CloseAndFlush();
+}
+catch (Exception ex) when (appStarted)
+{
+    // Something threw while IWC was closing. The radio side has already been
+    // handled by each service's StopAsync; log it and exit quietly.
+    Log.Warning(ex, "Error while shutting down");
     Log.CloseAndFlush();
 }
 catch (Exception ex)
