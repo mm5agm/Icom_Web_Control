@@ -12,6 +12,15 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre11 (2026-12-08)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Stays open for WSJT-X.** IWC no longer closes itself 30 seconds after the last browser tab goes while WSJT-X, JS8Call, Log4OM or another program is connected through rigctld (port 4532). It closes about 30 seconds after the last of them disconnects. *As Paul VK2AHB found, when WSJT-X lost the radio in the middle of a WSPR session.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre11/USER_MANUAL.md#4-starting-the-application))
+- **Radio panel: one press closes a group.** On the Radio panel, a key under the meter stays lit while anything it opened is showing, torn-off parts included. Press it then and they all close together; press it again and they all come back as you left them. A window opened in a browser window of its own with **⇱** stays open. *As Rick W2JAZ asked for Yaesu Web Control.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre11/USER_MANUAL.md#520-radio-panel))
+
+---
+
 ### v1.7.1-pre10 (2026-12-07)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).

@@ -1308,7 +1308,7 @@ The panel itself is shared with Yaesu Web Control; what is on it is the IC-7300'
 
 **The meter.** On receive, the needle shows the S-meter. On transmit, the **PO**, **SWR**, **ALC**, **COMP** and **IDD** buttons under it choose what the lower scale and the needle show. **VDD**, the supply voltage, is read all the time.
 
-**The windows.** The keys under the meter open windows on top of the panel. Drag a window by its title bar and resize it from its corner. Each part of a window can be closed (**×**), or torn off into a window of its own and put back into its group again; pressing the key again brings back anything you closed. Where each window was, and which were open, is remembered by this browser.
+**The windows.** The keys under the meter open windows on top of the panel. Drag a window by its title bar and resize it from its corner. Each part of a window can be closed (**×**), or torn off into a window of its own and put back into its group again. A key is lit while anything it opened is showing, torn-off parts included; press it then to close them all at once *(new in v1.7.1-pre11)*. Press it again and they all come back, anything you closed with **×** too, and torn-off parts come back torn off. A window opened in a browser window of its own with **⇱** stays open. Where each window was, and which were open, is remembered by this browser.
 
 - **CW** (switches to CW): the keyer, the CW Reader ([§18](#18-cw-reader)) and CW Send ([§19](#19-cw-send)). The keyer's **SPEED** and **PITCH** step with their **−** / **+** keys or with the mouse wheel over them — 1 WPM, or 10 Hz, a notch.
 - **RTTY** (switches to RTTY): the RTTY tuner and reader ([§20](#20-rtty)). Its send part only explains why sending is not offered yet.
