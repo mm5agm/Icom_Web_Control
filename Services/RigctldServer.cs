@@ -113,11 +113,14 @@ namespace Icom_Web_Control.Services
         private RadioProfile Profile => RadioProfile.OrDefault(_radio.ModelId);
 
         private readonly CatClientPresence? _presence;
+        private readonly ISettingsService? _settings;
+        private bool _warnedRemote;
 
         public RigctldServer(IRadioController radio, RadioStateService radioStateService, ILogger<RigctldServer> logger,
-            CatClientPresence? presence = null)
+            CatClientPresence? presence = null, ISettingsService? settings = null)
         {
             _presence = presence;
+            _settings = settings;
             _radio = radio;
             _radioStateService = radioStateService;
             _logger = logger;
@@ -135,6 +138,21 @@ namespace Icom_Web_Control.Services
                 {
                     var client = await _listener.AcceptTcpClientAsync(stoppingToken);
                     var clientEndpoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
+                    var remoteIp = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                    if (!MayConnect(remoteIp, await AllowNetworkAsync(), HostRuntime.IsContainer))
+                    {
+                        if (!_warnedRemote)
+                        {
+                            _warnedRemote = true;
+                            _logger.LogWarning("rigctld refused a connection from {Endpoint}: only programs on this PC may connect. To let another PC use it, tick Settings, WSJT-X and loggers (rigctld), Allow WSJT-X and loggers on another PC.", clientEndpoint);
+                        }
+                        else
+                        {
+                            _logger.LogDebug("rigctld refused a connection from {Endpoint}", clientEndpoint);
+                        }
+                        client.Close();
+                        continue;
+                    }
                     _logger.LogInformation("rigctld client connected: {Endpoint}", clientEndpoint);
 
                     lock (_clientsLock)
@@ -160,6 +178,48 @@ namespace Icom_Web_Control.Services
                 _logger.LogInformation("rigctld server stopped");
             }
         }
+        private async Task<bool> AllowNetworkAsync()
+        {
+            if (_settings is null) return false;
+            try
+            {
+                return (await _settings.GetSettingsAsync()).RigctldAllowNetwork;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "rigctld: settings not readable, so this PC only");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// True when a rigctld client at <paramref name="remote"/> may connect:
+        /// always from this PC (loopback, or one of this PC's own addresses),
+        /// from anywhere when <paramref name="allowNetwork"/> is on, and always
+        /// in a container, where Docker's port mapping is the gate and
+        /// connections from the host arrive from the bridge address.
+        /// </summary>
+        internal static bool MayConnect(IPAddress? remote, bool allowNetwork, bool inContainer)
+        {
+            if (allowNetwork || inContainer) return true;
+            if (remote is null) return false;
+            if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
+            if (IPAddress.IsLoopback(remote)) return true;
+            return IsThisPc(remote);
+        }
+
+        private static bool IsThisPc(IPAddress address)
+        {
+            try
+            {
+                foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                    foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+                        if (ua.Address.Equals(address)) return true;
+            }
+            catch (System.Net.NetworkInformation.NetworkInformationException) { }
+            return false;
+        }
+
 
         private async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
         {

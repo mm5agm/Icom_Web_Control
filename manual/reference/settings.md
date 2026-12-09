@@ -180,6 +180,14 @@ Icom Web Control only reads the meters. It never stops the transmission or chang
 
 The reading has to stay over the limit for 0.4 seconds before the box appears, so the brief kick an amplifier or tuner can give at the start of a transmission doesn't set it off.
 
+## WSJT-X and loggers (rigctld)
+
+WSJT-X, Log4OM and other programs control the radio through IWC's rigctld port (Hamlib NET rigctl, port `4532`). This section is on the **Programs** tab of Settings.
+
+| Setting | Description |
+|---------|-------------|
+| Allow WSJT-X and loggers on another PC *(new in v1.7.1-pre16)* | Default **off**: only programs on the PC running IWC can connect. rigctld can key the transmitter, so leave it off unless WSJT-X or your logger runs on another PC; then point that program at the IWC PC's address instead of `localhost`. Takes effect for the next connection, no restart needed. In Docker it has no effect: connections from the host always get in. Before v1.7.1-pre16 any PC on your network could connect; if you used rigctld from another PC, tick this after updating. |
+
 ## Application Setup
 
 Access Application Setup from the navigation bar. This page configures the external application buttons and the WSJT-X UDP connection.

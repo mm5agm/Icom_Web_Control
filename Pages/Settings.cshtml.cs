@@ -261,6 +261,7 @@ namespace Icom_Web_Control.Pages
                 current.Log4omHost = RadioWebControl.Core.Services.Loggers.Log4omRemoteControl.CleanHost(Settings.Log4omHost);
                 current.Log4omPort = RadioWebControl.Core.Services.Loggers.Log4omRemoteControl.ClampPort(Settings.Log4omPort);
                 current.N1mmSpotFeedAllowNetwork = Settings.N1mmSpotFeedAllowNetwork;
+                current.RigctldAllowNetwork = Settings.RigctldAllowNetwork;
 
                 // Accessibility
                 current.ShowFrequencyArrowButtons = Settings.ShowFrequencyArrowButtons;

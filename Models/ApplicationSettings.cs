@@ -427,6 +427,11 @@
         public bool N1mmSpotFeedRelayCluster { get; set; } = true;
         public bool N1mmSpotFeedAllowNetwork { get; set; } = false;
 
+        // Lets programs on other PCs use the rigctld port (4532). Off by
+        // default: rigctld can key the transmitter, so only programs on this
+        // PC may connect unless this is on. Ignored in Docker.
+        public bool RigctldAllowNetwork { get; set; } = false;
+
         // A clicked DX spot's call goes to Log4OM's callsign box through its
         // UDP Remote Control interface (Services/Loggers/LoggerCallsignService;
         // from YWC, Rick W2JAZ 2026-12-06). Off by default. Log4OM follows
