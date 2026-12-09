@@ -680,6 +680,10 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Rtty.RttyTunerModeServic
 // analyser, on demand. It takes its own audio hold, so it works whether or
 // not the scope is running.
 builder.Services.AddSingleton<Icom_Web_Control.Services.Rtty.RttyAutoService>();
+// Optional web page password (YWC #552): the rules are in core, the hash in web-access.json.
+builder.Services.AddSingleton(_ => new RadioWebControl.Core.Services.WebAccess.WebAccessGate(
+    new RadioWebControl.Core.Services.WebAccess.WebAccessStore(Icom_Web_Control.Services.WebAccessEndpoints.DefaultStorePath()),
+    Icom_Web_Control.Services.WebAccessEndpoints.CookieName));
 
 // Route everything through Serilog (file sink configured above). The previous
 // console + filter chain is gone — it was invisible in a WinExe anyway, and
@@ -718,6 +722,12 @@ try
         app.UseExceptionHandler("/Error");
         app.UseHsts();
     }
+
+    // Web page password (YWC #552): before static files, so pages, scripts and
+    // the SignalR hub are all behind it once a password is set.
+    Icom_Web_Control.Services.WebAccessEndpoints.UseWebAccessGate(app);
+    Icom_Web_Control.Services.RadioMenu.TrayExitSave.InternalKey =
+        app.Services.GetRequiredService<RadioWebControl.Core.Services.WebAccess.WebAccessGate>().InternalKey;
 
     // Static files must be REVALIDATED, not trusted from cache.
     //
@@ -764,6 +774,7 @@ try
 
     app.MapRazorPages();
     app.MapControllers();
+    Icom_Web_Control.Services.WebAccessEndpoints.MapWebAccessEndpoints(app);
 
     // The view the operator last used (ApplicationSettings.LastView). This is
     // what the app opens at start-up and from the tray, so it comes back up in

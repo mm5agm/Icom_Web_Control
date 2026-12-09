@@ -86,7 +86,7 @@ IWC carries **no radio audio at all**. It is a *control* application: it speaks 
 
 For either route, the radio's audio device on the shack PC is the **USB Audio CODEC** input that appears when the IC-7300 is connected — the same device WSJT-X uses (see [WSJT-X transmits but the radio shows no TX audio (or zero power output) in DATA-U / DATA-L mode](#wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode)).
 
-> **One caution.** IWC has **no password on it**. That is deliberate: it is designed for your own home network. Reaching it from your own house is exactly what it's for, but if you ever want it from *outside* the house, use a VPN back into your own network rather than forwarding port 8080 to the internet.
+> **One caution.** Out of the box IWC has **no password on it**. That is deliberate: it is designed for your own home network. If other people share your network, set a **web page password** under **Settings, Network** so other devices must sign in first. Reaching it from your own house is exactly what it's for, but if you ever want it from *outside* the house, use a VPN back into your own network rather than forwarding port 8080 to the internet.
 
 ## I set a 1 Hz tuning step and the radio's display doesn't change
 
