@@ -563,6 +563,10 @@ builder.Services.AddKeyedSingleton<RadioWebControl.Core.Services.Flex.IFlexLayou
 
 // Register DX cluster service — single instance shared between controllers and
 // the background hosted service so the API can read the spot buffer.
+// DX cluster password, in its own file (dxcluster-credentials.json), out of
+// appsettings.user.json, backups and logs.
+builder.Services.AddSingleton(new Icom_Web_Control.Services.DxClusterCredentialsStore(
+    Icom_Web_Control.Services.DxClusterCredentialsStore.DefaultPath()));
 builder.Services.AddSingleton<Icom_Web_Control.Services.DxClusterService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.DxClusterService>());
 // The spot feed for N1MM Logger+'s Telnet window: CW Reader calls clicked go
