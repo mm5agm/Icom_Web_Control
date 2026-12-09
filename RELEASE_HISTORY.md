@@ -12,6 +12,16 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre15 (2026-12-09)
+
+> **Testers urgently needed.** If you have an **IC-7300** (the original), an **IC-7100** or an **IC-9700**, please try this one. Press **Save radio menu to file** in Settings → Radio Menu, then load that file back, and tell us on [GitHub Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) whether everything read and loaded. It has only been tried on an IC-7300MK2.
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Front panel save on every Icom.** Settings → Radio Menu → **Save radio menu to file** now works on the IC-7300, IC-7100 and IC-9700 as well as the IC-7300MK2. On those three it saves the front panel settings: RF GAIN, SQL, AGC, PREAMP, ATT, NB, NR, the notches, RF POWER, MIC GAIN, COMP, MONITOR, VOX GAIN, KEY SPEED, CW PITCH, BK-IN and so on. Load puts them back. The reminder to save, and the check when you close IWC, now work on those radios too. Each radio gets its own PREAMP and ATT settings from its CI-V manual (12 dB ATT on the IC-7100; 10 dB ATT and the external preamp on the IC-9700). The menu itself is still saved only on the IC-7300MK2. Saving only reads the radio; nothing that transmits is ever sent. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre15/USER_MANUAL.md#radio-menu))
+
+---
+
 ### v1.7.1-pre14 (2026-12-09)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).

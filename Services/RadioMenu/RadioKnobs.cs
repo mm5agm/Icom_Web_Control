@@ -29,6 +29,12 @@ public enum RadioKnobScope { Global, Mode, Band }
 /// on 2026-11-27 by setting each one, changing mode (USB, LSB, CW, AM, FM)
 /// and band (20 m, 40 m), and reading it back: most are the same everywhere,
 /// AGC is per mode, and PREAMP, ATT and IP+ are per band.
+///
+/// The original IC-7300 uses the same commands and is the same radio inside,
+/// so it gets the same table. The IC-7100 and IC-9700 tables come from their
+/// CI-V manuals (IC-7100 manual 20-3/20-4, IC-9700 CI-V reference pages 4-5)
+/// and have not been tried on a radio yet; their scopes are assumed to be the
+/// MK2's.
 /// </summary>
 /// <param name="Key">Short name used in the address, e.g. "MIC".</param>
 /// <param name="Name">The name the radio uses for it.</param>
@@ -102,6 +108,11 @@ public static class RadioKnobs
     private static readonly (int, string)[] NotchWidth = [(0, "WIDE"), (1, "MID"), (2, "NAR")];
     private static readonly (int, string)[] BreakIn = [(0, "OFF"), (1, "SEMI"), (2, "FULL")];
     private static readonly (int, string)[] Att = [(0x00, "OFF"), (0x20, "20dB")];
+    // IC-7100: 16 02 01 is ON on 144/430 MHz and P.AMP1 on HF/50 MHz; the file shows P.AMP1 for both.
+    private static readonly (int, string)[] Att7100 = [(0x00, "OFF"), (0x12, "12dB")];
+    // IC-9700: the built-in preamp and an external one, both in 16 02.
+    private static readonly (int, string)[] Preamp9700 = [(0, "OFF"), (1, "P.AMP"), (2, "EXT P.AMP"), (3, "P.AMP+EXT")];
+    private static readonly (int, string)[] Att9700 = [(0x00, "OFF"), (0x10, "10dB")];
 
     private static RadioKnob Level(string key, string name, byte sub, bool tx, RadioKnobKind kind = RadioKnobKind.Percent, int tolerance = 1) =>
         new(key, name, CmdLevel, sub, kind, tx, Tolerance: tolerance);
@@ -112,15 +123,20 @@ public static class RadioKnobs
     private static RadioKnob Pick(string key, string name, byte sub, bool tx, (int, string)[] choices, RadioKnobScope scope = RadioKnobScope.Global) =>
         new(key, name, CmdFunction, sub, RadioKnobKind.Choice, tx, scope, choices);
 
-    private static readonly IReadOnlyList<RadioKnob> Ic7300Mk2 =
+    /// <summary>
+    /// One radio's knobs. They differ only in the preamp and attenuator
+    /// settings and in whether there is IP+ (16 65), which the IC-7100 lacks
+    /// and the IC-9700 can only set, not read.
+    /// </summary>
+    private static IReadOnlyList<RadioKnob> Table((int, string)[] preamp, (int, string)[] att, bool ipPlus) =>
     [
         // Receive
         Level("RFGAIN", "RF GAIN", 0x02, false),
         Level("SQL", "SQL", 0x03, false),
         Pick("AGC", "AGC", 0x12, false, Agc, RadioKnobScope.Mode),
-        Pick("PREAMP", "PREAMP", 0x02, false, Preamp, RadioKnobScope.Band),
-        new("ATT", "ATT", CmdAttenuator, 0x00, RadioKnobKind.Choice, false, RadioKnobScope.Band, Att),
-        new("IPPLUS", "IP+", CmdFunction, 0x65, RadioKnobKind.OnOff, false, RadioKnobScope.Band),
+        Pick("PREAMP", "PREAMP", 0x02, false, preamp, RadioKnobScope.Band),
+        new("ATT", "ATT", CmdAttenuator, 0x00, RadioKnobKind.Choice, false, RadioKnobScope.Band, att),
+        .. ipPlus ? [new RadioKnob("IPPLUS", "IP+", CmdFunction, 0x65, RadioKnobKind.OnOff, false, RadioKnobScope.Band)] : Array.Empty<RadioKnob>(),
         Button("NB", "NB", 0x22, false),
         Level("NBLEVEL", "NB LEVEL", 0x12, false),
         Button("NR", "NR", 0x40, false),
@@ -146,19 +162,36 @@ public static class RadioKnobs
         Level("BKINDELAY", "BK-IN DELAY", 0x0F, true, RadioKnobKind.Dots, tolerance: 3),
     ];
 
+    private static readonly IReadOnlyList<RadioKnob> Ic7300Mk2 = Table(Preamp, Att, ipPlus: true);
+    private static readonly IReadOnlyList<RadioKnob> Ic7300 = Table(Preamp, Att, ipPlus: true);
+    private static readonly IReadOnlyList<RadioKnob> Ic7100 = Table(Preamp, Att7100, ipPlus: false);
+    private static readonly IReadOnlyList<RadioKnob> Ic9700 = Table(Preamp9700, Att9700, ipPlus: false);
+
+    /// <summary>Every knob IWC knows on any radio, for checking commands and reading names.</summary>
+    private static readonly IReadOnlyList<RadioKnob> All = [.. Ic7300Mk2, .. Ic7300, .. Ic7100, .. Ic9700];
+
+    /// <summary>The models IWC saves the front panel for.</summary>
+    public static readonly IReadOnlyList<string> Models = ["IC-7300", "IC-7300MK2", "IC-7100", "IC-9700"];
+
     /// <summary>The knobs for a model, or null if IWC saves none for it.</summary>
     public static IReadOnlyList<RadioKnob>? TableFor(string? radioModel) => radioModel switch
     {
         "IC-7300MK2" => Ic7300Mk2,
+        "IC-7300" => Ic7300,
+        "IC-7100" => Ic7100,
+        "IC-9700" => Ic9700,
         _ => null,
     };
+
+    /// <summary>True for the IC-7300MK2, the one radio whose front panel scopes were checked on a radio.</summary>
+    public static bool Tested(string? radioModel) => radioModel == "IC-7300MK2";
 
     /// <summary>
     /// True if a CI-V command is one the front panel save may send: a knob in
     /// a table. Anything else, such as VOX on (16 46) or PTT (1C 00), is refused.
     /// </summary>
     public static bool IsPanelCommand(byte command, byte sub) =>
-        Ic7300Mk2.Any(k => k.Command == command && (command == CmdAttenuator || k.Sub == sub));
+        All.Any(k => k.Command == command && (command == CmdAttenuator || k.Sub == sub));
 
     /// <summary>"knob:MIC", or "knob:AGC@USB" / "knob:PREAMP@20m" for a per-mode or per-band knob.</summary>
     public static string Address(RadioKnob knob, string? where = null) =>
@@ -232,12 +265,16 @@ public static class RadioKnobs
         string? where = null;
         var m = WithWhere.Match(text);
         if (m.Success) { text = m.Groups[1].Value; where = m.Groups[2].Value; }
-        var knob = Ic7300Mk2.FirstOrDefault(k => k.Name.Equals(text, StringComparison.OrdinalIgnoreCase));
+        var knob = All.FirstOrDefault(k => k.Name.Equals(text, StringComparison.OrdinalIgnoreCase));
         return knob is null ? AddressPrefix + name.Trim() : Address(knob, where);
     }
 
     /// <summary>The knob a [Front panel] line's name is for, e.g. "MIC GAIN" or "AGC (USB)", or null. Any knob IWC knows, any radio.</summary>
-    public static RadioKnob? ByName(string name) => ByAddress(AddressForName(name), "IC-7300MK2");
+    public static RadioKnob? ByName(string name)
+    {
+        var address = AddressForName(name);
+        return Models.Select(m => ByAddress(address, m)).FirstOrDefault(k => k is not null);
+    }
 
     internal static double ToUnits(int raw, double lo, double hi) => lo + Math.Clamp(raw, 0, 255) / 255.0 * (hi - lo);
 
@@ -320,6 +357,9 @@ public static class RadioKnobs
         >= 27_900 and <= 29_800 => "10m",
         >= 49_900 and <= 54_100 => "6m",
         >= 69_900 and <= 71_600 => "4m",
+        >= 144_000 and <= 148_000 => "2m",
+        >= 430_000 and <= 450_000 => "70cm",
+        >= 1_240_000 and <= 1_300_000 => "23cm",
         _ => "GEN",
     };
 
