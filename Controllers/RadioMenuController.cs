@@ -60,9 +60,10 @@ namespace Icom_Web_Control.Controllers
         [HttpPost("save")]
         public async Task<IActionResult> Save(CancellationToken ct)
         {
-            var (model, table, problem) = await TableAsync("Saving");
+            var (model, table, problem) = await TableAsync("Saving", panelOnly: true);
             if (problem is not null) return problem;
 
+            // An IC-7300, IC-7100 or IC-9700 has no menu table yet: the file holds only the front panel.
             var readings = new List<RadioMenuReading>(table!.Count);
             foreach (var item in table)
                 readings.Add(new RadioMenuReading(item, await ReadAsync(item, ct)));
@@ -71,13 +72,15 @@ namespace Icom_Web_Control.Controllers
             var unanswered = readings.Where(r => r.Data is null).Select(r => r.Item.Function).ToList();
             _logger.LogInformation("Radio menu save: {Read} of {Total} items read from the {Model}",
                 readings.Count - missing, readings.Count, model);
-            if (missing == readings.Count)
+            if (readings.Count > 0 && missing == readings.Count)
                 return StatusCode(504, new { error = "The radio did not answer any menu reads." });
 
             // The front panel settings: one read each, for the mode and band the radio is on.
             var knobs = RadioKnobs.TableFor(model);
             var knobReadings = knobs is null ? new List<RadioKnobReading>()
                 : await RadioKnobs.ReadAllAsync(_radio, knobs, await PlaceAsync(ct), ct);
+            if (readings.Count == 0 && knobReadings.All(k => k.Value is null))
+                return StatusCode(504, new { error = "The radio did not answer any front panel reads." });
 
             var now = DateTime.Now;
             var ini = RadioMenuFile.ToIni(model, now, readings) + (knobs is null ? "" : RadioKnobs.ToIni(knobReadings));
@@ -99,6 +102,8 @@ namespace Icom_Web_Control.Controllers
             return Ok(new
             {
                 name, path, missing, unanswered,
+                menu = readings.Count > 0,
+                tested = RadioKnobs.Tested(model),
                 knobs = knobReadings.Count(k => k.Value is not null),
                 knobsTotal = knobReadings.Count,
                 knobsUnanswered = knobReadings.Where(k => k.Value is null).Select(k => k.Label).ToList(),
@@ -214,7 +219,7 @@ namespace Icom_Web_Control.Controllers
                 return BadRequest(new { error = "The file is empty." });
             if (request.Text.Length > MaxFileChars)
                 return BadRequest(new { error = "That file is too big to be a radio menu file." });
-            var (model, table, problem) = await TableAsync("Loading");
+            var (model, table, problem) = await TableAsync("Loading", panelOnly: true);
             if (problem is not null) return problem;
 
             var file = RadioMenuLoad.Parse(request.Text);
@@ -364,7 +369,7 @@ namespace Icom_Web_Control.Controllers
         [HttpPost("load/apply")]
         public async Task<IActionResult> Apply([FromBody] ApplyRequest request, CancellationToken ct)
         {
-            var (model, table, problem) = await TableAsync("Loading");
+            var (model, table, problem) = await TableAsync("Loading", panelOnly: true);
             if (problem is not null) return problem;
             if (request.Items is null || request.Items.Count == 0)
                 return BadRequest(new { error = "Nothing was ticked." });
@@ -538,7 +543,7 @@ namespace Icom_Web_Control.Controllers
         public async Task<IActionResult> Reminder(CancellationToken ct)
         {
             var model = (await _settings.GetSettingsAsync()).RadioModel;
-            if (RadioMenuFile.TableFor(model) is null)
+            if (RadioMenuFile.TableFor(model) is null && RadioKnobs.TableFor(model) is null)
                 return Ok(new { supported = false });
             if (!_radio.IsConnected)
                 return Ok(new { supported = true, pending = true });
@@ -587,7 +592,7 @@ namespace Icom_Web_Control.Controllers
         {
             var model = (await _settings.GetSettingsAsync()).RadioModel;
             var knobs = RadioKnobs.TableFor(model);
-            if (RadioMenuFile.TableFor(model) is null || knobs is null || !_radio.IsConnected)
+            if (knobs is null || !_radio.IsConnected)
                 return Ok(new { ask = false, connected = _radio.IsConnected });
 
             IReadOnlyDictionary<string, int?> live = new Dictionary<string, int?>();
@@ -628,13 +633,20 @@ namespace Icom_Web_Control.Controllers
             return Ok(new { snoozeDays = ReminderSnoozeDays });
         }
 
-        /// <summary>The model and its menu table, or the reason there is none to use.</summary>
-        private async Task<(string Model, IReadOnlyList<RadioMenuItem>? Table, IActionResult? Problem)> TableAsync(string doing)
+        /// <summary>
+        /// The model and its menu table, or the reason there is none to use.
+        /// With <paramref name="panelOnly"/>, a model with front panel knobs but
+        /// no menu table gets an empty table, so save and load work on the knobs alone.
+        /// </summary>
+        private async Task<(string Model, IReadOnlyList<RadioMenuItem>? Table, IActionResult? Problem)> TableAsync(string doing, bool panelOnly = false)
         {
             var model = (await _settings.GetSettingsAsync()).RadioModel;
-            var table = RadioMenuFile.TableFor(model);
+            var table = RadioMenuFile.TableFor(model)
+                ?? (panelOnly && RadioKnobs.TableFor(model) is not null ? Array.Empty<RadioMenuItem>() : null);
             if (table is null)
-                return (model, null, BadRequest(new { error = $"{doing} the radio menu is not available for the {model} yet." }));
+                return (model, null, BadRequest(new { error = RadioKnobs.TableFor(model) is not null
+                    ? $"{doing} the radio menu is only available for the IC-7300MK2 so far. On the {model}, IWC saves and loads the front panel settings."
+                    : $"{doing} the radio menu is not available for the {model} yet." }));
             if (!_radio.IsConnected)
                 return (model, null, BadRequest(new { error = "The radio is not connected." }));
             return (model, table, null);

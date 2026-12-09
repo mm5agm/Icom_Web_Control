@@ -1680,7 +1680,9 @@ The quickest way to change one of the radio's menu items is **Change radio setti
 
 **Save radio menu to file**
 
-Click **Save radio menu to file** in the **Radio Menu** section of the Settings page. IWC reads every item of the radio's menu, 270 items, then the front panel settings the menu does not hold, about ten seconds in all, and writes the file. Available for the IC-7300MK2.
+Click **Save radio menu to file** in the **Radio Menu** section of the Settings page. IWC reads every item of the radio's menu, 270 items, then the front panel settings the menu does not hold, about ten seconds in all, and writes the file. The menu is saved for the IC-7300MK2.
+
+On the **IC-7300, IC-7100 and IC-9700** the same key saves the **front panel settings only**: IWC does not hold those radios' menus yet, so the file has the `[File]` lines and the `[Front panel]` section and nothing else. Loading, the reminder to save and the check when you close IWC work the same way. **Change radio settings…** stays IC-7300MK2 only. These three are new in v1.7.1-pre15 and have not been tried on a radio yet. The commands come from each radio's CI-V manual. Which settings each radio keeps per mode or per band is assumed to be the same as on the IC-7300MK2, so please tell us if one doesn't load back.
 
 The file goes in `%APPDATA%\MM5AGM\Icom Web Control\Radio menus`, with IWC's other files, on the PC that runs IWC. The page shows the full path after each save, and **Open that folder** opens it in Explorer. If you use IWC from a browser on another PC, pick the file under **Saved files** and click **Download a copy** to get it on that PC.
 
@@ -1718,6 +1720,16 @@ KEY SPEED = 20 WPM                       ; CI-V 14 0C  [TX]
 ```
 
 To keep AGC for another mode, or PREAMP for another band, put the radio on it and save another file.
+
+The other radios differ in a few settings:
+
+| Radio | PREAMP | ATT | IP+ |
+|---|---|---|---|
+| IC-7300MK2, IC-7300 | OFF, P.AMP1, P.AMP2 | OFF, 20dB | yes |
+| IC-7100 | OFF, P.AMP1, P.AMP2 (on 2 m and 70 cm, P.AMP1 is the radio's ON) | OFF, 12dB | no |
+| IC-9700 | OFF, P.AMP, EXT P.AMP, P.AMP+EXT (the built-in preamp and an external one) | OFF, 10dB | not saved: the radio can set it but not report it |
+
+On the IC-7100 and IC-9700 the bands in brackets include **2m**, **70cm** and **23cm**. On the IC-9700 IWC reads the band you are using (MAIN).
 
 Saving only reads the radio. Nothing on the radio changes.
 

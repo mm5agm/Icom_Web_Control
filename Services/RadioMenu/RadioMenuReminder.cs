@@ -97,7 +97,7 @@ public static class RadioMenuReminder
     /// <summary>One line for the banner and the Settings page.</summary>
     public static string Message(RadioMenuReminderResult r) => r.Kind switch
     {
-        "none" => "Your radio's settings have not been saved yet. A saved copy lets you put the menu and the front panel settings back if they get changed.",
+        "none" => "Your radio's settings have not been saved yet. A saved copy lets you put the settings back if they get changed.",
         "changed" => $"Since your last save ({Ago(r.Days ?? 0)}), {Describe(r.Changes)}.",
         "old" => $"Your last save of the radio's settings was {r.Days} days ago.",
         "noknobs" => "Your last save was made before IWC saved the front panel settings (RF GAIN, NB, MIC GAIN, RF POWER and so on). Save again to include them.",
