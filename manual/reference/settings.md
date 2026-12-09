@@ -1,0 +1,225 @@
+# Settings
+
+Access Settings from the navigation bar or by clicking the settings icon. Changes take effect only after clicking **Save Settings**.
+
+**Tabs** (*new in v1.7.1-pre5*). A row of tabs along the top groups the settings: **Overview**, **Radio**, **Spectrum**, **Programs & Spots**, **CW & RTTY**, **Voice & Accessibility**, **Rotator**, **Network** and **Backup**. Click a tab to see just that group. **All settings** shows the whole page in one list, as it was before the tabs. The arrow keys move between tabs too, and the page opens on the tab you used last. A link such as `/Settings#tab-rotator` opens a tab directly. **Save Settings** shows on every tab.
+
+**Unsaved changes.** Once you change anything on the page, a yellow bar at the bottom says the changes are not saved yet, with its own **Save Settings** button. If you try to leave the page before saving, the browser asks first. Changing a setting back to what it was makes the bar go away. A page that was already open in another tab (the main page, for example) keeps the old setting until you reload it.
+
+**Finding a setting.** The search box at the top of the page finds a setting by its name, by words in its help text, or by a word you might try for it, such as *sideband* or *PTT*. Matching settings are listed under the box, from every tab, and the sections with no match are hidden while you search. Choose a result to open its section and jump to it; press Esc to clear the search and put the page back as it was. Each setting also has its own link, such as `/Settings#band-plan` added to your IWC address, which you can bookmark or send to someone.
+
+At the top of the page, the **Network Access URLs** card lists the addresses you can use to reach IWC from this PC and from other devices on the LAN; the **Current Configuration** card on the right shows a one-line summary of what IWC is using right now (radio model, serial port, baud rate, network interface, web port, SDR device). The web port shown here is whichever port IWC actually managed to bind — usually 8080 but possibly 8081–8089 if 8080 was already in use on your PC.
+
+![Top of the Settings page — Network Access URLs and Current Configuration cards](../pictures/Settings_Network_Config.png)
+
+### Changes that need a full app restart
+
+Most settings take effect the moment you click **Save Settings**. A few — radio model, network interface, and HTTP port — need a full IWC restart to apply cleanly because they affect how the app is bound to the operating system, or because they change what the server renders into the HTML of every open browser tab. When you change one of these, the Settings page shows a yellow **"Restart Icom Web Control to apply your changes"** banner above the rest of the page with a one-click **Restart Now** button:
+
+![Restart Required banner — appears above the rest of the page when a setting that needs a restart is changed; the Restart Now button stops and restarts IWC](../pictures/Settings_Restart_Required.png)
+
+Clicking **Restart Now** stops IWC and (when running as the installed exe) automatically relaunches it. The browser briefly shows a "Icom Web Control has stopped" overlay during the restart; just reload the tab once IWC is back. When running from source via `dotnet run`, the auto-relaunch is skipped — you'll need to start `dotnet run` again manually.
+
+## Radio Connection
+
+![Settings → Radio Connection with IC-7300 MkII chosen: the Radio Model dropdown, the Serial Port dropdown with its Refresh and Find my radio buttons, and the Baud Rate box set to 19200](../pictures/Settings_Radio_Connection_7300MK2.png)
+
+*With **IC-7300 MkII** chosen — three fields, and nothing to set on the radio.*
+
+The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the same three fields and the band plan one step at a time, and tests the connection.
+
+**Choose IC-7300 instead, and the page tells you what the original model needs:**
+
+![The same section with IC-7300 chosen: a blue five-step checklist of the radio's own CI-V menu items appears above the Serial Port field, and a yellow warning below the Baud Rate box explains that the band scope needs 115200](../pictures/Settings_Radio_Connection_7300.png)
+
+*The blue checklist and the yellow band-scope warning appear for the original model only, because it is the only one that needs them. The steps are in the order the radio will let you do them — see [I have the original IC-7300, not the MkII — what do I need to set differently?](radios.md#i-have-the-original-ic-7300-not-the-mkii--what-do-i-need-to-set-differently).*
+
+| Setting | Description |
+|---------|-------------|
+| Radio Model | **IC-7300 MkII** (100 W, HF + 6m + 4m EU) or **IC-7300** (100 W, HF + 6m). Both are single-receiver with a built-in CI-V band scope. |
+| Serial Port | COM port the IC-7300 presents over its USB cable (Type-C on the MkII, Type-B on the original). The box lists every port your PC has right now; **Refresh** re-reads the list if you plug the radio in while the page is open, and **Other…** lets you type a port the list cannot see. If you don't know which port is the radio, press **Find my radio** (below). **Diagnostics → COM Ports** shows the same list. |
+| Find my radio | Asks IWC to look for the radio instead of you. It opens each COM port in turn and asks any Icom on it to identify itself, at 19200 first, then 115200, then the remaining speeds; the first radio that answers wins, and its model, port and baud rate are filled into this page for you to **Save**. Nothing is saved or changed on the radio. If a port is held open by another program (WSJT-X, Log4OM, another CAT program) it says so rather than guessing — close that program and press it again. A radio that is switched off, or whose USB cable is out, cannot answer and will not be found. |
+| Baud Rate | The rate IWC opens the serial port at. Default: **19200**. If you used **Find my radio**, this is already the rate the radio answered at. **IC-7300 MkII:** leave it at 19200 — the MkII has no **CI-V USB Baud Rate** menu, and its **CI-V Baud Rate** item applies to the **[REMOTE]** socket only, so there is nothing to match and raising this will not speed the band scope up (measured: the same ~4 sweeps per second at 19200 and at 115200). **Original IC-7300 (not MkII): use 115200** — the original will not send band scope data at any lower rate. Settings warns you if you choose a combination that disables the scope. |
+| Turn the radio on when Icom Web Control starts | On by default. If the radio is switched off when IWC starts, IWC switches it on and connects once it has booted, about 4 seconds later. It does this once, at start; if you switch the radio off while IWC is running, IWC leaves it off. *New in v1.6.0.* |
+| Turn the radio off when Icom Web Control closes | Off by default. Switches the radio off when IWC closes, whether you choose **Exit** from the tray icon or IWC closes itself after the last browser has gone. **Restart Now** on this page leaves the radio on. *New in v1.6.0.* |
+| Band Plan | **IARU Region 1** (Europe, Africa, Middle East — includes 4m), **IARU Region 2** (Americas), **IARU Region 3** (Asia-Pacific), or **Japan** (JARL). Affects which bands and segment frequencies are shown. UK is Region 1; USA, Canada, and South America are Region 2; Australia, New Zealand, and most of Asia (except Japan) are Region 3. |
+| Change mode automatically when tuning from the band plan | On by default. Clicking the spectrum or a DX spot also sets the mode the band plan gives for that frequency. Turn it **off** for contest or off-band-plan work — RTTY above 14.100 and 40m SSB around 7.050 both fight the automatic change, RTTY has no band-plan segment of its own, and an unwanted change can move transmit audio away from your data software (**SET → Connectors → MOD Input**). Picking a named segment from a VFO band dropdown still sets that segment’s mode either way. See [Spectrum Display](spectrum.md#spectrum-display). |
+
+IWC talks to the radio using the CI-V protocol over that single USB serial connection. It identifies itself as controller `E0`, and works out the radio's own CI-V address at connect rather than assuming one — so `B6` (the MkII's default), `94` (the original IC-7300's) and any address you have set by hand all work with nothing to configure. After changing the serial port or baud rate, click **Test Connection** to verify the radio responds. A green tick confirms success. On a fresh installation the serial port is deliberately left blank until you choose one — IWC will not guess a port number for you, except on a PC that has exactly one COM port, where it takes that one and saves it.
+
+> **Running WSJT-X / FT8 via USB audio?** The IC-7300 needs its **USB SEND / audio** menu items set up before it will transmit digital audio from a PC. This is a one-time radio setup — see FAQ [Frequently asked questions](../how-to/faq.md).
+
+> **CI-V transceive:** leave the radio's **CI-V Transceive** setting **ON** (the default) so that changes made on the radio's front panel are reported back to IWC and the display stays in sync.
+
+> **CI-V USB Echo Back:** IWC works with this **on or off**, so you can leave it alone. If you are on **v1.0.4-pre1 or earlier**, switch it **OFF** — on those versions echo back stops IWC connecting at all. It is under **MENU → SET → Connectors → CI-V**; the IC-7300 MkII has two entries, **CI-V USB (A) Echo Back** and **(B)**, and the original IC-7300 has one. All of them default to **OFF**. See [Common problems](../how-to/troubleshooting.md#common-problems) if you are seeing *"The radio isn't answering on COMx"*.
+
+## Web Server Settings
+
+| Setting | Description |
+|---------|-------------|
+| Network Interface | `localhost` (this PC only) or `0.0.0.0` (all interfaces, including LAN). Choose `0.0.0.0` to access the app from a tablet or phone |
+
+> **Note:** After changing the network interface, save settings and restart the application.
+
+The Settings page also shows the full URL for each detected network interface so you can bookmark the correct address on your tablet.
+
+## CW Memory Messages (M1–M5)
+
+Enter up to five CW message memories. These are available from the CW Keyer panel (see [CW Keyer Panel](receive-transmit.md#cw-keyer-panel)) via the M1–M5 buttons.
+
+- Maximum 24 characters per message
+- Messages are saved in application settings and persist between sessions
+- Use the M1–M5 buttons in the CW panel to send a message
+
+**Example messages:**
+
+| Slot | Default message |
+|------|----------------|
+| M1 | CQ CQ DE {CALL} |
+| M2 | TU 73 |
+| M3 | QRZ? |
+| M4 | UR 5NN |
+| M5 | DE {CALL} |
+
+Note: `{CALL}` is a reminder placeholder — the radio's KY command does not perform variable substitution. Replace `{CALL}` with your actual callsign.
+
+## CW Reader
+
+Three settings, all of them for the CW Reader described in [CW Reader](cw-reader.md).
+
+| Setting | What it does |
+|---|---|
+| **Audio input device** | The Windows recording device the reader listens to — normally the IC-7300's own USB codec. Nothing decodes until this is set. **Pick the entry called "Microphone (… USB Audio Device)", not "Line (… USB AUDIO CODEC)"** — see below. |
+| **Reader Mode filter width** | The IF width the **Reader Mode** button asks for. 250 Hz by default. |
+| **Switch APF on as well** | Whether Reader Mode also turns the audio peak filter on. |
+
+**The codec appears twice, and one of them is silent.** The IC-7300's USB codec shows up as two recording endpoints: one Windows labels **"Microphone (… USB Audio Device)"** and one it labels **"Line (… USB AUDIO CODEC)"**. The radio's receive audio arrives on the **"Microphone"** one; the "Line" one carries nothing. Pick "Line" and the reader opens it happily, reports no error, and shows `no signal` against a band you can plainly hear — it is listening to digital silence. There is no physical microphone involved; "Microphone" is just the generic name Windows gives that endpoint. If in doubt, `Win+R` → `mmsys.cpl` → **Recording** shows a moving green level bar beside the live one. The playback side has the same duplicate-endpoint trap, which is why WSJT-X can key the radio and make no power — see [WSJT-X transmits but the radio shows no TX audio (or zero power output) in DATA-U / DATA-L mode](../how-to/faq.md#wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode).
+
+**About the device list.** The reader opens the device *shared*, so your logging or digital-mode software can keep using the same codec at the same time — you do not have to choose between them. This is tested, not assumed: two programs holding the same USB codec at once both kept receiving audio.
+
+**Names in the list may look cut off.** The Windows interface IWC uses to enumerate recording devices reports at most 31 characters of a name, so a long one arrives already truncated — `Digital Audio Interface (USB Au` rather than the full name Windows itself shows you. That is Windows, not a display bug here, and picking the truncated entry works normally.
+
+Your choice is stored by **name** rather than by its position in the list, because Windows renumbers recording devices whenever anything USB is plugged in or unplugged. Stored by position, an unrelated USB device appearing one morning would silently point the reader at something else entirely. Stored by name, if the radio is switched off the reader tells you the device is missing instead.
+
+For the same reason, if the device you picked is not present when you open the Settings page it still appears in the list and stays selected. Saving the page with the radio switched off will not quietly clear it.
+
+Windows itself truncates recording device names to 31 characters, so a long name may look cut off here. That is the name Windows gives us, not something IWC has shortened.
+
+**About the filter widths.** Every width offered — 50 to 500 Hz — is one the IC-7300 actually has: its CW filter ladder runs in 50 Hz steps to 500 Hz, then in 100 Hz steps above that. Whatever you pick is what you get.
+
+## RTTY Tuner
+
+Two switches, both for the RTTY tuner described in [RTTY tuner and reader](rtty.md),
+and both on by default. They exist because the tuner's figure and its **Auto**
+measurement are only as good as the audio the receiver hands them, and neither
+has any way of knowing that the audio is wrong.
+
+| Setting | What it does |
+|---|---|
+| **Set RTTY mode when the tuner starts** | Puts VFO A into the **RTTY mode** below if it was in any other mode, and keeps it in that kind of mode while the tuner is open, and opens the IF filter if it is too narrow to carry both of your tones. Your mode and filter are put back when the tuner stops. |
+| **RTTY mode** | **RTTY-L** (the radio's RTTY, the default) or **RTTY-U** (RTTY-R) for the radio's own FSK, or **DATA-L** or **DATA-U** if your software sends AFSK through the radio's audio. The **MODE** list on RTTY Contest ([RTTY Contest](rtty-contest.md#rtty-contest)) is the same setting, and its band keys use it. |
+| **Auto also tunes the signal in** | When **Auto** is sure of what it heard, the dial moves so the mark tone arrives on the tuner's **Mark**, and the status line says which way it went and by how much. |
+
+**What the first one will not do.** It only switches between kinds. With
+**RTTY-L** or **RTTY-U** chosen, either of the radio's two FSK modes is left as
+it is, and anything else (CW, SSB, DATA, AM, FM) is switched to your choice.
+With **DATA-L** or **DATA-U** chosen, either DATA mode is left as it is, and
+RTTY is switched. Which sideband is right depends on the station, and the
+tuner's **Rev** is for that. If your software makes the tones, choose a DATA
+mode here, or the tuner will take the radio out of DATA.
+
+**How wide it asks for.** The radio centres its RTTY passband midway between
+the two tones of **its own menu**, SET > Function > RTTY Mark Frequency and
+Shift Width: 2125 + 85 = 2210 Hz at the default 2125 / 170, in RTTY and RTTY-R
+alike. That was measured with a noise sweep, and again on DDK9 on 2026-10-28.
+A signal of the menu's shift sits in the middle, and the filter can come right
+down. A signal of another shift does not: at 2125 / 170 the space tone of a
+450 Hz station is 365 Hz from the middle, and on the bench a 550 Hz filter put
+it 33 dB down and decoded nothing at all, while 1200 Hz read it cleanly. So the
+width it asks for is twice the distance from the middle to the further tone,
+plus a little for the keying, and it reads the width back afterwards so the
+figure you are shown is the one the radio actually took. If the pair sits too
+far from the middle for even the widest filter, it tells you and asks you to
+move the dial.
+
+**When it narrows.** Before **Auto** has found a signal, the filter is only
+ever widened: a filter sized for where the dialog thinks the tones are can hide
+the station Auto is about to look for. Once Auto has found the signal and moved
+the dial so the pair is in the middle, in RTTY the filter comes down to the
+narrowest that carries it. In DATA it is only ever widened, because the DATA
+passband's centre (about 1500 Hz) is measured but its width does not follow
+the setting.
+
+**What the second one will not do.** It will not move the mark further than your
+IF filter is wide, and never less than 500 Hz whatever the filter — past the
+passband it is more likely a different station than a mistuning — will not move at
+all for a correction under about 25 Hz, which is the limit of what the analyser
+can resolve, will not move while you are transmitting, and will not move the dial
+in SSB or the DATA modes, where your software owns the tuning and has its own
+indicator.
+
+Turning either off leaves the tuner exactly as it behaved before: it draws the
+figure, it follows the radio's mode, and the dial is yours.
+[What the tuner changes on your radio](rtty.md#what-the-tuner-changes-on-your-radio) is the operating side of the
+same ground.
+
+## Transmit alerts (high SWR, high ALC)
+
+A large red box at the top of the page when you transmit into a high SWR, or overdrive a data mode. It is there for the times when another program is keying the radio (N1MM, WSJT-X, a logger) and you are not watching the meters. It shows on every Icom Web Control page and pop-out window, whichever program put the radio into transmit, as long as one of those pages is open.
+
+While the reading is over your limit the box pulses and shows the reading. When it drops back, or you stop transmitting, the box stays with the peak and the time, so you can still see what happened if you were looking away. **Dismiss** closes it in every open tab; the next high reading opens a new one. An alert you don't dismiss goes by itself after five minutes. Each alert is also written to the log as a warning.
+
+Icom Web Control only reads the meters. It never stops the transmission or changes the power: what to do about the alert is up to you.
+
+| Setting | Description |
+|---------|-------------|
+| Show transmit alerts | Default **on**. Turns both alerts off together. |
+| SWR alert above | Default **2.5 : 1**, from 1.5 to 5.0. In every mode. IWC reads the SWR meter through your meter calibration ([Calibrate the meters](../how-to/calibrate-meters.md)), so the figure in the box is the one on the SWR gauge. |
+| Alert on high ALC in DATA modes | Default **on**. Only in the DATA modes (USB-D, LSB-D, FM-D, AM-D), where the PC's audio drives the radio and ALC means the audio is too high. Not in RTTY, where the radio makes the tones itself, and not in SSB, where some ALC on voice peaks is normal. |
+| ALC alert above | Default **50%** of the meter, from 10 to 100. For a clean data signal, turn the audio from the PC down until the ALC barely moves. |
+
+The reading has to stay over the limit for 0.4 seconds before the box appears, so the brief kick an amplifier or tuner can give at the start of a transmission doesn't set it off.
+
+## Application Setup
+
+Access Application Setup from the navigation bar. This page configures the external application buttons and the WSJT-X UDP connection.
+
+## External App Buttons
+
+Up to six buttons can appear in the top bar to launch external applications. For each button you can set:
+
+- **Show / Hide** — whether the button appears on the main page
+- **Button Name** — the label shown on the button (e.g., "WSJT-X")
+- **Command Line** — the full path to the executable, including any arguments
+
+Default command lines:
+
+| App | Default |
+|-----|---------|
+| WSJT-X | `C:\WSJT\wsjtx\bin\wsjtx.exe --rig-name=WebApp` |
+| JTAlert | `C:\HamApps\JTAlert\JTAlert.exe` |
+| Log4OM | `"C:\Program Files (x86)\Log4OM 2\Log4OM.exe"` |
+| GridTracker | `"C:\Program Files\GridTracker2\GridTracker2.exe"` |
+| Fldigi | `"C:\Program Files\Fldigi-4.2.11\fldigi.exe"` (version may differ) |
+| JS8Call | `"C:\Program Files\js8call\bin\js8call.exe"` |
+
+Adjust these to match where you have installed each program. GridTracker, Fldigi and JS8Call are **off by default** — tick the **Show** box for each once you've installed it and confirmed the command line is correct. The Fldigi process detection uses the `fldigi.exe` task-manager name, and JS8Call's uses `js8call.exe`. A button turns green only for the program its slot is made for, so if you put a different program in a slot, the button starts it but doesn't turn green.
+
+### Path quoting — important
+
+IWC parses each command-line entry into two parts: the **path to the executable** and any **arguments** to pass to it.
+
+- If your **path contains spaces** (anything under `C:\Program Files`, `C:\Program Files (x86)`, etc.), the path **must be wrapped in double quotes** so IWC knows where the path ends and arguments begin.
+- If your path has no spaces, quotes are optional.
+- Anything after the closing quote (or, for unquoted paths, after the first space) is passed to the program as command-line arguments.
+
+Examples:
+
+| Entry | What gets launched |
+|-------|--------------------|
+| `C:\HamApps\JTAlert\JTAlert.exe` | `JTAlert.exe` with no arguments — no spaces in path, no quotes needed |
+| `"C:\Program Files (x86)\HamApps\JTAlertV2\JTAlertV2.exe" /wsjtx` | `JTAlertV2.exe` with the argument `/wsjtx` — path has spaces so the quotes are required; everything after the closing quote is passed as arguments |
+| `C:\Program Files (x86)\HamApps\JTAlertV2\JTAlertV2.exe /wsjtx` | Will **fail to launch** — without quotes, IWC takes everything up to the first space (`C:\Program`) as the path |
+| `"C:\Program Files (x86)\Log4OM 2\Log4OM.exe"` | `Log4OM.exe` with no arguments — quotes required because the path contains spaces |
+
+The four defaults above already follow this rule. If you've upgraded from an earlier release that allowed unquoted paths with spaces, IWC will automatically add the quotes the first time it reads your settings, so existing setups continue to work. If you add command-line arguments later, double-check that the quotes still surround **only the path**, not the whole string.

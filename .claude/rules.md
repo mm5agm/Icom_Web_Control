@@ -313,7 +313,7 @@ Claude must follow these rules for every change in this repository.
 
 # 14. Release Documentation (Non-Negotiable)
 
-**Before any release or pre-release, `RELEASE_HISTORY.md` and `USER_MANUAL.md` must both
+**Before any release or pre-release, `RELEASE_HISTORY.md` and the manual (`manual/`) must both
 be updated. Every time. No exceptions, and no "if needed".**
 
 A release is any of: bumping `Models/AppVersion.cs` or `installer.nsi`, tagging,
@@ -335,7 +335,7 @@ Claude must, before the first commit of the release:
    `AppVersion.cs`, `installer.nsi` and the release notes, and leaves the badge
    pointing at the last full release. Promoting a pre-release to full
    (`gh release edit vX.Y.Z --prerelease=false`) is what finally moves it.
-2. **`USER_MANUAL.md`** — bring every section the release touches in line with
+2. **The manual (`manual/`, never the `USER_MANUAL.md` stub)** — bring every section the release touches in line with
    what the app now does: new or changed controls, renamed buttons, altered
    behaviour, new settings, new voice commands. Re-capture any screenshot the
    change makes wrong.

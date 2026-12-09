@@ -17,7 +17,6 @@ Grammars/
 calibration-contributions/
 data/
 *.md
-!USER_MANUAL.md
 docker-compose*.yml
 installer.nsi
 *.nsi

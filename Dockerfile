@@ -30,6 +30,8 @@ COPY . .
 # The git tag CI built from, baked in as AppVersion.BuildTag; empty locally.
 ARG IWC_BUILD_TAG=
 # The radio-control target only.
+# The manual (wwwroot/docs) is built by CI before docker build, so it is
+# already in the context; the SDK image has no Python to build it here.
 RUN arch="$TARGETARCH"; \
     if [ "$arch" = "amd64" ]; then arch=x64; fi; \
     dotnet publish Icom_Web_Control.csproj \
@@ -41,8 +43,8 @@ RUN arch="$TARGETARCH"; \
       -o /app/publish \
       /p:UseAppHost=true \
       "/p:IwcBuildTag=$IWC_BUILD_TAG" \
-    && test -f /app/publish/wwwroot/favicon.ico \
-    && test -f /app/publish/USER_MANUAL.md
+      /p:IWC_SKIP_MANUAL=true \
+    && test -f /app/publish/wwwroot/favicon.ico
 
 # Runtime
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS final

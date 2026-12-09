@@ -87,7 +87,7 @@
         // POST api/setup-wizard/extras/<id> accepts for that page (see
         // SetupWizardController); pages with no fields only point the way.
         function extras() {
-            const manual = a => 'https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#' + a;
+            const manual = a => '/UserManual#' + a;
             return [
                 {
                     id: 'ft8', label: 'FT8 and other data modes with WSJT-X',

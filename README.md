@@ -5,7 +5,7 @@
 ![Latest release](https://img.shields.io/badge/Download-v1.7.0-brightgreen?style=flat-square)
 ![Downloads](https://img.shields.io/github/downloads/mm5agm/Icom_Web_Control/latest/Icom_Web_Control_Setup.exe?label=Downloads&style=flat-square)
 
-> **v1.7.0 — current release.** **[Download the latest installer](https://github.com/mm5agm/Icom_Web_Control/releases/latest)** | [User manual](USER_MANUAL.md) | [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
+> **v1.7.0 — current release.** **[Download the latest installer](https://github.com/mm5agm/Icom_Web_Control/releases/latest)** | [User manual](https://mm5agm.co.uk/Icom_Web_Control/) | [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
 
 Icom Web Control (IWC) runs an **Icom IC-7300** or **IC-7300 MkII** from a browser on your PC, tablet or phone: frequency and mode, meters, PTT, band, VFO and split, the RX DSP, the CI-V spectrum scope, the ATU, CW, RTTY and voice control. It is free and open source, it runs on your own PC, and it needs no SDR because the radio streams its scope over CI-V. It is the sister program to my [Yaesu Web Control](https://github.com/mm5agm/Yaesu_Web_Control) (YWC). The two are separate programs: YWC stays Yaesu-only, and IWC stays Icom-only.
 
@@ -21,25 +21,25 @@ I can't see my radio's controls without a magnifying glass, and Icom has tucked 
 
 **Four views of the radio**
 
-- **[Classic](USER_MANUAL.md#5-main-control-panel)**: everything on one page, made for [NVDA and Windows Narrator](USER_MANUAL.md#16-accessibility-and-screen-readers), with [voice control](USER_MANUAL.md#17-voice-control) and [spoken announcements](USER_MANUAL.md#516-voice-announcements).
-- **[Radio panel](USER_MANUAL.md#520-radio-panel)**: laid out like the front of a radio, with working keys, knobs and a main dial, in several themes.
-- **[Experimental UI](USER_MANUAL.md#519-experimental-ui)**: a workspace of dockable panels, designed by Fabio Valente (CR7CDC) for Yaesu Web Control.
-- **[RTTY Contest](USER_MANUAL.md#521-rtty-contest)**: only what a contest RTTY operator uses, on one screen. *Still being tested.*
+- **[Classic](https://mm5agm.co.uk/Icom_Web_Control/reference/main-panel.html)**: everything on one page, made for [NVDA and Windows Narrator](https://mm5agm.co.uk/Icom_Web_Control/how-to/screen-readers.html), with [voice control](https://mm5agm.co.uk/Icom_Web_Control/how-to/voice-control.html) and [spoken announcements](https://mm5agm.co.uk/Icom_Web_Control/how-to/screen-readers.html#voice-announcements).
+- **[Radio panel](https://mm5agm.co.uk/Icom_Web_Control/reference/radio-panel.html#radio-panel)**: laid out like the front of a radio, with working keys, knobs and a main dial, in several themes.
+- **[Experimental UI](https://mm5agm.co.uk/Icom_Web_Control/reference/main-panel.html#experimental-ui)**: a workspace of dockable panels, designed by Fabio Valente (CR7CDC) for Yaesu Web Control.
+- **[RTTY Contest](https://mm5agm.co.uk/Icom_Web_Control/reference/rtty-contest.html#rtty-contest)**: only what a contest RTTY operator uses, on one screen. *Still being tested.*
 
 **See the band**
 
-- **[The radio's scope and waterfall](USER_MANUAL.md#54-spectrum-display)** in the browser, for VFO A and VFO B even on different bands. X-Watch looks at the other band every few seconds, and one click turns it off during a QSO. **[Refine](USER_MANUAL.md#54-spectrum-display)** averages the radio's sweeps so the noise floor settles and weak signals stand out.
-- **[Sharp look](USER_MANUAL.md#54-spectrum-display)** for the scope, the default: a crisp thin trace and a waterfall that shows far more. **Classic**, the smoothed trace, is a click away. The very faintest traces stand out a little better there, so try it when you're hunting weak DX.
-- **[DX spots](USER_MANUAL.md#517-dx-spots-list)** on the spectrum, and a [watch list](USER_MANUAL.md#514-dx-watch-panel) that alerts you when a callsign or prefix appears.
+- **[The radio's scope and waterfall](https://mm5agm.co.uk/Icom_Web_Control/reference/spectrum.html#spectrum-display)** in the browser, for VFO A and VFO B even on different bands. X-Watch looks at the other band every few seconds, and one click turns it off during a QSO. **[Refine](https://mm5agm.co.uk/Icom_Web_Control/reference/spectrum.html#spectrum-display)** averages the radio's sweeps so the noise floor settles and weak signals stand out.
+- **[Sharp look](https://mm5agm.co.uk/Icom_Web_Control/reference/spectrum.html#spectrum-display)** for the scope, the default: a crisp thin trace and a waterfall that shows far more. **Classic**, the smoothed trace, is a click away. The very faintest traces stand out a little better there, so try it when you're hunting weak DX.
+- **[DX spots](https://mm5agm.co.uk/Icom_Web_Control/reference/dx-spots.html#dx-spots-list)** on the spectrum, and a [watch list](https://mm5agm.co.uk/Icom_Web_Control/reference/dx-spots.html#dx-watch-panel) that alerts you when a callsign or prefix appears.
 
 **Operate**
 
-- **[CW Reader](USER_MANUAL.md#18-cw-reader)** prints the Morse in the radio's receive audio as text, with no extra hardware. On a strong, clean signal it is close to perfect. On a marginal one it prints plausible rubbish, and the status line says what it is actually hearing.
-- **[CW Send](USER_MANUAL.md#19-cw-send)**: type a line, press Enter, and the radio keys it. Stop or Escape halts it at once. It has yet to be exercised on air by a CW operator, so feedback is welcome.
-- **[CW Paddle](USER_MANUAL.md#21-cw-paddle)** sends from your own paddle when the radio is somewhere else, through a HaliKey MIDI or an ESP32-S3 board and three wires. *Still being tested: it has not yet keyed an IC-7300, so please tell me how it goes.*
-- **[RTTY tuner](USER_MANUAL.md#20-rtty)**: a crossed-ellipse tuning scope and text decode, and Auto measures shift and speed. RTTY is receive only: transmit from your logger, or from MMTTY.
-- **[Voice control](USER_MANUAL.md#17-voice-control)**: say the band, mode or frequency. Recognition runs locally, with no cloud service.
-- **[Memory banks](USER_MANUAL.md#8-radio-memories)**, **[pop-out windows](USER_MANUAL.md#518-pop-out-windows)** for a second monitor, **[the radio's own menu to a file and back](USER_MANUAL.md#66-backup--restore)** on the MkII, and a **[rigctld bridge](USER_MANUAL.md#9-external-applications)** so WSJT-X and IWC share the radio.
+- **[CW Reader](https://mm5agm.co.uk/Icom_Web_Control/reference/cw-reader.html)** prints the Morse in the radio's receive audio as text, with no extra hardware. On a strong, clean signal it is close to perfect. On a marginal one it prints plausible rubbish, and the status line says what it is actually hearing.
+- **[CW Send](https://mm5agm.co.uk/Icom_Web_Control/reference/cw-send.html)**: type a line, press Enter, and the radio keys it. Stop or Escape halts it at once. It has yet to be exercised on air by a CW operator, so feedback is welcome.
+- **[CW Paddle](https://mm5agm.co.uk/Icom_Web_Control/how-to/cw-paddle.html)** sends from your own paddle when the radio is somewhere else, through a HaliKey MIDI or an ESP32-S3 board and three wires. *Still being tested: it has not yet keyed an IC-7300, so please tell me how it goes.*
+- **[RTTY tuner](https://mm5agm.co.uk/Icom_Web_Control/reference/rtty.html)**: a crossed-ellipse tuning scope and text decode, and Auto measures shift and speed. RTTY is receive only: transmit from your logger, or from MMTTY.
+- **[Voice control](https://mm5agm.co.uk/Icom_Web_Control/how-to/voice-control.html)**: say the band, mode or frequency. Recognition runs locally, with no cloud service.
+- **[Memory banks](https://mm5agm.co.uk/Icom_Web_Control/how-to/memories.html)**, **[pop-out windows](https://mm5agm.co.uk/Icom_Web_Control/reference/main-panel.html#pop-out-windows)** for a second monitor, **[the radio's own menu to a file and back](https://mm5agm.co.uk/Icom_Web_Control/how-to/back-up-radio.html#backup--restore)** on the MkII, and a **[rigctld bridge](https://mm5agm.co.uk/Icom_Web_Control/how-to/other-programs.html)** so WSJT-X and IWC share the radio.
 
 ## Release notes
 
@@ -52,9 +52,9 @@ I can't see my radio's controls without a magnifying glass, and Icom has tucked 
 **`v1.7.0` is the current release**. Development and bench testing has been on one IC-7300 MkII, and an owner of an original IC-7300 has confirmed it on their radio. That is still only two radios, so if anything behaves unexpectedly on either, please report it.
 
 - **IC-7300 MkII**: CI-V over USB Type-C, default address `B6`.
-- **IC-7300** (original): CI-V over USB Type-B, default address `94`. It only streams its scope with **CI-V USB Port** set to **Unlink from [REMOTE]** and **CI-V USB Baud Rate** at **115200**. Confirmed by Gerry M9YKD ([#5](https://github.com/mm5agm/Icom_Web_Control/issues/5)). See [§15.7](USER_MANUAL.md#157-i-have-the-original-ic-7300-not-the-mkii--what-do-i-need-to-set-differently).
+- **IC-7300** (original): CI-V over USB Type-B, default address `94`. It only streams its scope with **CI-V USB Port** set to **Unlink from [REMOTE]** and **CI-V USB Baud Rate** at **115200**. Confirmed by Gerry M9YKD ([#5](https://github.com/mm5agm/Icom_Web_Control/issues/5)). See [Notes for each radio](https://mm5agm.co.uk/Icom_Web_Control/reference/radios.html#i-have-the-original-ic-7300-not-the-mkii--what-do-i-need-to-set-differently).
 
-**IC-9700** support is in v1.7.0: IWC controls the Main band, and an owner has confirmed receive and transmit on 2 m and 70 cm. See [§15.10 of the manual](USER_MANUAL.md#1510-i-have-an-ic-9700-what-works-and-what-should-i-avoid).
+**IC-9700** support is in v1.7.0: IWC controls the Main band, and an owner has confirmed receive and transmit on 2 m and 70 cm. See [Notes for each radio](https://mm5agm.co.uk/Icom_Web_Control/reference/radios.html#i-have-an-ic-9700-what-works-and-what-should-i-avoid).
 
 Other Icom CI-V radios (IC-705, IC-7610 and so on) share the same protocol family, and I'll add one if someone with the radio will test it. That means operating it and telling me what happens, not programming.
 
@@ -66,7 +66,7 @@ There's also a [Yaesu & Icom Web Control group on Facebook](https://www.facebook
 
 The [Download link](https://github.com/mm5agm/Icom_Web_Control/releases/latest) always gives you the newest full release, and IWC shows a banner the first time you run it after one. Pre-releases on the [releases page](https://github.com/mm5agm/Icom_Web_Control/releases) have had less testing, and your feedback is what turns one into a full release. The banner only offers a pre-release if you are already running one.
 
-**Mac, Linux and Raspberry Pi (test builds).** Each pre-release also has a Mac app, for Intel and Apple silicon, and a Docker image for Linux and a 64-bit Pi. They do radio control only, and they haven't been tried on a real radio yet. **Before you use one, set the radio's USB SEND and USB Keying items to OFF**, or the radio may go into transmit when the port opens. Steps are in [the manual, §2.2 to §2.4](USER_MANUAL.md#22-mac-test-build).
+**Mac, Linux and Raspberry Pi (test builds).** Each pre-release also has a Mac app, for Intel and Apple silicon, and a Docker image for Linux and a 64-bit Pi. They do radio control only, and they haven't been tried on a real radio yet. **Before you use one, set the radio's USB SEND and USB Keying items to OFF**, or the radio may go into transmit when the port opens. Steps are in [the manual](https://mm5agm.co.uk/Icom_Web_Control/getting-started/install.html#mac-test-build).
 
 To hear about a release outside the app, pre-releases included, choose **Watch**, **Custom**, **Releases** on [the repository page](https://github.com/mm5agm/Icom_Web_Control), or subscribe to [the releases feed](https://github.com/mm5agm/Icom_Web_Control/releases.atom).
 
@@ -80,7 +80,7 @@ The installer is not code-signed, so Windows and antivirus tools may warn about 
 - **"Windows protected your PC":** click **More info → Run anyway**.
 - **"This app can't run on your PC":** that is Smart App Control, which has to be switched off.
 
-These are one-time steps. The full detail is in [the manual, §2](USER_MANUAL.md#2-installation).
+These are one-time steps. The full detail is in [Install](https://mm5agm.co.uk/Icom_Web_Control/getting-started/install.html).
 
 ## ⚠️ Warning
 

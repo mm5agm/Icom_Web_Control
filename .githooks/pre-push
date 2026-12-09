@@ -41,7 +41,7 @@ ZERO='0000000000000000000000000000000000000000'
 
 # Anchored at the repo root. Anything matching may reach main on its own;
 # anything else needs a release merge.
-DOC_PATHS='^(README\.md|RELEASE_HISTORY\.md|USER_MANUAL\.md|docs/|pictures/)'
+DOC_PATHS='^(README\.md|RELEASE_HISTORY\.md|USER_MANUAL\.md|manual/|mkdocs\.yml|docs/|pictures/)'
 
 status=0
 
