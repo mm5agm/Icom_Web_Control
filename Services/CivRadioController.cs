@@ -512,6 +512,8 @@ namespace Icom_Web_Control.Services
                 // cable in a different USB socket, driver not loaded) — surface
                 // the configured port and the list actually present so the fix
                 // is obvious without digging through logs or Device Manager.
+                // Access denied means another program holds the port (YWC #460), so
+                // say that plainly, not "may be"; the loop keeps trying either way.
                 var available = System.IO.Ports.SerialPort.GetPortNames();
                 if (!RadioWebControl.Core.Services.SerialPortPaths.IsPresent(port, available))
                 {
@@ -519,13 +521,11 @@ namespace Icom_Web_Control.Services
                         ? string.Join(", ", available.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                         : "none";
                     _state.ConnectionStatusText =
-                        $"Serial port {port} not found. Ports available now: {list}. " +
-                        "Check the radio is on and the USB cable is connected, then choose the correct port in Settings → Radio & CAT (or press Find my radio there).";
+                        ConnectFailureText.Describe(ConnectFailure.PortMissing, port) + $" Ports available now: {list}.";
                 }
                 else
                 {
-                    _state.ConnectionStatusText =
-                        $"Serial port {port} is present but could not be opened — it may be in use by another program (e.g. WSJT-X or another CAT app).";
+                    _state.ConnectionStatusText = ConnectFailureText.Describe(_bus.LastOpenFailure, port);
                 }
                 return false;
             }
@@ -559,8 +559,7 @@ namespace Icom_Web_Control.Services
                                        "{Addr:X2} (model {Model}). Bytes received: {Bytes}",
                         port, baud, _radioAddress, ModelId, _bus.RecentReceivedHex());
                 await _bus.CloseAsync();
-                _state.ConnectionStatusText =
-                    $"Serial port {port} opened, but the radio isn't responding — is it powered on?";
+                _state.ConnectionStatusText = ConnectFailureText.RadioNotAnswering(port);
                 return false;
             }
 

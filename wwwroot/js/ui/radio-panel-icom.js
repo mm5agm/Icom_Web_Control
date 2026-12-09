@@ -290,6 +290,29 @@ export function startIcomRadioPanel(root, cfg) {
     pollWsjtx();
     setInterval(pollWsjtx, WSJTX_POLL_MS);
 
+    // ---- Radio not connected: port busy, missing or no answer (YWC #460) ------
+    // IWC keeps trying every 3 s in the background; this says why the radio
+    // isn't connected and goes as soon as it connects.
+    const portNote = document.createElement('div');
+    portNote.id = 'rpPortNote';
+    portNote.setAttribute('role', 'status');
+    portNote.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:1000;max-width:min(720px,94vw);'
+        + 'display:none;padding:10px 14px;border-radius:6px;background:#3a2a00;border:1px solid #c89b00;'
+        + 'color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    document.body.append(portNote);
+    async function pollPort() {
+        let d = null;
+        try {
+            const res = await fetch('/api/status/init', { cache: 'no-store' });
+            if (res.ok) d = await res.json();
+        } catch { /* the next poll tries again */ }
+        const show = !!d && d.status !== 'complete' && !!d.detail;
+        if (show && portNote.textContent !== d.detail) portNote.textContent = d.detail;
+        portNote.style.display = show ? 'block' : 'none';
+    }
+    pollPort();
+    setInterval(pollPort, 3000);
+
     // Classic's Segment select: the chip names the segment the VFO is in, and
     // picking one sets its mode and then tunes to it.
     function refreshSeg(vfo) {

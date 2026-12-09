@@ -30,6 +30,9 @@ namespace Icom_Web_Control.Services.Civ
         void SetDtr(bool on) => throw new NotSupportedException("This CI-V client has no DTR line.");
 
         Task<bool> OpenAsync(string portName, int baudRate);
+
+        /// <summary>Why the last <see cref="OpenAsync"/> failed: busy, missing or other (YWC #460).</summary>
+        ConnectFailure LastOpenFailure => ConnectFailure.None;
         Task CloseAsync();
 
         /// <summary>

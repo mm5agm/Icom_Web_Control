@@ -113,6 +113,28 @@ namespace Icom_Web_Control.Services.Civ
 
         public event EventHandler<CivFrame>? UnsolicitedFrame;
 
+        /// <inheritdoc/>
+        public ConnectFailure LastOpenFailure { get; private set; }
+
+        // The last failure logged as a warning. The connect loop tries every few
+        // seconds, so the same failure on the same port is logged once, then at
+        // Debug, rather than filling the log while another program holds the port.
+        private string? _lastWarnedFailure;
+
+        private void NoteOpenFailure(string portName, ConnectFailure failure, Exception? ex, string message, params object?[] args)
+        {
+            LastOpenFailure = failure;
+            var key = $"{portName}|{failure}";
+            if (key == _lastWarnedFailure)
+            {
+                _logger.LogDebug(message, args);
+                return;
+            }
+            _lastWarnedFailure = key;
+            if (ex != null) _logger.LogWarning(ex, message, args);
+            else _logger.LogWarning(message, args);
+        }
+
         public async Task<bool> OpenAsync(string portName, int baudRate)
         {
             // Already open on another port or speed: let that go first, outside
@@ -154,8 +176,8 @@ namespace Icom_Web_Control.Services.Civ
             var available = SerialPort.GetPortNames();
             if (!RadioWebControl.Core.Services.SerialPortPaths.IsPresent(portName, available))
             {
-                _logger.LogWarning("CI-V port {Port} not present. Available: {Ports}",
-                    portName, string.Join(", ", available));
+                NoteOpenFailure(portName, ConnectFailure.PortMissing, null,
+                    "CI-V port {Port} not present. Available: {Ports}", portName, string.Join(", ", available));
                 return false;
             }
 
@@ -190,13 +212,18 @@ namespace Icom_Web_Control.Services.Civ
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to open CI-V port {Port}", portName);
+                var failure = ConnectFailureText.Classify(ex);
+                if (failure == ConnectFailure.PortInUse)
+                    NoteOpenFailure(portName, failure, null,
+                        "CI-V port {Port} is in use by another program ({Reason}). Trying again every few seconds", portName, ex.Message);
+                else
+                    NoteOpenFailure(portName, failure, ex, "Failed to open CI-V port {Port}", portName);
                 CloseQuietly(port);
                 return false;
             }
             if (!finished)
             {
-                _logger.LogWarning(
+                NoteOpenFailure(portName, ConnectFailure.Other, null,
                     "CI-V port {Port} didn't open within {Ms} ms: the USB serial driver isn't answering. Trying again later",
                     portName, OpenTimeoutMs);
                 _ = opening.ContinueWith(t => { _ = t.Exception; CloseQuietly(port); }, TaskScheduler.Default);
@@ -225,6 +252,8 @@ namespace Icom_Web_Control.Services.Civ
                 return IsOpen;
             }
 
+            LastOpenFailure = ConnectFailure.None;
+            _lastWarnedFailure = null;
             _logger.LogInformation("✓ CI-V port {Port} open at {Baud} 8N1", portName, baudRate);
             return true;
         }

@@ -1467,7 +1467,7 @@ IWC talks to the radio using the CI-V protocol over that single USB serial conne
 
 > **CI-V transceive:** leave the radio's **CI-V Transceive** setting **ON** (the default) so that changes made on the radio's front panel are reported back to IWC and the display stays in sync.
 
-> **CI-V USB Echo Back:** IWC works with this **on or off**, so you can leave it alone. If you are on **v1.0.4-pre1 or earlier**, switch it **OFF** — on those versions echo back stops IWC connecting at all. It is under **MENU → SET → Connectors → CI-V**; the IC-7300 MkII has two entries, **CI-V USB (A) Echo Back** and **(B)**, and the original IC-7300 has one. All of them default to **OFF**. See §14.2 if you are seeing *"port opened, but the radio isn't responding"*.
+> **CI-V USB Echo Back:** IWC works with this **on or off**, so you can leave it alone. If you are on **v1.0.4-pre1 or earlier**, switch it **OFF** — on those versions echo back stops IWC connecting at all. It is under **MENU → SET → Connectors → CI-V**; the IC-7300 MkII has two entries, **CI-V USB (A) Echo Back** and **(B)**, and the original IC-7300 has one. All of them default to **OFF**. See §14.2 if you are seeing *"The radio isn't answering on COMx"*.
 
 ---
 
@@ -1618,7 +1618,7 @@ If the connection drops, the app reconnects automatically after 15 seconds. Disa
 | **Button** | **Export full backup** | **Save radio menu to file** |
 | **File** | `iwc-backup-YYYYMMDD-HHMMSS.zip`, in `%APPDATA%\MM5AGM\Icom Web Control\Backups` | `IWC radio menu <model> <date> <time>.ini`, in `%APPDATA%\MM5AGM\Icom Web Control\Radio menus` |
 | **Open it with** | Unzip it; the files inside are JSON | Notepad, or any text editor |
-| **Putting it back** | **Import full backup…**, then restart IWC | **Load this one** or **Load from another file…**, then tick what to send |
+| **Putting it back** | **Import this one** (or **Import from another file…**), then restart IWC | **Load this one** or **Load from another file…**, then tick what to send |
 | **Changing one setting** | Change it on the Settings page | **Change radio settings…**, pick the new value, then send |
 | **Does it change the radio?** | No | Saving only reads the radio. Loading changes only the items you tick |
 
@@ -1644,9 +1644,13 @@ Plus a small `README.txt` recording when the backup was taken and which IWC vers
 
 Click **Export full backup** to save a single file named `iwc-backup-YYYYMMDD-HHMMSS.zip` in `%APPDATA%\MM5AGM\Icom Web Control\Backups`. The page shows where it went. **Open that folder** opens it in Explorer on the PC that runs IWC, and **Download a copy** fetches the zip to the browser you are using, which helps when that is another PC. Copy it somewhere safe as well — OneDrive, a USB stick, or your shack laptop — because a backup on the same PC is lost with that PC. Re-export occasionally as your setup evolves.
 
-**Import full backup…**
+**Import this one** (*new in v1.7.1-pre14*)
 
-Click **Import full backup…**, pick a previously exported zip (they are in the `Backups` folder unless you moved them), and confirm the replacement. Each replaced file is preserved as a `.bak` in `%APPDATA%\MM5AGM\Icom Web Control\` so you can recover if the import causes problems. If anything goes wrong mid-import, every file written so far is rolled back automatically.
+Under the export buttons, **Saved backups** lists every zip in the `Backups` folder, newest first, with the date it was saved and its size. Press **Import this one** beside the backup you want and confirm the replacement. There is no need to find the folder in a file picker.
+
+**Import from another file…** is for a zip kept somewhere else, such as one copied from another PC or a USB stick: pick it and confirm the replacement.
+
+Either way, each replaced file is preserved as a `.bak` Each replaced file is preserved as a `.bak` in `%APPDATA%\MM5AGM\Icom Web Control\` so you can recover if the import causes problems. If anything goes wrong mid-import, every file written so far is rolled back automatically.
 
 **You must restart IWC after importing.** Most services (radio connection, DX cluster, SDR streaming, rigctld server) only read their files at startup, so changes only take full effect after a restart. The app displays a reminder when the import completes.
 
@@ -2853,11 +2857,13 @@ When IWC cannot reach the radio it shows a yellow banner across the top of the m
 
 | The banner says | What it means | What to do |
 |---|---|---|
-| *"Serial port COMx **not found**. Ports available now: …"* | Windows has no such port. The list that follows is what your PC actually has. | Pick one of the listed ports in Settings. If the list is empty or has nothing radio-shaped in it, install Icom's USB driver — the original IC-7300 needs it before Windows creates a port at all. |
-| *"Serial port COMx is present but **could not be opened**"* | The port exists, but something else has it. | Close whatever else is talking to the radio — WSJT-X in direct CAT mode, Ham Radio Deluxe, N1MM, Omni-rig, or a second copy of IWC. See §15.2 on port sharers. |
-| *"Serial port COMx **opened, but the radio isn't responding**"* | The port is fine. The radio is not answering on it. | See the next entry. |
+| *"COMx **isn't there**. … Ports available now: …"* | Windows has no such port: the radio is off, its USB cable is out, or the port number is wrong. The list that follows is what your PC actually has. | Pick one of the listed ports in Settings. If the list is empty or has nothing radio-shaped in it, install Icom's USB driver — the original IC-7300 needs it before Windows creates a port at all. |
+| *"COMx **is in use by another program**"* | The port exists, but Windows refused it because another program has it open. | Close whatever else is talking to the radio — WSJT-X in direct CAT mode, Ham Radio Deluxe, N1MM, Omni-rig, or a second copy of IWC. See §15.2 on port sharers. |
+| *"The radio **isn't answering** on COMx"* | The port is fine. The radio is not answering on it, most often because it is switched off. | See the next entry. |
 
-**"Serial port COMx opened, but the radio isn't responding — is it powered on?"**
+Whichever it is, you don't need to restart IWC: it tries again every 3 seconds and connects as soon as the port is free, appears, or the radio answers. The same message shows on the **Radio** page too (*new in v1.7.1-pre14*). Each reason is written to the log once, not every 3 seconds.
+
+**"The radio isn't answering on COMx"**
 
 The port opened cleanly, so the driver, the cable and the port number are all correct. Something is stopping the radio from answering.
 
@@ -3141,7 +3147,7 @@ Settings shows this same list on the page the moment you choose **IC-7300** as y
 
 **Digital modes.** If you run FT8, FT4, RTTY or PSK through the radio's USB audio, there is one more radio-side item — **DATA MOD**, set to **USB** — and it is covered in [§15.1](#151-wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode). It has nothing to do with getting IWC connected, and it applies to the MkII equally.
 
-**You do not need to set a CI-V address anywhere.** Your radio's default is `94` where the MkII's is `B6`, but IWC never assumes either: at connect it asks for the radio's identity on the CI-V *broadcast* address and then uses whatever address answers. So the address is detected, not configured, and there is no box for it in Settings. Some original IC-7300s don't answer the broadcast question at all (IWC #128). For those, IWC then asks at `94` directly, and finds the radio as long as its address is still the factory `94`. If you see *"port opened, but the radio isn't responding"*, the address is not the reason; see [§14.2](#142-common-problems).
+**You do not need to set a CI-V address anywhere.** Your radio's default is `94` where the MkII's is `B6`, but IWC never assumes either: at connect it asks for the radio's identity on the CI-V *broadcast* address and then uses whatever address answers. So the address is detected, not configured, and there is no box for it in Settings. Some original IC-7300s don't answer the broadcast question at all (IWC #128). For those, IWC then asks at `94` directly, and finds the radio as long as its address is still the factory `94`. If you see *"The radio isn't answering on COMx"*, the address is not the reason; see [§14.2](#142-common-problems).
 
 Once those four are done there is nothing further to do differently, and nothing to keep in mind while using the app.
 
