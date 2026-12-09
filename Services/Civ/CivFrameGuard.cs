@@ -50,6 +50,7 @@ namespace Icom_Web_Control.Services.Civ
         }
 
         public Task<bool> OpenAsync(string portName, int baudRate) => _inner.OpenAsync(portName, baudRate);
+        public ConnectFailure LastOpenFailure => _inner.LastOpenFailure;
         public Task CloseAsync() => _inner.CloseAsync();
 
         public Task<CivFrame?> TransactAsync(byte[] frame, byte expectedCmd, int timeoutMs = 500, CancellationToken cancellationToken = default)

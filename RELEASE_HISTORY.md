@@ -12,6 +12,15 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre14 (2026-12-09)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Import this one.** Settings → Backup & Restore now lists the backups in the `Backups` folder, newest first, with the date and size, and an **Import this one** key beside each. No more hunting for the folder in a file picker. **Import from another file…** is still there for a zip kept somewhere else. *Ported from Yaesu Web Control.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre14/USER_MANUAL.md#66-backup--restore))
+- **Says why the radio isn't connected.** If another program (WSJT-X, a logger, HRD) has the radio's COM port, IWC now says plainly that the port *is in use by another program*, instead of "may be in use". A port that isn't there and a radio that isn't answering get their own messages too. IWC keeps trying every 3 seconds and connects as soon as the port is free, and the message now shows on the **Radio** page as well as the main page. Each reason goes in the log once, not every 3 seconds. *Ported from Yaesu Web Control.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre14/USER_MANUAL.md#142-common-problems))
+
+---
+
 ### v1.7.1-pre13 (2026-12-08)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
