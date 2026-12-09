@@ -20,6 +20,7 @@ namespace Icom_Web_Control.Pages
         private readonly IHostApplicationLifetime _lifetime;
         private readonly IHubContext<RadioHub> _hubContext;
         private readonly HttpPortInfo _portInfo;
+        private readonly DxClusterCredentialsStore _dxClusterCredentials;
 
         /// <summary>
         /// The port IWC is actually listening on right now. This is the port
@@ -32,6 +33,17 @@ namespace Icom_Web_Control.Pages
 
         [BindProperty]
         public ApplicationSettings Settings { get; set; } = new();
+
+        /// <summary>True when a DX cluster password is saved in the separate credential store.</summary>
+        public bool DxClusterHasPassword => _dxClusterCredentials.HasPassword();
+
+        /// <summary>Write-only input for replacing the DX cluster password; never filled on GET.</summary>
+        [BindProperty]
+        public string? DxClusterPasswordInput { get; set; }
+
+        /// <summary>When ticked on save, removes any saved DX cluster password.</summary>
+        [BindProperty]
+        public bool ClearDxClusterPassword { get; set; }
 
         /// <summary>
         /// Path the SdrplayDllResolver would currently auto-detect, or null
@@ -83,7 +95,8 @@ namespace Icom_Web_Control.Pages
             IRadioController radio,
             IHostApplicationLifetime lifetime,
             IHubContext<RadioHub> hubContext,
-            HttpPortInfo portInfo)
+            HttpPortInfo portInfo,
+            DxClusterCredentialsStore dxClusterCredentials)
         {
             _settingsService = settingsService;
             _logger = logger;
@@ -91,6 +104,7 @@ namespace Icom_Web_Control.Pages
             _lifetime = lifetime;
             _hubContext = hubContext;
             _portInfo = portInfo;
+            _dxClusterCredentials = dxClusterCredentials;
         }
 
         public async Task<IActionResult> OnGetAsync()
@@ -109,6 +123,7 @@ namespace Icom_Web_Control.Pages
             ModelState.Remove("Settings.DxClusterHost");
             ModelState.Remove("Settings.HttpsSanHosts");
             ModelState.Remove("Settings.DxClusterLoginCallsign");
+            ModelState.Remove(nameof(DxClusterPasswordInput));
             ModelState.Remove("Settings.DxClusterPostLoginCommands");
             // Accessibility TX shortcut is optional — empty = disabled.
             ModelState.Remove("Settings.TxToggleKey");
@@ -261,6 +276,13 @@ namespace Icom_Web_Control.Pages
                 current.DxClusterLoginCallsign   = (Settings.DxClusterLoginCallsign ?? "").Trim().ToUpperInvariant();
                 current.DxSpotAgeMinutes         = Settings.DxSpotAgeMinutes > 0 ? Settings.DxSpotAgeMinutes : 15;
                 current.DxClusterPostLoginCommands = Settings.DxClusterPostLoginCommands ?? "";
+
+                // DX cluster password: kept in its own file, never in settings.
+                // Blank keeps the saved one; the tick box clears it.
+                if (ClearDxClusterPassword)
+                    _dxClusterCredentials.ClearPassword();
+                else if (!string.IsNullOrWhiteSpace(DxClusterPasswordInput))
+                    _dxClusterCredentials.SavePassword(DxClusterPasswordInput);
 
                 // N1MM Logger+ spot feed
                 current.N1mmSpotFeedEnabled      = Settings.N1mmSpotFeedEnabled;
