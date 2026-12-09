@@ -1,5 +1,42 @@
 # Classic page
 
+**The top of the page.**
+
+![The top of the Classic page with numbered callouts: the top bar, the meters, the power and mic gain row and the window keys](../pictures/Callouts_Classic_Top.png)
+
+1. Page links: **Views**, Spot Map, Recorder, Rotator, Settings, Memories and the rest ([Top Bar](#top-bar)).
+2. User Manual and About.
+3. Buttons that start WSJT-X, Log4OM, JTAlert and GridTracker ([Use other programs with IWC](../how-to/other-programs.md)).
+4. UTC clock.
+5. Memories ([Use radio memories](../how-to/memories.md)) and the S-meter history.
+6. VFO B, swap, copy and split keys ([VFO Panels](#vfo-panels)).
+7. Connection to the radio.
+8. Radio power.
+9. Meters ([Meters](#meters)).
+10. Power, mic gain and speech processor ([Power, Mic Gain and Speech Processor](#power-mic-gain-and-speech-processor)).
+11. ATU, Tune, monitor and VOX.
+12. Keys that open the CW Reader, CW Send, RTTY, DX Spots and Voice windows, and **Hide meters** ([Pop-out windows](#pop-out-windows)).
+
+**The spectrum and the VFOs.**
+
+![The spectrum and the VFO panels of the Classic page with numbered callouts](../pictures/Callouts_Classic_VFOs.png)
+
+1. Spectrum layout: stacked or side by side; VFO A, VFO B or both.
+2. Span, Hold, X-Watch and Live; the row below sets the range, speed, brightness, look, Refine, step and height ([Spectrum Display](spectrum.md#spectrum-display)).
+3. Spectrum and waterfall: click to tune.
+4. **Save to Mem** ([Use radio memories](../how-to/memories.md)).
+5. Band keys ([Band and Segment Selection](receive-transmit.md#band-and-segment-selection)).
+6. Mode.
+7. The voice control mic button and its tuning step, shown when voice control is on ([Using the mic button](../how-to/voice-control.md#using-the-mic-button)).
+8. Receive settings: AGC, preamp, ATT, noise reduction, noise blanker, notch, filter, IF shape, IF width, notch position and RF gain ([Receiver Controls](receive-transmit.md#receiver-controls)).
+9. Segment and APF.
+10. Frequency: click a digit and turn the mouse wheel, or use **▲** and **▼** ([Frequency Display and Tuning](#frequency-display-and-tuning)).
+11. AF gain ([IF Width, IF Shape, Filter Slot, and AF Gain](receive-transmit.md#if-width-if-shape-filter-slot-and-af-gain)).
+12. **Twin PBT** and **RX Tone**.
+13. Status line.
+14. VFO B, the same again.
+15. Clarifier.
+
 ## Top Bar
 
 The top bar contains navigation links, external application buttons, and the radio power button. The app name and current version number (e.g., **Icom Web Control v1.7.0**) are shown in the top-left corner.
@@ -204,7 +241,26 @@ A panel on the main page can be dragged around and resized, but it can't leave t
 
 **Experimental** under **Views** in the top bar ([Top Bar](#top-bar)) opens a second way of working the radio, at `http://localhost:8080/flexui`. Its dockable workspace was designed by Fabio Valente (CR7CDC) for Yaesu Web Control, and IWC uses the same one. The Classic page described in the rest of [Classic page](#) is unchanged; **Classic** under **Views** in the Experimental UI's top bar takes you back, and both can be open in different tabs at once. The other pages are under **Menu**, each opening in a new tab.
 
-![The Experimental UI: the toolbar strip across the top, then the Levels, VFO Actions, Buttons and Clarifier panels, Linear Meters beside the Spectrum, and the VFO A and VFO B cards along the bottom](../pictures/IWC_Experimental.png)
+![The Experimental UI with numbered callouts: the toolbar along the top and the panels below it](../pictures/Callouts_Experimental.png)
+
+1. **Views** and **Menu**: the other views, the other pages and the manual.
+2. Buttons that start WSJT-X, Log4OM, JTAlert and GridTracker.
+3. Memories and the S-meter history.
+4. **Panels**: show or hide each panel.
+5. Layouts: the name of the one in use, **Save current as…** and **Manage layouts…**.
+6. Size of the text and controls.
+7. **Reset** layout.
+8. Connection to the radio and radio power.
+9. Levels: POWER, MIC, PROC and MONI.
+10. VFO Actions: swap, copy, split and +5k.
+11. Buttons: ATU, Tune, VOX and the keys that open the CW, RTTY, DX Spots, Voice and other windows.
+12. Clarifier.
+13. Linear Meters: power, SWR, compression, ALC, current and voltage.
+14. Meters: the round gauges, in a tab beside Linear Meters.
+15. Spectrum: click to tune.
+16. VFO A: frequency, gains, band, mode, filters and receive settings.
+17. VFO B, the same again.
+18. Panel buttons: pop the panel out into a window of its own, or fill the page with it.
 
 The Experimental UI has a dark look, also Fabio's. Its controls are the Classic page's own controls, rearranged: every button, slider and readout behaves exactly as it does on the Classic page; only where it sits and how it looks are different. Underneath the toolbar strip it has these panels:
 

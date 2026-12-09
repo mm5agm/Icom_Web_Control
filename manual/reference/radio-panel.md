@@ -2,11 +2,37 @@
 
 ## Radio panel
 
-![The Radio panel on 14.018.998 MHz CW: the frequency display and meters along the top, the scope and waterfall in the middle with a DX spot, and the front-panel style knobs and keys around them](../pictures/Radio_GUI.png)
-
 **Radio** under **Views**, on both the Classic page and the Experimental UI, opens a third way of working the radio, at `http://localhost:8080/radio`. It is laid out like the front of a transceiver: the meter and the keys down the left, a screen in the middle with the VFOs, the band scope and the band and mode keys, the main dial on the right, and a row of knobs along the bottom. **Views** in its top strip moves between the three, and they can all be open in different tabs at once.
 
 The panel itself is shared with Yaesu Web Control; what is on it is the IC-7300's. Everything on it works the radio: the keys, the knobs, the main dial and the windows opened from the keys under the meter.
+
+![The Radio panel on an IC-7300MK2 with numbered callouts: the meter and keys on the left, VFO-A and VFO-B above the band scope in the middle, the main dial on the right and the knobs along the bottom](../pictures/Callouts_Radio.png)
+
+1. **VIEWS**: Classic, Experimental, Radio and RTTY Contest.
+2. UTC clock and the **CI-V**, **SCOPE**, **DX** and WSJT-X TX lamps.
+3. Theme and size.
+4. **MENU**: Settings, IWC's other pages and the User Manual.
+5. The meter.
+6. What the meter shows on transmit: PO, SWR, ALC, COMP, IDD and VDD.
+7. **VFO A / B**, **COMP**, **MONI**, **ATU**, **TUNE**, **VOICE**, **X-WATCH** and **MOD IN** keys.
+8. **WINDOWS** keys, which open the CW, RTTY, Memories, DX, Meters and RX Setup windows.
+9. **VFO-A** box.
+10. **VFO-B** box.
+11. The band scope: click to tune ([Spectrum Display](spectrum.md#spectrum-display)).
+12. **⇱** opens the scope in a window of its own.
+13. **SPAN**, **REFINE**, **HOLD** and **SCOPE**.
+14. **VFO-A**, **VFO-B** or **BOTH**.
+15. Band keys.
+16. Mode keys.
+17. The main dial.
+18. **STEP** and the **−** and **+** keys.
+19. VFO keys: **A▶B**, **B▶A**, **A⇄B**, **SPLIT** and **Q.SPLIT**.
+20. Memory keys ([Use radio memories](../how-to/memories.md)).
+21. Clarifier: **RIT**, **ΔTX** and **CLR**.
+22. Receiver knobs and keys: AF/RF-SQL, Twin PBT, Notch/NR, P.AMP, ATT, AGC, Filter, NB, NR, AN, MN and APF.
+23. Transmit knobs: MIC/COMP, POWER/MONI and SPEED/PITCH.
+
+Each part is described below.
 
 **The screen.**
 
