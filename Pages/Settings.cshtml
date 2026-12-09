@@ -2596,6 +2596,26 @@
     </details>
 
     <!-- DX Cluster -->
+    <!-- rigctld port for WSJT-X and loggers: whether other PCs may use it -->
+    <details class="settings-section" data-tab="programs" id="rigctldSettings">
+        <summary><i class="bi bi-plug" aria-hidden="true"></i>&nbsp;WSJT-X and loggers (rigctld)</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                WSJT-X, Log4OM and other programs control the radio through IWC's rigctld port
+                (Hamlib NET rigctl, port <code>4532</code>).
+            </p>
+            <div class="mb-0 form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.RigctldAllowNetwork" />
+                <label class="form-check-label" asp-for="Settings.RigctldAllowNetwork">Allow WSJT-X and loggers on another PC</label>
+                <div class="form-text">
+                    Off: only programs on this PC can connect. On: any PC on your network can, and these programs
+                    can transmit, so leave it off unless WSJT-X or your logger runs on another PC. Then use this
+                    PC's address instead of localhost. Takes effect for the next connection, no restart needed.
+                </div>
+            </div>
+        </div>
+    </details>
+
     <details class="settings-section" data-tab="programs" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-globe2" aria-hidden="true"></i>&nbsp;DX Cluster</summary>
         <div class="section-body">
