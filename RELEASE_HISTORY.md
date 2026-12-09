@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre16 (2026-12-09)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **A new user manual.** The manual is now a small website in four parts: Getting started, How-to, Reference and Explanation, with a **Search** box on every page. **User Manual** in IWC opens it from your own PC, so it works with no internet. The same manual is online at [mm5agm.co.uk/Icom_Web_Control](https://mm5agm.co.uk/Icom_Web_Control/). Old links to the manual still go to the right section. The Radio panel, the Classic page and the Experimental UI each have a picture with numbered labels, and a list saying what every number does. *Ported from Yaesu Web Control.*
+- **Web page password (optional).** In Settings → Network → Web Server, under Network Interface, you can now set a password for IWC's web pages. It is off until you set one. With a password set, each phone, tablet or other PC signs in once and stays signed in. The PC running IWC never asks. Scripts and other programs can use an API key instead. *Ported from Yaesu Web Control.*
+- **Network Interface now works.** Settings → Network → Web Server → **Network Interface** was saved but ignored, so IWC always listened on every network. It now does what it says: **localhost** means this PC only. If the address you chose isn't on the PC any more, IWC uses localhost for that run and notes it in the log. To make sure nobody is locked out by a value saved long ago, this version resets a saved address to the default (all networks) once.
+- **rigctld now listens to this PC only.** WSJT-X, loggers and other programs on the same PC work as before. If yours run on a different PC, tick **Allow WSJT-X and loggers on another PC** in Settings → Programs & Spots → WSJT-X and loggers (rigctld). *Ported from Yaesu Web Control.*
+- **CW Paddle:** the key-port list was always empty. It now lists your COM ports again.
+- **SWR off scale:** when the SWR is past the end of the meter, the reading shows **▲**, and screen readers say "off scale".
+- **Setup wizard:** the WSJT-X and logger pages say plainly that IWC doesn't install those programs; you install them yourself. *Ported from Yaesu Web Control.*
+- **SECURITY.md** says how to report a security problem privately.
+
+---
+
 ### v1.7.1-pre15 (2026-12-09)
 
 > **Testers urgently needed.** If you have an **IC-7300** (the original), an **IC-7100** or an **IC-9700**, please try this one. Press **Save radio menu to file** in Settings → Radio Menu, then load that file back, and tell us on [GitHub Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) whether everything read and loaded. It has only been tried on an IC-7300MK2.
