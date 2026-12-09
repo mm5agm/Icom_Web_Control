@@ -1,3 +1,4 @@
+// Radio Web Control – accessible labels, shared by YWC and IWC.
 // Loads accessible labels from /i18n/labels.json and applies them to
 // any element that has a data-a11y-key attribute.
 // Users can override labels by editing the file (or the AppData copy).

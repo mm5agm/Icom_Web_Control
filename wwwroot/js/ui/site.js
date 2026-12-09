@@ -447,8 +447,10 @@ function updateMeterDomLabel(property, result) {
             const formatted = window.MeterFormatters.swr(dv.swr);
             const el = document.getElementById('swrMeterValue');
             if (el) el.textContent = formatted;
+            // Past the dial's 3:1 end the badge gets a ▲ (#128); the screen
+            // reader hears "off scale" in words instead.
             const canvas = document.getElementById('swrMeterCanvas');
-            if (canvas) canvas.dataset.reading = formatted;
+            if (canvas) canvas.dataset.reading = window.MeterFormatters.swrAnnouncement(dv.swr);
             setLinearMeterChip('swrLinearValue', formatted);
             break;
         }
