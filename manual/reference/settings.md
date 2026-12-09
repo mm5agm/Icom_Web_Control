@@ -57,7 +57,7 @@ IWC talks to the radio using the CI-V protocol over that single USB serial conne
 
 | Setting | Description |
 |---------|-------------|
-| Network Interface | `localhost` (this PC only) or `0.0.0.0` (all interfaces, including LAN). Choose `0.0.0.0` to access the app from a tablet or phone |
+| Network Interface | `0.0.0.0` (all interfaces, the default) lets a tablet or phone on your network use IWC. `localhost` (this PC only) shuts everything else out: choose it if you only use IWC on this PC. A specific IP listens on that one network adapter only. *Before v1.7.1-pre16 this setting was ignored and IWC always listened on every interface; on the first start of pre16 a saved value other than `0.0.0.0` is reset once to `0.0.0.0`, so nobody loses access, and after that your choice is used.* If a specific IP is no longer on this PC (a new DHCP lease, say), IWC uses `localhost` for that run so you can still open Settings. |
 
 > **Note:** After changing the network interface, save settings and restart the application.
 

@@ -164,6 +164,15 @@ namespace Icom_Web_Control.Pages
                 return Page();
             }
 
+            if (!WebBindAddress.TryParse(Settings.WebAddress, out _, out var webAddressError))
+            {
+                ModelState.AddModelError("Settings.WebAddress", webAddressError!);
+                StatusMessage = "❌ Settings not saved — invalid Web Server address.";
+                NetworkAddresses = GetLocalIPAddresses();
+                CwAudioDeviceNames = BuildCwAudioDeviceNames(Settings.CwAudioDeviceName);
+                return Page();
+            }
+
             try
             {
                 // Read-modify-write: load current settings so fields not on this form

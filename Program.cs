@@ -36,7 +36,7 @@ if (!createdNew)
     catch { others = Array.Empty<Process>(); }
 
     int existingPort = LoadConfiguredHttpPort();
-    string url = $"http://localhost:{existingPort}";
+    string url = $"http://{LoadConfiguredUrlHost()}:{existingPort}";
     string who = others.Length > 0
         ? $"(process ID {string.Join(", ", others.Select(p => p.Id))})"
         : "(its window may be minimised to the system tray)";
@@ -175,6 +175,16 @@ static bool IsPortFree(int port)
             return false;
     }
     return true;
+}
+
+// Host to put in the URL of the running copy: its bound address when it is a specific IP
+// (a server bound to 192.168.x.x does not answer on localhost).
+static string LoadConfiguredUrlHost()
+{
+    var path = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "MM5AGM", "Icom Web Control", "appsettings.user.json");
+    return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost";
 }
 
 // Pre-startup helper: read the user's configured HTTP port from
@@ -413,6 +423,22 @@ builder.Services.AddSingleton<IRadioStateService>(sp => sp.GetRequiredService<Ra
 builder.Services.AddRazorPages(options =>
     options.Conventions.AddPageRoute("/Index", "flexui"));
 
+// ── Web address (Settings, Web / HTTP, Network Interface) ──────────────────
+// Before this, IWC ignored WebAddress and always listened on every interface.
+// On the first start of this version, any saved value other than 0.0.0.0 is
+// reset once so existing users keep network access; after that the setting is
+// honoured. Unparseable values log a warning and use 0.0.0.0 for that run.
+var userSettingsPath = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+    "MM5AGM", "Icom Web Control", "appsettings.user.json");
+var bindAddress = WebBindAddress.LoadForStartup(userSettingsPath, out var migrationNotice, out var loadWarning);
+if (migrationNotice is not null) Log.Information("{Message}", migrationNotice);
+if (loadWarning is not null) Log.Warning("{Message}", loadWarning);
+bindAddress = bindAddress.ResolveForStartup(out var bindFallbackWarning);
+if (bindFallbackWarning is not null) Log.Warning("{Message}", bindFallbackWarning);
+if (HostRuntime.IsContainer && bindAddress.Mode == WebBindMode.Localhost)
+    Log.Warning("WebAddress is set to \"localhost\" inside a container; published container ports will not be reachable from the host");
+
 // ── HTTP port resolution ────────────────────────────────────────────────────
 // Pick the port BEFORE Kestrel binds, so we can fall back gracefully if the
 // user's configured port (default 8080) is held by another program. We try
@@ -471,20 +497,21 @@ if (httpsWanted)
         httpsListenPort = httpsPortCfg;
 }
 
-// Force the web host to use the chosen port on all interfaces.
+// Bind the web host to the configured WebAddress and the chosen port.
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(chosenPort);
+    bindAddress.ConfigureListener(options, chosenPort);
+    Log.Information("HTTP listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, chosenPort);
     if (httpsListenPort is int hp)
     {
-        options.ListenAnyIP(hp, listen => listen.UseHttps(
+        bindAddress.ConfigureListener(options, hp, listen => listen.UseHttps(
             HttpsCertificateService.CertificatePath, HttpsCertificateService.PfxPassword));
-        Log.Information("HTTPS listening on 0.0.0.0:{Port}", hp);
+        Log.Information("HTTPS listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, hp);
     }
 });
 
-// Publish the chosen port so every consumer reads from one source of truth.
-builder.Services.AddSingleton(new HttpPortInfo(chosenPort, httpsListenPort));
+// Publish the chosen port and host so every consumer reads from one source of truth.
+builder.Services.AddSingleton(new HttpPortInfo(chosenPort, httpsListenPort, bindAddress.UrlHost));
 
 builder.Services.AddSingleton<BrowserLauncher>();
 #if WINDOWS
