@@ -1,0 +1,486 @@
+{
+  "baseUrl": "http://localhost:8080",
+  "shots": [
+    {
+      "name": "radio",
+      "path": "/radio",
+      "file": "Callouts_Radio.png",
+      "width": 1600,
+      "height": 1000,
+      "callouts": [
+        {
+          "selector": ".rp-menu",
+          "label": "VIEWS: Classic, Experimental, Radio, RTTY Contest",
+          "index": 0,
+          "at": "tc",
+          "dy": -12
+        },
+        {
+          "selector": ".rp-lamps",
+          "label": "UTC clock and the CI-V, SCOPE, DX and WSJT-X TX lamps",
+          "at": "tc",
+          "dy": -12
+        },
+        {
+          "selector": ".rp-top-right .rp-select",
+          "label": "Theme and size",
+          "all": true,
+          "at": "tc",
+          "dy": -12
+        },
+        {
+          "selector": ".rp-menu",
+          "label": "MENU: Settings, the other pages and the manual",
+          "index": 1,
+          "at": "tc",
+          "dy": -12
+        },
+        {
+          "selector": ".rp-meter-well",
+          "label": "The meter"
+        },
+        {
+          "selector": ".rp-meter-btns",
+          "label": "What the meter shows on transmit",
+          "at": "ml",
+          "dx": -12
+        },
+        {
+          "selector": ".rp-keys",
+          "label": "VFO A/B, COMP, MONI, ATU, TUNE, VOICE, X-WATCH and MOD IN keys",
+          "at": "ml",
+          "dx": -12
+        },
+        {
+          "selector": ".rp-launcher",
+          "label": "WINDOWS keys",
+          "at": "ml",
+          "dx": -12
+        },
+        {
+          "selector": ".rp-main",
+          "label": "VFO-A box",
+          "at": "ml",
+          "dx": -12
+        },
+        {
+          "selector": ".rp-subvfo",
+          "label": "VFO-B box",
+          "at": "mr",
+          "dx": 12
+        },
+        {
+          "selector": ".rp-spectrum",
+          "label": "Spectrum: click to tune",
+          "at": "ml",
+          "dx": -12
+        },
+        {
+          "selector": ".rp-spec-pop",
+          "label": "Spectrum in a window of its own",
+          "ring": false,
+          "at": "bl"
+        },
+        {
+          "selector": ".rp-spec-tools",
+          "label": "SPAN, REFINE, HOLD and SCOPE",
+          "at": "tc",
+          "dy": -12
+        },
+        {
+          "selector": ".rp-viewtabs",
+          "label": "VFO-A, VFO-B or BOTH",
+          "at": "tc",
+          "dy": -12
+        },
+        {
+          "selector": ".rp-bands",
+          "label": "Band keys",
+          "at": "ml",
+          "dx": -12
+        },
+        {
+          "selector": ".rp-modes",
+          "label": "Mode keys",
+          "at": "ml",
+          "dx": -12
+        },
+        {
+          "selector": ".rp-dial",
+          "label": "Main dial",
+          "ring": false,
+          "at": "tl",
+          "dx": 20,
+          "dy": 20
+        },
+        {
+          "selector": ".rp-step",
+          "label": "STEP and the − and + keys",
+          "at": "tr"
+        },
+        {
+          "selector": ".rp-vfokeys",
+          "label": "VFO keys: copy, swap, split, TX VFO",
+          "at": "tr"
+        },
+        {
+          "selector": ".rp-mem",
+          "label": "Memory keys",
+          "at": "tr"
+        },
+        {
+          "selector": ".rp-clar",
+          "label": "Clarifier",
+          "at": "tr"
+        },
+        {
+          "selector": ".rp-group-A",
+          "label": "Receiver knobs and keys"
+        },
+        {
+          "selector": ".rp-group-shared",
+          "label": "Transmit knobs: MIC/PROC, POWER/MONI, SPEED/PITCH"
+        }
+      ],
+      "wait": 6000
+    },
+    {
+      "name": "classic-top",
+      "path": "/",
+      "file": "Callouts_Classic_Top.png",
+      "width": 1600,
+      "height": 1000,
+      "clip": {
+        "from": ".navbar",
+        "to": "#meterCard",
+        "pad": 0
+      },
+      "callouts": [
+        {
+          "selector": ".navbar-nav",
+          "label": "Page links: Views, Spot Map and the rest",
+          "index": 0,
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": ".ms-sm-auto",
+          "label": "User Manual and About",
+          "at": "bl",
+          "dy": 6
+        },
+        {
+          "selector": "#wsjtxBtn, #log4omBtn, #jtalertBtn, #gridtrackerBtn",
+          "label": "Buttons for WSJT-X, Log4OM, JTAlert and GridTracker",
+          "all": true,
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": "#utcClock",
+          "label": "UTC clock",
+          "at": "bl",
+          "dy": 6
+        },
+        {
+          "selector": "#memBtn, #sMeterHistoryToggleBtn",
+          "label": "Memories and the S-meter history",
+          "all": true,
+          "at": "bl",
+          "dy": 6
+        },
+        {
+          "selector": "#vfoBToggleBtn, #swapVfoBtn, #copyBtoABtn, #copyAtoBBtn, #splitBtn, #quickSplitBtn",
+          "label": "VFO B, swap, copy and split keys",
+          "all": true,
+          "at": "bl",
+          "dy": 6
+        },
+        {
+          "selector": "#connectBtn",
+          "label": "Connection to the radio",
+          "at": "bl",
+          "dy": 6
+        },
+        {
+          "selector": "#radioPowerBtn",
+          "label": "Radio power",
+          "at": "br",
+          "dy": 6
+        },
+        {
+          "selector": "#meterGaugesRow",
+          "label": "Meters",
+          "at": "tl",
+          "ring": false
+        },
+        {
+          "selector": "#powerValue, #powerSlider, #micGainLabel, #micGainSlider, #procBtn, #procLevelSlider",
+          "label": "Power, mic gain and speech processor",
+          "all": true,
+          "at": "tc",
+          "dx": 0,
+          "dy": -12
+        },
+        {
+          "selector": "#atuBtn, #atuTuneBtn, #monitorOnBtn, #monLevelSlider, #voxBtn",
+          "label": "ATU, Tune, monitor and VOX",
+          "all": true,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#cwReaderOpenBtn, #cwSendOpenBtn, #rttyTunerOpenBtn, #dxSpotsOpenBtn, #voiceBtn, #meterFoldBtn",
+          "label": "Keys that open the CW Reader, CW Send, RTTY, DX Spots and Voice windows, and Hide meters",
+          "all": true,
+          "at": "mr",
+          "dx": 14
+        }
+      ]
+    },
+    {
+      "name": "classic-vfos",
+      "path": "/",
+      "file": "Callouts_Classic_VFOs.png",
+      "width": 1920,
+      "height": 1000,
+      "clip": {
+        "from": "#spectrumContainer",
+        "to": "#clarifierRow",
+        "pad": 10
+      },
+      "callouts": [
+        {
+          "selector": "#spectrumModeToggle",
+          "label": "Spectrum layout: stacked or side by side, VFO A, VFO B or both",
+          "at": "ml",
+          "dx": -14
+        },
+        {
+          "selector": "#spectrumContainerA .span-btn, #spectrumContainerA .spectrum-hold-btn, #crossBandWatchBtn, #spectrumStatusBadgeA",
+          "label": "Span, Hold, X-Watch and Live; the row below sets range, speed, look, step and height",
+          "all": true,
+          "at": "ml",
+          "dx": -14
+        },
+        {
+          "selector": "#spectrumCanvasA",
+          "label": "Spectrum and waterfall: click to tune",
+          "at": "tl",
+          "dx": 24,
+          "dy": 24
+        },
+        {
+          "selector": "#saveMemBtnA",
+          "label": "Save to Mem",
+          "at": "bc",
+          "dx": 0,
+          "dy": 6
+        },
+        {
+          "selector": "#bandRadioGroupA",
+          "label": "Band keys",
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#modeSelectA",
+          "label": "Mode",
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#voiceMicContainerA",
+          "label": "Voice control microphone and its tuning step",
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#agcGroupA, #ipoGroupA, #attGroupA, #nrGroupA, #nbGroupA, #nrLevelSliderA, #nbLevelValueA, #notchGroupA, #mnWidthGroupA, #ifShapeGroupA, #filGroupA, #ifWidthRowA, #manualNotchFreqValueA, #rfGainValueA",
+          "label": "Receive settings: AGC, preamp, ATT, noise reduction, noise blanker, notch, filter, IF width, notch position and RF gain",
+          "all": true,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#segmentSelectA, #apfSelectA",
+          "label": "Segment and APF",
+          "all": true,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#freqA, #freqA-controls",
+          "label": "Frequency (click a digit and turn the mouse wheel) and the up and down keys",
+          "all": true,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#afGainSliderA",
+          "label": "AF gain",
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#audioFilterBtnA, #rxFilterBtnA",
+          "label": "Twin PBT and RX Tone",
+          "all": true,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#vfoAStatusLine",
+          "label": "Status line",
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#vfoBCol",
+          "label": "VFO B, the same again",
+          "at": "tc",
+          "dy": 24,
+          "ring": false
+        },
+        {
+          "selector": "#clarControls",
+          "label": "Clarifier",
+          "at": "mr",
+          "dx": 14
+        }
+      ],
+      "css": "#vfoACol{flex:0 0 60% !important;max-width:60% !important;width:60% !important} #vfoBCol{flex:0 0 40% !important;max-width:40% !important;width:40% !important}"
+    },
+    {
+      "name": "experimental",
+      "path": "/flexui",
+      "file": "Callouts_Experimental.png",
+      "width": 1600,
+      "height": 1000,
+      "callouts": [
+        {
+          "selector": ".iwc-flex-nav-links",
+          "label": "Views and Menu: the other pages and the manual",
+          "at": "mr",
+          "dx": 16
+        },
+        {
+          "selector": "#wsjtxBtn, #log4omBtn, #jtalertBtn, #gridtrackerBtn",
+          "label": "Buttons for WSJT-X, Log4OM, JTAlert and GridTracker",
+          "all": true,
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": "#memBtn, #sMeterHistoryToggleBtn",
+          "label": "Memories and the S-meter history",
+          "all": true,
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": "#flexPanelsBtn",
+          "label": "Panels: show or hide each panel",
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": "#flexLayoutsBtn",
+          "label": "Layouts: the name of the one in use, Save current as…, Manage layouts…",
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": "#flexLayoutScale",
+          "label": "Size of the text and controls",
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": "#flexResetLayoutBtn",
+          "label": "Reset layout",
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": "#connectBtn, #radioPowerBtn",
+          "label": "Connection to the radio and radio power",
+          "all": true,
+          "at": "bc",
+          "dy": 6
+        },
+        {
+          "selector": "#flexlayout-tabbutton-levels",
+          "label": "Levels: power, mic gain, processor and monitor",
+          "ring": false,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#flexlayout-tabbutton-vfoActions",
+          "label": "VFO Actions: swap, copy, split and +5k",
+          "ring": false,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#flexlayout-tabbutton-buttons",
+          "label": "Buttons: ATU, Tune, VOX and the keys that open the CW, RTTY, DX Spots, Voice and other windows",
+          "ring": false,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#flexlayout-tabbutton-clarifier",
+          "label": "Clarifier",
+          "ring": false,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#flexlayout-tabbutton-linearMeters",
+          "label": "Linear Meters: power, SWR, compression, ALC, current and voltage",
+          "ring": false,
+          "at": "tc",
+          "dx": 0,
+          "dy": -14
+        },
+        {
+          "selector": "#flexlayout-tabbutton-meters",
+          "label": "Meters: the round gauges, as a tab",
+          "ring": false,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#flexlayout-tabbutton-spectrum",
+          "label": "Spectrum: click to tune",
+          "ring": false,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#flexlayout-tabbutton-vfoA",
+          "label": "VFO A: frequency, gains, band, mode, filters and receive settings",
+          "ring": false,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": "#flexlayout-tabbutton-vfoB",
+          "label": "VFO B, the same again",
+          "ring": false,
+          "at": "mr",
+          "dx": 14
+        },
+        {
+          "selector": ".flexlayout__tab_toolbar",
+          "label": "Panel buttons: pop the panel out into a window of its own, or fill the page with it",
+          "index": 0,
+          "at": "tc",
+          "dy": -12
+        }
+      ]
+    }
+  ]
+}
