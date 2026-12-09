@@ -198,3 +198,6 @@ pictures/Screenshot *.png
 /wwwroot/js/calibration/calibration-engine.js
 # The docker-compose.yml data folder.
 /data/
+
+# The built user manual (mkdocs.yml); made at build time from manual/
+wwwroot/docs/

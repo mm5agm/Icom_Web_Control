@@ -209,7 +209,7 @@ and 14 in `.claude/rules.md`.**
 - `README.md` — **for a full release only**, never a pre-release, bump the
   download badge and replace the short summary and link under `## Release notes`.
   The notes themselves stay out of the README, so it stays short.
-- `USER_MANUAL.md` — bring every section the release touches in line with what
+- The manual (`manual/`, never the `USER_MANUAL.md` stub) — bring every section the release touches in line with what
   the app now does, and re-capture any screenshot the change makes wrong.
 
 `.\scripts\check-manual-links.ps1` checks all three for links that go nowhere
@@ -250,7 +250,7 @@ place, it has none of those checks, and it generates release notes from git log.
 **Install the hooks in every clone.** `.githooks/pre-push` refuses to push
 `main` anything that is neither a release merge (a commit whose subject is
 `Release vX.Y.Z`, which is what `finish-release.ps1` makes) nor a
-documentation-only change (`README.md`, `RELEASE_HISTORY.md`, `USER_MANUAL.md`, `docs/`,
+documentation-only change (`README.md`, `RELEASE_HISTORY.md`, `manual/`, `docs/`,
 `pictures/`, which is how manual and README corrections have always reached
 `main` between releases). That guard was missing on 2026-09-19, when a
 mistyped `cd` ran this repo's docs merge in YWC instead and pushed 31

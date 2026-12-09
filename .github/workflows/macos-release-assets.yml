@@ -30,6 +30,10 @@ jobs:
     steps:
       - name: Checkout the release tag
         uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
         with:
           ref: ${{ inputs.tag }}
 
