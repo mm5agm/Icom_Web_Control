@@ -1,5 +1,11 @@
-// gauge.js - Base and derived classes for all meter gauges
+// gauge.js - Base and derived classes for all meter gauges, shared by YWC
+// and IWC (Radio Web Control core).
 // Requires: canvas-gauge library loaded globally (RadialGauge)
+//
+// The faces here are the Yaesu ones. Power and VDD scale to the options
+// the caller passes (maxValue; minValue/maxValue/nominal). IWC's own faces
+// (percent ALC, 0-30 A IDD and so on) are plain option overrides kept in
+// gaugeFactory.js as GAUGE_FACES.icom; caller options always win.
 //
 // Why the needles are not animated
 // --------------------------------
@@ -11,7 +17,7 @@
 // Firefox the leftovers smear into needles that appear to run past the end
 // of their arc, plus stray fragments above and left of the gauge. It shows
 // up on transmit, because that is when the values churn fastest.
-// Reported by Albergsteve on issue #2 and reproduced under the stub
+// Reported by Albergsteve on IWC issue #2 and reproduced under the stub
 // controller in Firefox (clean in Chromium; clean in both once animation is
 // off). At 6-7 updates/sec the animation was smoothing data that already
 // arrives smoothly, so it buys nothing -- hence `animation: false` rather
@@ -219,16 +225,25 @@ class SMeterGauge extends Gauge {
 class PowerGauge extends Gauge {
     constructor(canvasId, options = {}) {
         console.log('[PowerGauge] constructor called for', canvasId);
+        // Scale the dial to the radio's own maximum. The face was fixed at
+        // 0-200 W (the FTdx101MP's rating) for every model, so on a 100 W radio
+        // full output only reached the middle of the arc. Nine ticks either way,
+        // so 200 W still reads 0/25/.../200 exactly as before and 100 W reads
+        // 0/13/.../100. Caller passes maxValue; see RadioCapabilities.MaxPowerWatts.
+        const maxValue = options.maxValue ?? 200;
+        const ticks = Array.from({ length: 9 }, (_, i) => String(Math.round((maxValue * i) / 8)));
         const config = Object.assign({
             renderTo: canvasId,
             minValue: 0,
-            maxValue: 100,
-            majorTicks: ["0", "25", "50", "75", "100"],
+            maxValue,
+            majorTicks: ticks,
+            // Green to 75 % of rated output, amber to 87.5 %, red above.
             highlights: [
-                { from: 0,  to: 90,  color: "rgba(0,255,0,.25)" },
-                { from: 90, to: 100, color: "rgba(255,255,0,.25)" }
+                { from: 0, to: maxValue * 0.75, color: "rgba(0,255,0,.25)" },
+                { from: maxValue * 0.75, to: maxValue * 0.875, color: "rgba(255,255,0,.25)" },
+                { from: maxValue * 0.875, to: maxValue, color: "rgba(255,0,0,.25)" }
             ],
-            labels: ["0", "25", "50", "75", "100"],
+            labels: ticks,
             startAngle: 90,
             ticksAngle: 180,
             valueBox: false,
@@ -347,14 +362,14 @@ class ALCGauge extends Gauge {
         const config = Object.assign({
             renderTo: canvasId,
             minValue: 0,
-            maxValue: 100,
-            majorTicks: ["0", "20", "40", "60", "80", "100"],
+            maxValue: 255,
+            majorTicks: ["0", "32", "64", "96", "128", "160", "192", "224", "255"],
             highlights: [
-                { from: 0,  to: 80,  color: "rgba(0,255,0,.25)" },
-                { from: 80, to: 95,  color: "rgba(255,255,0,.25)" },
-                { from: 95, to: 100, color: "rgba(255,0,0,.25)" }
+                { from: 0, to: 178, color: "rgba(0,255,0,.25)" },
+                { from: 178, to: 230, color: "rgba(255,255,0,.25)" },
+                { from: 230, to: 255, color: "rgba(255,0,0,.25)" }
             ],
-            labels: ["0", "20", "40", "60", "80", "100"],
+            labels: ["0", "6", "12", "19", "25", "31", "37", "44", "50"],
             startAngle: 90,
             ticksAngle: 180,
             valueBox: false,
@@ -387,10 +402,68 @@ class ALCGauge extends Gauge {
             gaugeTitleShow: true,
             gaugeTitle: 'ALC',
             gaugeTitleId: 'alcMeterValue',
-            gaugeTitleDefault: '0',
-            gaugeTitleSuffix: '%',
+            gaugeTitleDefault: '0V',
             gaugeTitleBg: '#0dcaf0',
             gaugeTitleColor: '#000000'
+        }, options);
+
+        super(canvasId, config);
+    }
+}
+
+// ------------------------------------------------------------
+// PA TEMPERATURE METER
+// ------------------------------------------------------------
+
+class TempGauge extends Gauge {
+    constructor(canvasId, options = {}) {
+        const config = Object.assign({
+            renderTo: canvasId,
+            minValue: 0,
+            maxValue: 100,
+            majorTicks: ["0", "13", "25", "38", "50", "63", "75", "88", "100"],
+            highlights: [
+                { from: 0,  to: 40,  color: "rgba(0,255,0,.25)" },
+                { from: 40, to: 60,  color: "rgba(255,255,0,.25)" },
+                { from: 60, to: 100, color: "rgba(255,0,0,.25)" }
+            ],
+            labels: ["0", "13", "25", "38", "50", "63", "75", "88", "100"],
+            startAngle: 90,
+            ticksAngle: 180,
+            valueBox: false,
+            minorTicks: 0,
+            strokeTicks: false,
+            tickSide: "out",
+            needleSide: "center",
+            colorPlate: "transparent",
+            borders: false,
+            needleShadow: false,
+            colorMajorTicks: "#555555",
+            colorMinorTicks: "transparent",
+            colorNumbers: "transparent",
+            fontNumbersSize: 0,
+            colorBarProgress: "#198754",
+            colorBarProgressEnd: "#dc3545",
+            colorBar: "#dddddd",
+            barShadow: 0,
+            barWidth: 10,
+            barStrokeWidth: 0,
+            needleType: "arrow",
+            needleWidth: 3,
+            needleCircleSize: 7,
+            needleCircleOuter: false,
+            needleCircleInner: true,
+            colorNeedleCircleInner: "#dc3545",
+            colorNeedleCircleInnerEnd: "#dc3545",
+            animation: false,   // see "Why the needles are not animated" at the top of this file
+            value: 0,
+            gaugeTitleShow: true,
+            gaugeTitle: 'PA Temp',
+            gaugeTitleId: 'paTemperatureValue',
+            gaugeTitleDefault: '--',
+            gaugeTitleSuffix: '°C',
+            gaugeTitleBg: '#198754',
+            gaugeTitleColor: '#ffffff'
         }, options);
 
         super(canvasId, config);
@@ -406,14 +479,14 @@ class CompressionGauge extends Gauge {
         const config = Object.assign({
             renderTo: canvasId,
             minValue: 0,
-            maxValue: 30,
-            majorTicks: ["0", "5", "10", "15", "20", "25", "30"],
+            maxValue: 20,
+            majorTicks: ["0", "2.5", "5", "7.5", "10", "12.5", "15", "17.5", "20"],
             highlights: [
-                { from: 0,  to: 10, color: "rgba(0,255,0,.25)" },
-                { from: 10, to: 20, color: "rgba(255,255,0,.25)" },
-                { from: 20, to: 30, color: "rgba(255,0,0,.25)" }
+                { from: 0,  to: 5,  color: "rgba(0,255,0,.25)" },
+                { from: 5,  to: 10, color: "rgba(255,255,0,.25)" },
+                { from: 10, to: 20, color: "rgba(255,0,0,.25)" }
             ],
-            labels: ["0", "5", "10", "15", "20", "25", "30"],
+            labels: ["0", "2.5", "5", "7.5", "10", "12.5", "15", "17.5", "20"],
             startAngle: 90,
             ticksAngle: 180,
             valueBox: false,
@@ -520,18 +593,34 @@ class IDDGauge extends Gauge {
 // ------------------------------------------------------------
 
 class VDDGauge extends Gauge {
+    /**
+     * @param {object} options  minValue / maxValue / nominal select the dial:
+     *   40 / 55 / 50 for the FTdx101MP's 50 V PA supply (the default, and the
+     *   only dial that existed before #155), 10 / 16 / 13.8 for the 13.8 V
+     *   radios. Ticks and the yellow/green/red bands are derived from them so
+     *   both dials read alike: yellow up to 90 % of nominal, red from 104 %
+     *   (45 V and 52 V on the MP, exactly as before).
+     */
     constructor(canvasId, options = {}) {
+        const { minValue = 40, maxValue = 55, nominal = 50, ...rest } = options;
+        const step  = (maxValue - minValue) > 8 ? 2 : 1;
+        const ticks = [];
+        for (let v = minValue; v < maxValue; v += step) ticks.push(String(v));
+        ticks.push(String(maxValue));
+        const low  = Math.round(nominal * 0.9  * 10) / 10;
+        const high = Math.round(nominal * 1.04 * 10) / 10;
+
         const config = Object.assign({
             renderTo: canvasId,
-            minValue: 10,
-            maxValue: 16,
-            majorTicks: ["10", "11", "12", "13", "14", "15", "16"],
+            minValue,
+            maxValue,
+            majorTicks: ticks,
             highlights: [
-                { from: 10,   to: 12.5, color: "rgba(255,255,0,.25)" },
-                { from: 12.5, to: 15,   color: "rgba(0,255,0,.25)" },
-                { from: 15,   to: 16,   color: "rgba(255,0,0,.25)" }
+                { from: minValue, to: low,      color: "rgba(255,255,0,.25)" },
+                { from: low,      to: high,     color: "rgba(0,255,0,.25)" },
+                { from: high,     to: maxValue, color: "rgba(255,0,0,.25)" }
             ],
-            labels: ["10", "11", "12", "13", "14", "15", "16"],
+            labels: ticks,
             startAngle: 90,
             ticksAngle: 180,
             valueBox: false,
@@ -560,19 +649,19 @@ class VDDGauge extends Gauge {
             colorNeedleCircleInner: "#dc3545",
             colorNeedleCircleInnerEnd: "#dc3545",
             animation: false,   // see "Why the needles are not animated" at the top of this file
-            value: 13.8,
+            value: nominal,
             gaugeTitleShow: true,
             gaugeTitle: 'VDD',
             gaugeTitleId: 'vddMeterValue',
-            gaugeTitleDefault: '13.8',
+            gaugeTitleDefault: nominal.toFixed(1),
             gaugeTitleSuffix: 'V',
             gaugeTitleBg: '#198754',
             gaugeTitleColor: '#ffffff'
-        }, options);
+        }, rest);
 
         super(canvasId, config);
     }
 }
 
 // Export classes as ES module
-export { Gauge, SMeterGauge, PowerGauge, SWRGauge, ALCGauge, CompressionGauge, IDDGauge, VDDGauge };
+export { Gauge, SMeterGauge, PowerGauge, SWRGauge, ALCGauge, TempGauge, CompressionGauge, IDDGauge, VDDGauge };
