@@ -1,6 +1,9 @@
 ﻿@page
 @model Icom_Web_Control.Pages.SettingsModel
 @inject Icom_Web_Control.Services.N1mm.N1mmSpotFeed N1mmSpotFeed
+@{
+    ViewData["Title"] ??= "Settings";
+}
 
 <style>
     /* Collapsible Settings sections — native <details>/<summary> for
