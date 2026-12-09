@@ -12,6 +12,14 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre17 (2026-12-09)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **DX cluster password.** Settings → DX Cluster has a **Password** box, for clusters that ask for one after your callsign. Leave it blank if yours doesn't. IWC sends it after the callsign, and **Test cluster connection** sends it too. Once saved, the box stays empty and shows **Saved**: leave it blank to keep the password, type a new one to replace it, or tick **Clear saved password**. It is kept in its own file, never in settings exports, backups or logs. Cluster logins aren't encrypted, so don't reuse a password from anywhere else. *Ported from Yaesu Web Control.*
+
+---
+
 ### v1.7.1-pre16 (2026-12-09)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
