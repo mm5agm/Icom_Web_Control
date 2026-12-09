@@ -1,4 +1,4 @@
-// Icom Web Control – S-Meter History Panel
+// Radio Web Control – S-Meter History Panel, shared by YWC and IWC
 //
 // Compact 30-second strip-chart that sits below the analog S-meter and shows:
 //   - History polyline of the last 30 s of raw S-meter readings
@@ -17,6 +17,8 @@
 // DOM access outside the canvas, no string formatting. The caller pushes raw
 // 0-255 values via push(); the panel does its own ring-buffer + render loop.
 
+// Any URL for the engine is fine: every copy shares one set of calibration
+// tables (see calibration-engine.js), so this sees the page's calibration.
 import { calibrateSMeterLabel } from '../calibration/calibration-engine.js';
 
 export class SMeterHistoryPanel {

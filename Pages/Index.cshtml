@@ -2202,7 +2202,7 @@
         window.addEventListener('focus', reapplyLabels);
         document.addEventListener('DOMContentLoaded', function () {
             initFreqKeyboard();
-            initMemoriesPanel();
+            initMemoriesPanel({ appShort: 'IWC', appName: 'Icom Web Control' });
             initKeyboardShortcuts({ autoModeForHz });
 
             // Fold the meter gauges and the Clarifier strip away (YWC
