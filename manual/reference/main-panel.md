@@ -39,7 +39,7 @@
 
 ## Top Bar
 
-The top bar contains navigation links, external application buttons, and the radio power button. The app name and current version number (e.g., **Icom Web Control v1.7.0**) are shown in the top-left corner.
+The top bar contains navigation links, external application buttons, and the radio power button. The app name and current version number (e.g., **Icom Web Control v1.7.1**) are shown in the top-left corner.
 
 **Views** in the top bar chooses how you work the radio: **Classic** (this page), **Experimental** ([Experimental UI](#experimental-ui)) or **Radio** ([Radio panel](radio-panel.md#radio-panel)). The same **Views** list is on all three, and the one you are on is highlighted. IWC remembers the view you opened last and starts in it next time, from the desktop shortcut or the tray icon.
 
