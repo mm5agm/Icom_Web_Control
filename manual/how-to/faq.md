@@ -41,6 +41,8 @@ The TX button in IWC sends the CI-V PTT command, which puts the radio into trans
 - **SSB / AM / FM** — the TX path is open but no audio is being injected, so the on-air signal is effectively silent.
 - **DATA / digital modes** — the same as SSB until something else (WSJT-X via USB audio) is feeding audio in.
 
+As a safety net, IWC turns transmit off by itself if the page that keyed it closes or loses its connection for 8 seconds, when the last browser closes, or after 10 minutes of transmitting.
+
 In short, the TX button is "key the radio for testing", not "open the mic". The radio's microphone input is only routed to the TX path when the mic's own **PTT button** (or footswitch, or VOX) triggers TX. IWC doesn't intercept or route audio at all — that side is between your mic and the radio.
 
 What people use it for in practice:

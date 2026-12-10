@@ -169,6 +169,8 @@
     @* Builds every hub connection with a retry policy that never gives up -
        shared with YWC; lives in core/js/hub/. Must load before site.js. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    @* Web TX keep-alive (review 2026-12-10 item 1): watches /api/cat/tx; core js/ui. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script src="~/js/ui/site.js" asp-append-version="true"></script>
     <!-- Update banner — shared with YWC; lives in core/js/update/ and is copied
          into wwwroot by the CopySharedCoreJs target. Independent of site.js. -->

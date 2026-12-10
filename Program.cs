@@ -401,6 +401,10 @@ builder.Services.AddHostedService<RigctldServer>();
 // High SWR / high ALC alert for every page (YWC Discussion #257); GET /api/txalert.
 builder.Services.AddSingleton<TxAlertService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>());
+// Web/voice TX keep-alive, last-browser and 10-minute unkey (review 2026-12-10 item 1).
+builder.Services.AddSingleton<RadioWebControl.Core.Services.TxSafety.TxWatchdog>();
+builder.Services.AddSingleton<TxWatchdogService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TxWatchdogService>());
 
 // Register your settings service
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
