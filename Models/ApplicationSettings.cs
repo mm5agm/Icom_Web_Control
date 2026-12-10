@@ -443,6 +443,33 @@
         // PC may connect unless this is on. Ignored in Docker.
         public bool RigctldAllowNetwork { get; set; } = false;
 
+        /// <summary>
+        /// The port for HRD Logbook (Services/Hrd/HrdServer): IWC answers as
+        /// HRD Rig Control's IP server, frequency and mode only, never
+        /// transmit. Off by default. 7809 is Rig Control's own port.
+        /// AllowNetwork listens on every interface instead of this PC only.
+        /// </summary>
+        public bool HrdServerEnabled { get; set; } = false;
+        public int HrdServerPort { get; set; } = 7809;
+        public bool HrdServerAllowNetwork { get; set; } = false;
+
+        /// <summary>
+        /// The link to N3FJP's Amateur Contact Log (Services/AcLog/AcLogClient):
+        /// IWC connects to N3FJP's TCP API and sends the radio's frequency and
+        /// mode; a spot clicked in N3FJP tunes the radio. Off by default.
+        /// 1100 is N3FJP's default API port; the host is where N3FJP runs.
+        /// </summary>
+        public bool AcLogEnabled { get; set; } = false;
+        public string AcLogHost { get; set; } = "127.0.0.1";
+        public int AcLogPort { get; set; } = 1100;
+        /// <summary>
+        /// Each QSO WSJT-X logs goes to N3FJP too (ADDADIFRECORD), while the
+        /// N3FJP link is on. On by default: IWC holds WSJT-X's UDP port, so
+        /// N3FJP can't hear WSJT-X itself. Untick if another program (JTAlert,
+        /// GridTracker) already logs them to N3FJP, or they'll go in twice.
+        /// </summary>
+        public bool AcLogSendWsjtxQsos { get; set; } = true;
+
         // A clicked DX spot's call goes to Log4OM's callsign box through its
         // UDP Remote Control interface (Services/Loggers/LoggerCallsignService;
         // from YWC, Rick W2JAZ 2026-12-06). Off by default. Log4OM follows

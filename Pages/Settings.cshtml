@@ -1,6 +1,8 @@
 ﻿@page
 @model Icom_Web_Control.Pages.SettingsModel
 @inject Icom_Web_Control.Services.N1mm.N1mmSpotFeed N1mmSpotFeed
+@inject Icom_Web_Control.Services.Hrd.HrdServer HrdServer
+@inject Icom_Web_Control.Services.AcLog.AcLogClient AcLogClient
 @{
     ViewData["Title"] ??= "Settings";
 }
@@ -2882,6 +2884,92 @@
                             too; in its cluster list use this PC's address instead of <code>127.0.0.1</code>.
                         </div>
                     </div>
+        </div>
+    </details>
+
+    <!-- HRD Logbook: IWC answers as HRD Rig Control's IP server (YWC #567) -->
+    <details class="settings-section" data-tab="programs" id="hrdSettings">
+        <summary><i class="bi bi-journal-bookmark" aria-hidden="true"></i>&nbsp;Ham Radio Deluxe Logbook</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                Lets HRD Logbook show the radio's frequency and mode, and tune the radio when you click a spot in
+                its DX cluster pane, while Icom Web Control has the COM port. IWC answers in place of HRD Rig
+                Control, so don't run Rig Control. HRD Logbook looks for Rig Control on this PC
+                (<code>localhost</code>) at the port below.
+            </p>
+            <p class="form-text">
+                Frequency and mode only. This port never transmits and has no buttons: anything else HRD asks for
+                is refused and written to the log.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Settings.HrdServerEnabled" />
+                <label class="form-check-label" asp-for="Settings.HrdServerEnabled">Turn on the port for HRD Logbook</label>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.HrdServerPort" class="form-label">Port</label>
+                <input asp-for="Settings.HrdServerPort" class="form-control" type="number" min="1024" max="65535" step="1" style="max-width: 10em" />
+                <div class="form-text">
+                    <strong>Default:</strong> 7809, HRD Rig Control's own port. If Rig Control is running it has that
+                    port, so close it.
+                    @{ var hs = HrdServer.Status; }
+                    <br /><span id="hrdStatus">@(hs.Listening ? $"Listening on port {hs.Port}. HRD connections: {hs.Clients}." : "Not listening.")</span>
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Settings.HrdServerAllowNetwork" />
+                <label class="form-check-label" asp-for="Settings.HrdServerAllowNetwork">Allow HRD Logbook on another PC</label>
+                <div class="form-text">
+                    Off: only HRD Logbook on this PC can connect. On: any PC on your network can, so leave it off
+                    unless Logbook runs elsewhere, and then use this PC's address instead of localhost.
+                </div>
+            </div>
+            <div class="form-text mt-2">After Save Settings the port changes within a few seconds, no restart needed.</div>
+        </div>
+    </details>
+
+    <!-- N3FJP Amateur Contact Log: IWC connects to its TCP API (YWC #569) -->
+    <details class="settings-section" data-tab="programs" id="aclogSettings">
+        <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;N3FJP Amateur Contact Log</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                Sends the radio's frequency and mode to N3FJP's Amateur Contact Log (and N3FJP's contest loggers),
+                and tunes the radio when you click a spot there, while Icom Web Control has the COM port.
+                IWC connects to N3FJP's TCP API, so in N3FJP turn on <strong>Settings, Application Program
+                Interface, TCP API Enabled</strong>, and leave N3FJP's own rig interface off (it would want the COM port).
+            </p>
+            <p class="form-text">
+                Nothing from N3FJP can transmit: IWC only takes a frequency from it.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Settings.AcLogEnabled" />
+                <label class="form-check-label" asp-for="Settings.AcLogEnabled">Connect to N3FJP</label>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Settings.AcLogSendWsjtxQsos" />
+                <label class="form-check-label" asp-for="Settings.AcLogSendWsjtxQsos">Send WSJT-X QSOs to N3FJP</label>
+                <div class="form-text">
+                    Each QSO WSJT-X logs goes into N3FJP's log too. IWC listens to WSJT-X, so N3FJP can't hear it itself.
+                    Untick it if JTAlert or GridTracker already logs your WSJT-X QSOs to N3FJP, or they'll go in twice.
+                </div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.AcLogHost" class="form-label">N3FJP's address</label>
+                <input asp-for="Settings.AcLogHost" class="form-control" style="max-width: 16em" />
+                <div class="form-text"><strong>Default:</strong> 127.0.0.1, N3FJP on this PC.</div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Settings.AcLogPort" class="form-label">Port</label>
+                <input asp-for="Settings.AcLogPort" class="form-control" type="number" min="1" max="65535" step="1" style="max-width: 10em" />
+                <div class="form-text">
+                    <strong>Default:</strong> 1100, N3FJP's own API port.
+                    @if (Model.Settings.AcLogEnabled)
+                    {
+                        var acs = AcLogClient.Status;
+                        <br /><span id="aclogStatus">@(acs.ConnectedTo is { } to ? $"Connected to N3FJP at {to}." : $"Not connected{(acs.LastFailure is { } why ? $": {why}" : "")}. IWC tries again every few seconds.")</span>
+                    }
+                </div>
+            </div>
+            <div class="form-text mt-2">After Save Settings IWC connects within a few seconds, no restart needed.</div>
         </div>
     </details>
 

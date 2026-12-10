@@ -294,6 +294,15 @@ namespace Icom_Web_Control.Pages
                 current.N1mmSpotFeedAllowNetwork = Settings.N1mmSpotFeedAllowNetwork;
                 current.RigctldAllowNetwork = Settings.RigctldAllowNetwork;
 
+                // HRD Logbook port and the N3FJP link
+                current.HrdServerEnabled      = Settings.HrdServerEnabled;
+                current.HrdServerPort         = Icom_Web_Control.Services.Hrd.HrdServer.ClampPort(Settings.HrdServerPort);
+                current.HrdServerAllowNetwork = Settings.HrdServerAllowNetwork;
+                current.AcLogEnabled          = Settings.AcLogEnabled;
+                current.AcLogHost             = Icom_Web_Control.Services.AcLog.AcLogClient.CleanHost(Settings.AcLogHost);
+                current.AcLogPort             = Icom_Web_Control.Services.AcLog.AcLogClient.ClampPort(Settings.AcLogPort);
+                current.AcLogSendWsjtxQsos    = Settings.AcLogSendWsjtxQsos;
+
                 // Accessibility
                 current.ShowFrequencyArrowButtons = Settings.ShowFrequencyArrowButtons;
                 // Space cannot round-trip as a lone " " through HTML form posts —
