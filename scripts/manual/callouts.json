@@ -47,7 +47,7 @@
         },
         {
           "selector": ".rp-keys",
-          "label": "VFO A/B, COMP, MONI, ATU, TUNE, VOICE, X-WATCH and MOD IN keys",
+          "label": "VFO A/B, COMP, MONI, ATU, TUNE, TX, VOICE, X-WATCH and MOD IN keys",
           "at": "ml",
           "dx": -12
         },
