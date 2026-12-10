@@ -1,19 +1,28 @@
-// Icom Web Control – On-screen Frequency Keyboard
+// On-screen Frequency Keyboard – shared by YWC and IWC (core/js/ui)
 // Floating, draggable, resizable <dialog> for entering VFO frequencies.
 // Position and size persist to localStorage across sessions.
 
 const STORAGE_KEY  = 'freqKeyboard.layout';
 const MIN_FREQ_HZ  = 30_000;
-// The page sets the radio's limit (Pages/Index.cshtml). Above 99.999999 MHz the
-// entry needs a ninth digit.
-const maxFreqHz    = () => window._radioMaxHz || 74_800_000;
-const digitCount   = () => maxFreqHz() >= 100_000_000 ? 9 : 8;
+
+// Upper limit and digit count follow the configured radio: eight digits up to
+// 99.999999 MHz, nine above (the FT-991A's 470 MHz, an IC-9700). YWC puts it on
+// #vfoRow's data-max-hz (from RadioCapabilities.FrequencyRangeHz); IWC's Index
+// sets window._radioMaxHz. Read on each call, not imported from site.js -- two
+// import URLs would make two module instances.
+export function maxFreqHz() {
+    const fromRow = Number(document.getElementById('vfoRow')?.dataset?.maxHz);
+    if (Number.isFinite(fromRow) && fromRow > 0) return fromRow;
+    const fromPage = Number(window._radioMaxHz);
+    return Number.isFinite(fromPage) && fromPage > 0 ? fromPage : 75_000_000;
+}
+function digitCount() { return maxFreqHz() >= 100_000_000 ? 9 : 8; }
 
 // ── State ────────────────────────────────────────────────────────────────────
 
 let _receiver = 'A';
-let _digits   = Array(8).fill('0');  // [d0..d7] → display as d0d1.d2d3d4d5d6d7 MHz
-let _cursor   = 0;                   // current digit position
+let _digits   = Array(8).fill('0');  // [d0..d7] → d0d1.d2d3d4d5d6d7 MHz (nine digits on a 470 MHz radio)
+let _cursor   = 0;                   // current digit position, 0 to digitCount() - 1
 
 // ── DOM refs ─────────────────────────────────────────────────────────────────
 
@@ -73,6 +82,30 @@ function pressClear() {
     renderDisplay();
 }
 
+// The decimal point: the digits typed since the cursor was at the left are
+// the megahertz, so 3 . 6 3 gives 3.630000 and 14 . 074 gives 14.074000.
+// They move right into the megahertz places, the rest is zeroed, and the
+// cursor goes to the first digit after the point. With the cursor already
+// past the point it only moves there.
+function pressPoint() {
+    clearError();
+    const mhzLen = _digits.length - 6;
+    if (_cursor <= mhzLen) {
+        const typed = _digits.slice(0, _cursor);
+        _digits = Array(_digits.length).fill('0');
+        typed.forEach((d, i) => { _digits[mhzLen - typed.length + i] = d; });
+    }
+    _cursor = mhzLen;
+    renderDisplay();
+}
+
+// 000: zero the last three digits, the hertz, leaving the cursor where it is.
+function pressZeros() {
+    clearError();
+    for (let i = _digits.length - 3; i < _digits.length; i++) _digits[i] = '0';
+    renderDisplay();
+}
+
 function pressBackspace() {
     clearError();
     _digits[_cursor] = '0';
@@ -84,7 +117,7 @@ async function pressEnter() {
     clearError();
     const hz = digitsToHz();
     if (hz < MIN_FREQ_HZ || hz > maxFreqHz()) {
-        showError(`Must be between 0.030 and ${(maxFreqHz() / 1_000_000).toFixed(3)} MHz`);
+        showError(`Must be between 0.030 and ${(maxFreqHz() / 1e6).toFixed(3)} MHz`);
         return;
     }
     if (window.radioControl?.setFrequency) {
@@ -92,6 +125,7 @@ async function pressEnter() {
     }
     // Confirm the entry to a voice-announcement user
     if (window.voiceAnnounce) window.voiceAnnounce.sayFrequencyEntered(hz);
+    closeKeyboard();
 }
 
 // ── Physical keyboard handler ─────────────────────────────────────────────────
@@ -102,12 +136,27 @@ function initPhysicalKeyboard() {
     document.addEventListener('keydown', e => {
         if (!_dialog.open) return;
 
+        // Someone typing into a text box (the CW Send line, a DX watch
+        // callsign, a keyer memory) is not entering a frequency, however
+        // many digits they type. Leave those keystrokes alone.
+        const t = e.target;
+        if (t && (t.tagName === 'TEXTAREA' || t.isContentEditable ||
+                 (t.tagName === 'INPUT' && !/^(button|checkbox|radio|range|submit|reset)$/i.test(t.type || 'text'))))
+            return;
+
         // Digit keys: always route to the keyboard while it is open.
-        // There are no text inputs on the main page, so capturing digits is safe.
         if (e.key >= '0' && e.key <= '9') {
             e.preventDefault();
             e.stopPropagation();
             pressDigit(e.key);
+            return;
+        }
+
+        // The decimal point; a comma too, for a European keyboard or keypad.
+        if (e.key === '.' || e.key === ',' || e.code === 'NumpadDecimal') {
+            e.preventDefault();
+            e.stopPropagation();
+            pressPoint();
             return;
         }
 
@@ -119,18 +168,35 @@ function initPhysicalKeyboard() {
             return;
         }
 
-        // Navigation keys only apply when focus is within the dialog.
+        // Enter / Backspace / Delete apply whenever the keypad is open, even if
+        // focus has left the dialog (e.g. after a band-button click, or if a
+        // shortcut briefly focused the main VFO display). Arrow cursor moves
+        // stay dialog-focused so they don't steal from other widgets.
+        if (e.key === 'Enter') {
+            if (document.activeElement?.id === 'freqKbEnter') return;
+            e.preventDefault();
+            e.stopPropagation();
+            pressEnter();
+            return;
+        }
+        if (e.key === 'Backspace') {
+            e.preventDefault();
+            e.stopPropagation();
+            pressBackspace();
+            return;
+        }
+        if (e.key === 'Delete') {
+            e.preventDefault();
+            e.stopPropagation();
+            pressClear();
+            return;
+        }
+
+        // Cursor arrows only when focus is within the dialog.
         if (!_dialog.contains(document.activeElement)) return;
 
         if (e.key === 'ArrowLeft')       { e.preventDefault(); moveCursor(-1); }
         else if (e.key === 'ArrowRight') { e.preventDefault(); moveCursor(1); }
-        else if (e.key === 'Backspace')  { e.preventDefault(); pressBackspace(); }
-        else if (e.key === 'Delete')     { e.preventDefault(); pressClear(); }
-        else if (e.key === 'Enter') {
-            if (document.activeElement?.id === 'freqKbEnter') return;
-            e.preventDefault();
-            pressEnter();
-        }
     }, true); // capture phase — fires before any element handler
 }
 
@@ -314,6 +380,8 @@ export function initFreqKeyboard() {
     document.getElementById('freqKbLeft').addEventListener('click',      () => moveCursor(-1));
     document.getElementById('freqKbRight').addEventListener('click',     () => moveCursor(1));
     document.getElementById('freqKbBackspace').addEventListener('click', pressBackspace);
+    document.getElementById('freqKbPoint')?.addEventListener('click',    pressPoint);
+    document.getElementById('freqKbZeros')?.addEventListener('click',    pressZeros);
     document.getElementById('freqKbClear').addEventListener('click',     pressClear);
     document.getElementById('freqKbEnter').addEventListener('click',     pressEnter);
 
@@ -322,4 +390,8 @@ export function initFreqKeyboard() {
 
     initPhysicalKeyboard();
     initFrequencyUpdateListener();
+
+    // For keyboard-shortcuts.js (and anything else) that must not re-import this
+    // module under a different URL — same instance, same dialog refs.
+    window.openFreqKeyboard = openKeyboard;
 }

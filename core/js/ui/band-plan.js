@@ -1,26 +1,26 @@
 // Band segment data for IARU Region 1, Region 2, Region 3, and Japan.
 // Frequencies in Hz. Each entry gives the representative dial frequency and
-// the mode string used by this app (the vocabulary CivRadioController accepts,
-// e.g. 'CW-U', 'DATA-U', 'RTTY-L', 'LSB', 'USB' — mapped to IC-7300 CI-V bytes).
+// the mode string used by both apps (YWC's CatMessageDispatcher mode names;
+// IWC's CivRadioController takes the same vocabulary, e.g. 'CW-U', 'DATA-U',
+// 'RTTY-L', 'LSB', 'USB', and maps it to CI-V bytes).
+//
+// Shared by YWC and IWC (core/js/ui); merged 2026-12-10.
 //
 // Region 1 = Europe, Africa, Middle East, Northern Asia (IARU R1 band plan)
 // Region 2 = Americas (IARU R2; USA FCC Part 97 used as primary reference)
 // Region 3 = Asia-Pacific excluding Japan (IARU R3 band plan)
 // Japan    = JARL band plan (differs from IARU R3 in several key areas)
 //
-// RTTY is 'RTTY-L' on every band, never 'RTTY-U'. In this app's vocabulary
-// 'RTTY-L' is the IC-7300's plain RTTY (CI-V mode 04) and 'RTTY-U' is RTTY-R
-// (08) - the reverse mode. Amateur RTTY is the lower-sideband case on every
-// band: measured on the bench 2026-09-24, normal RTTY puts space above mark
-// and the dial reads mark. Selecting RTTY-R from a band button therefore
-// handed the radio's own decoder mark and space swapped, and the RTTY Tuner
-// needed Rev pressed to show a cross. 20/15/10m carried 'RTTY-U' here while
-// 80/40m carried 'RTTY-L', which is how the inconsistency was spotted; it was
-// inherited from Yaesu Web Control's table before YWC corrected its own
-// (YWC v2.5.3-pre1).
-//// FT8 frequencies (14.074, 7.074 etc.) are the same worldwide regardless of region.
+// FT8 frequencies (14.074, 7.074 etc.) are the same worldwide regardless of region.
 // Differences are mainly in the SSB segment start, 80m/40m phone calling areas,
 // and 60m allocations.
+//
+// RTTY is RTTY-L on every band, not USB-style RTTY-U above 10 MHz. On the
+// FTdx101MP the dial sits on the upper tone in both modes, so RTTY-U hands the
+// radio's decoder amateur RTTY with mark and space swapped and it prints
+// rubbish. Seen in CQ WW RTTY on 20m, 2026-09-26. On the IC-7300 'RTTY-L' is
+// plain RTTY (CI-V 04) and 'RTTY-U' is RTTY-R (08), so the same rule holds:
+// measured on the bench 2026-09-24, normal RTTY puts space above mark.
 
 export const BAND_PLANS = {
     Region1: {
@@ -357,7 +357,7 @@ BAND_PLANS.USA = BAND_PLANS.Region2;
 // advice.
 //
 // Externalising this data to a JSON file in the install folder is on the
-// roadmap for the next release so corrections can ship without a IWC update.
+// roadmap for the next release so corrections can ship without an app update.
 export const BAND_EDGES = {
     Region1: [
         { name: '160m', lo:   1810000, hi:   2000000 },
@@ -436,6 +436,52 @@ export const BAND_EDGES = {
 BAND_EDGES.UK  = BAND_EDGES.Region1;
 BAND_EDGES.USA = BAND_EDGES.Region2;
 
+// ── The operator's JSON overlay, across duplicate copies of this module ─────
+//
+// A module's identity is its full URL, query string included, and this file is
+// imported under three of them: `?v=<AppVersion>` from Index.cshtml, `?v=1`
+// from spectrum-panel.js and dx-spots-panel.js, and bare from
+// keyboard-shortcuts.js. The browser therefore evaluates it three times and
+// each copy owns its own BAND_PLANS / BAND_EDGES.
+//
+// Today that is harmless -- the other copies are imported only for modeForHz
+// and autoModeForHz (which just wraps it),
+// which is hard-coded and reads neither table. It stops being harmless the
+// moment a module imports segmentForHz, BAND_EDGES or getSegments, because
+// loadBandPlanFromServer() would overlay the operator's bandplan.default.json
+// onto Index's copy alone and the others would silently go on using the shipped
+// defaults. That is a bug with no symptom at the point it is written, so it is
+// closed here rather than waited for. The same shape did bite the tuning step
+// on 2026-09-20 -- see ui/tuning-step.js.
+//
+// Each copy keeps its OWN shipped tables and registers them. Adopting another
+// copy's objects would be simpler, but it lets a stale cached copy win on
+// upgrade: `?v=1` is the same URL release after release, so it can come from
+// the browser cache while the versioned URL is fresh.
+const bandPlanCopies = (globalThis.__rwcBandPlanCopies ??= []);
+const thisBandPlanCopy = { plans: BAND_PLANS, edges: BAND_EDGES };
+bandPlanCopies.push(thisBandPlanCopy);
+
+function applyBandPlanOverlay(data, copy) {
+    if (data?.bandPlans && typeof data.bandPlans === 'object') {
+        for (const key of Object.keys(copy.plans)) delete copy.plans[key];
+        Object.assign(copy.plans, data.bandPlans);
+        copy.plans.UK  = copy.plans.Region1;
+        copy.plans.USA = copy.plans.Region2;
+    }
+    if (data?.bandEdges && typeof data.bandEdges === 'object') {
+        for (const key of Object.keys(copy.edges)) delete copy.edges[key];
+        Object.assign(copy.edges, data.bandEdges);
+        copy.edges.UK  = copy.edges.Region1;
+        copy.edges.USA = copy.edges.Region2;
+    }
+}
+
+// A copy evaluated after the fetch has already finished still needs the data.
+if (globalThis.__rwcBandPlanOverlay) {
+    applyBandPlanOverlay(globalThis.__rwcBandPlanOverlay, thisBandPlanCopy);
+}
+
 // ── Nearest band ────────────────────────────────────────────────────────────
 //
 // Answers a different question to the tables above: not "may I transmit here"
@@ -481,12 +527,13 @@ export function nearestBandForHz(hz, edges) {
 // At startup, Index.cshtml calls loadBandPlanFromServer() to overlay updates
 // from /bandplan.default.json (sitting in the install folder). Operators who
 // notice the RSGB / FCC / JARL has tweaked a band plan can drop in an updated
-// JSON file without waiting for a IWC release — restart the app and the new
+// JSON file without waiting for an app release — restart the app and the new
 // data takes effect. The format is documented in the file's _comment field.
 //
 // We mutate BAND_PLANS / BAND_EDGES in place rather than re-exporting so
 // existing consumers (Index.cshtml's `BAND_PLANS[region]` access pattern,
-// segmentForHz, getSegments, etc.) pick up the new values automatically.
+// segmentForHz, getSegments, etc.) pick up the new values automatically -- in
+// every copy of this module the page has loaded, not just the one that fetched.
 export async function loadBandPlanFromServer() {
     try {
         // Cache-bust on the URL so users dropping in an updated JSON see it
@@ -494,18 +541,11 @@ export async function loadBandPlanFromServer() {
         const res = await fetch('/bandplan.default.json?t=' + Date.now());
         if (!res.ok) return false;
         const data = await res.json();
-        if (data?.bandPlans && typeof data.bandPlans === 'object') {
-            for (const key of Object.keys(BAND_PLANS)) delete BAND_PLANS[key];
-            Object.assign(BAND_PLANS, data.bandPlans);
-            BAND_PLANS.UK  = BAND_PLANS.Region1;
-            BAND_PLANS.USA = BAND_PLANS.Region2;
-        }
-        if (data?.bandEdges && typeof data.bandEdges === 'object') {
-            for (const key of Object.keys(BAND_EDGES)) delete BAND_EDGES[key];
-            Object.assign(BAND_EDGES, data.bandEdges);
-            BAND_EDGES.UK  = BAND_EDGES.Region1;
-            BAND_EDGES.USA = BAND_EDGES.Region2;
-        }
+
+        // Remembered, then applied to every copy of this module the page has
+        // loaded -- and to any copy evaluated later. See the note by BAND_EDGES.
+        globalThis.__rwcBandPlanOverlay = data;
+        for (const copy of bandPlanCopies) applyBandPlanOverlay(data, copy);
         return true;
     } catch {
         // Network failure / bad JSON — keep the hardcoded defaults.
@@ -585,7 +625,7 @@ export function segmentForHz(bandPlan, band, hz) {
  * USB because every region uses USB on 5 MHz.
  *
  * Returns one of the mode names accepted by window.setMode() (LSB, USB, CW-U,
- * DATA-U, RTTY-U, FM, AM). Returns null for frequencies outside known amateur
+ * DATA-U, FM, AM). Returns null for frequencies outside known amateur
  * bands so the caller can decide not to change mode.
  */
 export function modeForHz(hz, region = globalThis.bandPlan) {
@@ -648,38 +688,47 @@ export function modeForHz(hz, region = globalThis.bandPlan) {
     return null;
 }
 
+// Settings > Band Plan > "change mode automatically when tuning", rendered by
+// each app's Razor pages as window.ywcAutoModeChangeOnTune or
+// window.iwcAutoModeChangeOnTune. Compared against false, so a page that does
+// not render it keeps the old behaviour (on).
+function autoModeChangeOff() {
+    return globalThis.ywcAutoModeChangeOnTune === false
+        || globalThis.iwcAutoModeChangeOnTune === false;
+}
+
 /**
- * modeForHz, gated by the operator's "change mode automatically when tuning"
- * setting. Returns null - meaning "leave the mode alone" - when it is off.
+ * modeForHz, but obeying the operator's "change mode automatically when
+ * tuning from the band plan" setting (Settings > Band Plan). Returns null
+ * when that setting is off, which every caller already treats as "leave the
+ * mode alone" because modeForHz returns null out of band too.
  *
  * Use this, not modeForHz, for any mode change the operator did not ask for
- * by name: clicking the spectrum, clicking a DX spot. Picking a named segment
- * from a VFO's band dropdown is an explicit choice and goes on using that
- * segment's own mode either way.
+ * by name: clicking the spectrum, clicking a DX spot, stepping through spots
+ * from the keyboard. Picking a named segment from a VFO band dropdown is an
+ * explicit choice and keeps using the segment's own mode.
  *
- * This is the only place the flag is read, deliberately. A truthiness test at
- * a call site would read undefined as off and silently kill mode-follow on
- * every page that does not render the flag, so the comparison is against
- * false and it lives here alone.
+ * Why it matters more than a wrong label: SSB MOD SOURCE defaults to MIC and
+ * DATA MOD SOURCE to REAR on the FTdx101MP/D and FTdx10, so a mode change
+ * nobody asked for moves the transmit audio input from the rear/USB port to
+ * the front-panel microphone. Receive goes on decoding, so it stays invisible
+ * until the operator transmits. Discussion #169 (Bruce VK2RT, RTTY contest).
  *
- * Why it matters more than a wrong label: MENU > SET > Connectors > MOD Input
- * names the transmit audio source separately either side of the Data switch
- * ("DATA OFF MOD", "DATA MOD"), so a mode change nobody asked for can move
- * the transmit audio input away from USB. Receive goes on decoding, which is
- * why it stays invisible until the operator transmits. Asked for by Bruce
- * VK2RT for RTTY contest work in Yaesu Web Control discussion #169; the same
- * setting, under the same name, in both apps.
+ * Safe to import from any copy of this module despite the note above about
+ * bandPlanCopies: like modeForHz it reads no table, only the flag, and it
+ * reads it at call time so a late Razor assignment still wins.
  */
 export function autoModeForHz(hz) {
-    // Undefined on pages that never render the flag, so default to on - the
-    // behaviour everyone had before this setting existed.
-    if (globalThis.iwcAutoModeChangeOnTune === false) return null;
+    // Undefined on pages that never render the flag (and in unit tests), so
+    // default to on — the behaviour everyone had before this setting existed.
+    // Each app renders its own name; only one is ever present on a page.
+    if (autoModeChangeOff()) return null;
 
     // A panel whose whole job is to sit in one mode while the operator tunes
     // around registers itself in globalThis.radioModeHolds while it is open,
     // and the band plan stands down for as long as it is there.
     //
-    // Without this, tuning round a signal with the RTTY tuner open takes the
+    // Without this, tuning round a signal with IWC's RTTY tuner open took the
     // radio out from under it: on 30m the plan says CW for 10.100, so the
     // click that moved the dial also wrote CW-U, the page's mode guard saw a
     // mode the tuner is no use in and closed the dialog two seconds later, and
@@ -687,7 +736,6 @@ export function autoModeForHz(hz) {
     // 2026-10-09: "when i change the frequency, the radio reverts to cw and
     // rtty tune stops". The mode is the panel's until the operator closes it.
     if (globalThis.radioModeHolds?.size) return null;
-
     return modeForHz(hz);
 }
 
@@ -720,7 +768,7 @@ export function modeForSpotMode(hz, spotMode) {
  * setting is off, or a panel holds the mode).
  */
 export function autoModeForSpot(hz, spotMode) {
-    if (globalThis.iwcAutoModeChangeOnTune === false) return null;
+    if (autoModeChangeOff()) return null;
     if (globalThis.radioModeHolds?.size) return null;
     return modeForSpotMode(hz, spotMode) ?? modeForHz(hz);
 }

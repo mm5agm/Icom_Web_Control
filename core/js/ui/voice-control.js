@@ -12,14 +12,33 @@
 // is being reported; a button ignores updates that aren't its own so the
 // other button doesn't flicker.
 //
-// window.iwcVoiceEnabled (server-rendered in _Layout.cshtml) gates whether
-// any mic button is shown at all. VFO B's button is additionally hidden on
-// single-receiver radios via #vfoRow's data-single-receiver attribute.
+// Shared by YWC and IWC (core/js/ui). The app comes from <html data-app>
+// ("ywc" or "iwc"; IWC's data-gauge-faces="icom" is the fallback) and names
+// every window value below: window.ywcVoiceEnabled / window.iwcVoiceEnabled
+// and so on.
+//
+// window.<app>VoiceEnabled (server-rendered in _Layout.cshtml, _FlexLayout.cshtml
+// and RadioPanel.cshtml) gates whether any mic button is shown at all. VFO B's
+// button is additionally hidden on single-receiver radios via #vfoRow's
+// data-single-receiver attribute.
+//
+// The mic buttons need not exist when this script runs. Classic has them in
+// the page; Experimental clones them from <template>s when its dock mounts the
+// VFO panels (ywc-flex-template-mounted), and can mount a panel again after it
+// is closed; the Radio page builds them inside its VOICE window. So binding is
+// a scan that can run any number of times: a button is bound once
+// (data-voice-bound), and window.<app>Voice.scan() lets a page ask for a scan
+// after it has added the markup. window.<app>Voice.help() opens the command
+// list; IWC's Radio page has no mic buttons and opens it from its VOICE key.
 
 (function () {
     'use strict';
 
-    if (!window.iwcVoiceEnabled) return;
+    const ds = document.documentElement.dataset;
+    const APP = (ds.app === 'ywc' || ds.app === 'iwc') ? ds.app
+              : (ds.gaugeFaces === 'icom' ? 'iwc' : 'ywc');
+
+    if (!window[APP + 'VoiceEnabled']) return;
 
     // ---- Right-click voice-command help ----------------------------------
     //
@@ -79,10 +98,6 @@
             });
     }
 
-    // The Radio page has no mic buttons; its VOICE key opens this list on a
-    // right-click through window.iwcVoice.help().
-    window.iwcVoice = { help: openVoiceHelp };
-
     function createVfoVoiceControl(vfo, defaultStepHz) {
         const suffix    = vfo; // 'A' | 'B'
         const container = document.getElementById('voiceMicContainer' + suffix);
@@ -90,6 +105,8 @@
         const stepSelect = document.getElementById('voiceNudgeStepSelect' + suffix);
         const lastHeardEl = document.getElementById('voiceLastHeard' + suffix);
         if (!btn || !container) return null;
+        if (btn.dataset.voiceBound === '1') return null;
+        btn.dataset.voiceBound = '1';
 
         container.style.display = '';
 
@@ -98,9 +115,9 @@
             stepSelect.addEventListener('change', async function () {
                 const stepHz = parseInt(this.value, 10);
                 // The voice nudge step and the spectrum wheel step are the same
-                // number to the operator, so changing one changes both.
+                // number to the operator, so changing one changes both (YWC #168).
                 // fromVoice stops tuning-step.js POSTing it straight back.
-                window.iwcTuningStep?.set(vfo, stepHz, { fromVoice: true });
+                window[APP + 'TuningStep']?.set(vfo, stepHz, { fromVoice: true });
                 try {
                     await fetch('/api/voice/nudge-step', {
                         method: 'POST',
@@ -116,13 +133,18 @@
         // ---- Visual state --------------------------------------------
 
         // Only the colour variant is swapped; the button's layout classes
-        // (d-flex/centering) and its fixed size stay put. Rebuilding className
-        // wholesale used to drop those and reflow the icon.
+        // (voice-mic-btn/d-flex/centering) and its fixed size stay put.
+        // Rebuilding className wholesale used to drop those and reflow the icon.
         const COLOUR_CLASSES = ['btn-outline-danger', 'btn-danger', 'btn-success', 'btn-warning'];
         function setButtonClass(styleSuffix) {
             btn.classList.remove(...COLOUR_CLASSES);
             btn.classList.add('btn-' + styleSuffix);
         }
+        // Only setIdleVisual clears the listening class: the pulsing red is
+        // held until release (Idle), which is the deliberate proof-of-release
+        // cue. Heard/Executing broadcasts arriving after release then show
+        // through as green; the .voice-mic-listening !important rule keeps them
+        // red while the button is still held.
         function setIdleVisual()        { btn.classList.remove('voice-mic-listening'); setButtonClass('outline-danger'); }
         function setListeningVisual()   { setButtonClass('danger'); btn.classList.add('voice-mic-listening'); }
         function setHeardVisual()       { setButtonClass('success'); }
@@ -177,19 +199,16 @@
         btn.addEventListener('touchstart', function (e) { e.preventDefault(); startListening(); });
 
         // Right-click (desktop only — long-press is already PTT on touch) pops
-        // up the generated-from-config voice command list. Shared across both
-        // mic buttons, so it lives in openVoiceHelp() outside this factory.
+        // up the generated-from-config voice command list.
         btn.addEventListener('contextmenu', function (e) {
             e.preventDefault();
             openVoiceHelp();
         });
 
-        // mouseup/touchend is listened on document (not just the button) so
+        // mouseup/touchend are listened on document (not just the button) so
         // that dragging the pointer off the button while held still stops
         // listening on release rather than sticking in the Listening state.
-        document.addEventListener('mouseup', function () { if (pressed) stopListening(); });
-        document.addEventListener('touchend', function () { if (pressed) stopListening(); });
-        document.addEventListener('touchcancel', function () { if (pressed) stopListening(); });
+        // One set of document listeners serves every bound button (below).
 
         function handleStatusUpdate(status) {
             // status: { state, lastHeard, lastIntent, errorMessage, vfo }
@@ -220,25 +239,52 @@
             }
         }
 
-        return { vfo, stepSelect, handleStatusUpdate };
+        return {
+            vfo, btn, stepSelect, handleStatusUpdate,
+            release: function () { if (pressed) stopListening(); },
+        };
     }
 
-    const controls = [
-        createVfoVoiceControl('A', window.iwcVoiceNudgeStepHzA),
-        createVfoVoiceControl('B', window.iwcVoiceNudgeStepHzB),
-    ].filter(Boolean);
+    // Every button bound so far. A button the page has since removed (an
+    // Experimental panel closed and mounted again) is dropped on the next scan.
+    let controls = [];
+    let lastStatus = null;
+
+    function scan() {
+        controls = controls.filter(function (c) { return c.btn.isConnected; });
+        ['A', 'B'].forEach(function (vfo) {
+            const c = createVfoVoiceControl(vfo, window[APP + 'VoiceNudgeStepHz' + vfo]);
+            if (!c) return;
+            controls.push(c);
+            if (lastStatus) c.handleStatusUpdate(lastStatus);
+        });
+    }
+    window[APP + 'Voice'] = { scan: scan, help: openVoiceHelp };
 
     // VFO B's mic button exists in the DOM even on single-receiver radios
     // (it's rendered unconditionally, like the rest of the VFO B controls)
     // but #vfoRow hides the whole VFO B panel via CSS in that case, so no
     // extra gating is needed here.
 
-    if (controls.length === 0) return;
+    scan();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan);
+    // Experimental: the VFO panels are cloned from templates as the dock mounts
+    // them. The dock is core/js/flex, which keeps the ywc- event names in both apps.
+    window.addEventListener('ywc-flex-template-mounted', function (e) {
+        const which = e && e.detail && e.detail.component;
+        if (!which || which === 'vfoA' || which === 'vfoB') scan();
+    });
+    window.addEventListener('ywc-flex-ready', scan);
+
+    function releaseAll() { controls.forEach(function (c) { c.release(); }); }
+    document.addEventListener('mouseup', releaseAll);
+    document.addEventListener('touchend', releaseAll);
+    document.addEventListener('touchcancel', releaseAll);
 
     // ---- SignalR status + nudge-step sync ---------------------------------
 
-    // The site.js module owns the SignalR connection lifecycle. It exposes
-    // window.signalRConnection (or similar) once connected. To avoid
+    // The page owns the SignalR connection lifecycle. site.js (Classic and
+    // Experimental) and RadioPanel.cshtml expose it as window.signalRConnection. To avoid
     // coupling, we just listen for events on whichever connection appears on
     // window.
     function tryAttachSignalR() {
@@ -248,6 +294,7 @@
             return;
         }
         conn.on('VoiceStatusUpdate', function (status) {
+            lastStatus = status;
             controls.forEach(function (c) { c.handleStatusUpdate(status); });
         });
         conn.on('RadioStateUpdate', function (update) {
@@ -259,7 +306,7 @@
                     c.stepSelect.value = String(update.value);
                     // A spoken "set step size" is a change to the shared tuning
                     // step, so the spectrum wheel follows it too.
-                    window.iwcTuningStep?.set(c.vfo, parseInt(update.value, 10), { fromVoice: true });
+                    window[APP + 'TuningStep']?.set(c.vfo, parseInt(update.value, 10), { fromVoice: true });
                 }
             });
         });
@@ -269,6 +316,8 @@
     // Pull initial status once so each button reflects server state on page
     // load (e.g. Error if the configured SAPI locale is missing).
     fetch('/api/voice/status').then(r => r.ok ? r.json() : null).then(s => {
-        if (s) controls.forEach(function (c) { c.handleStatusUpdate(s); });
+        if (!s) return;
+        lastStatus = s;
+        controls.forEach(function (c) { c.handleStatusUpdate(s); });
     }).catch(() => {});
 })();

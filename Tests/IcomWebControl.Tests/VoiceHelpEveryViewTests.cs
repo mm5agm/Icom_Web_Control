@@ -25,7 +25,7 @@ public class VoiceHelpEveryViewTests
     {
         // Classic gets voice-control.js from _Layout; the Radio page has no layout.
         Assert.Contains("<script src=\"~/js/ui/voice-control.js", Read("Pages/RadioPanel.cshtml"));
-        Assert.Contains("window.iwcVoice = { help: openVoiceHelp }", Read("wwwroot/js/ui/voice-control.js"));
+        Assert.Contains("window[APP + 'Voice'] = { scan: scan, help: openVoiceHelp }", Read("core/js/ui/voice-control.js"));
         var adapter = Read("wwwroot/js/ui/radio-panel-icom.js");
         Assert.Contains("window.iwcVoice?.help()", adapter);
         Assert.Contains("'contextmenu'", adapter);
