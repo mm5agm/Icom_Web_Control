@@ -18,8 +18,9 @@
 // TUNE is the one key here that transmits: it takes two presses, as YWC's
 // Radio view does, and a press while tuning stops it (Paul VK2AHB asked for
 // it on D#51, 2026-12-06). It is left off on a model under test. ATU only
-// puts the tuner in line or through. No VOX key: Classic has it. No WSJT-X / JTAlert / Log4OM launcher links and no
-// accessibility layer: both were Colin's call on 2026-10-13. Classic keeps them.
+// puts the tuner in line or through. No VOX key: Classic has it. No WSJT-X / JTAlert / Log4OM launcher links:
+// Colin's call on 2026-10-13, Classic keeps them. Screen-reader speech and
+// labels come from core's radio-panel.js and sr-announce.js (Colin, 2026-11-22).
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
 import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
