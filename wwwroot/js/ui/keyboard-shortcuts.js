@@ -369,5 +369,13 @@ export function initKeyboardShortcuts(deps = {}) {
             + 'the CW Send box or the frequency keypad, and while this list is open the arrow keys '
             + 'scroll it. Browser chords such as Ctrl+F are never captured.',
     });
-    installShortcuts({ help, handleKey, textEntryDialogIds: ['freqKeyboardDialog'] });
+    installShortcuts({
+        help,
+        handleKey,
+        textEntryDialogIds: ['freqKeyboardDialog'],
+        // site.js transmits on this key in the bubble phase. Left alone even
+        // while help is open, or the list would swallow it and the key could
+        // not switch transmit off.
+        passThrough: txToggleKeyMatches,
+    });
 }
