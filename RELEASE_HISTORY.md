@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre21 (2026-12-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+Ham Radio Deluxe Logbook and N3FJP Amateur Contact Log, for testing. Everything in v1.7.1-pre20 is included.
+
+- **Ham Radio Deluxe Logbook.** HRD Logbook gets the radio from HRD Rig Control, which needs the radio's CI-V port, and IWC already has it. IWC can now answer on Rig Control's port (7809) instead, so Logbook shows the frequency and mode and a clicked spot tunes the radio. Off unless you tick it in **Settings, Ham Radio Deluxe Logbook**, or on the setup wizard's logging page. Frequency and mode only: the port never transmits and presses no buttons. Anything else HRD asks for is written to the log. See [Use Ham Radio Deluxe Logbook](https://mm5agm.co.uk/Icom_Web_Control/how-to/hrd-logbook/) in the manual. *Ported from Yaesu Web Control.*
+- **N3FJP Amateur Contact Log.** IWC connects to ACL's TCP API (port 1100) and tells it VFO A's frequency and mode, so ACL shows them without its own rig interface. A spot click or a frequency typed in ACL tunes the radio. Each QSO you log in WSJT-X goes into ACL's log too; untick **Send WSJT-X QSOs to N3FJP** if JTAlert or GridTracker already logs them. Off unless you tick **Connect to N3FJP** in **Settings, N3FJP Amateur Contact Log**, or on the setup wizard's logging page. Nothing from ACL can transmit. See [Use N3FJP Amateur Contact Log](https://mm5agm.co.uk/Icom_Web_Control/how-to/n3fjp/) in the manual. *Ported from Yaesu Web Control.*
+- **Keyboard shortcuts:** with the **?** shortcut list open, the TX key still reaches the page, so it can always switch transmit off.
+
+If you use HRD Logbook or N3FJP, please say on GitHub how it goes, and send the log if something doesn't work.
+
+---
+
 ### v1.7.1-pre20 (2026-12-10)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
