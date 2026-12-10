@@ -74,6 +74,8 @@
    - 9.9 [Callsign Lookup](#99-callsign-lookup)
    - 9.10 [QSO Recorder](#910-qso-recorder)
    - 9.11 [Rotator](#911-rotator)
+   - 9.12 [Ham Radio Deluxe Logbook](#912-ham-radio-deluxe-logbook)
+   - 9.13 [N3FJP Amateur Contact Log](#913-n3fjp-amateur-contact-log)
 10. [Meter Calibration](#10-meter-calibration)
     - 10.1 [Calibrating the S-Meter (receive)](#101-calibrating-the-s-meter-receive)
     - 10.2 [Calibrating the Power meter (transmit)](#102-calibrating-the-power-meter-transmit)
@@ -484,6 +486,14 @@ Now at: [https://mm5agm.co.uk/Icom_Web_Control/reference/qso-recorder.html#qso-r
 ### 9.11 Rotator
 
 Now at: [https://mm5agm.co.uk/Icom_Web_Control/how-to/rotator.html#rotator](https://mm5agm.co.uk/Icom_Web_Control/how-to/rotator.html#rotator)
+
+### 9.12 Ham Radio Deluxe Logbook
+
+Now at: [https://mm5agm.co.uk/Icom_Web_Control/how-to/hrd-logbook.html](https://mm5agm.co.uk/Icom_Web_Control/how-to/hrd-logbook.html)
+
+### 9.13 N3FJP Amateur Contact Log
+
+Now at: [https://mm5agm.co.uk/Icom_Web_Control/how-to/n3fjp.html](https://mm5agm.co.uk/Icom_Web_Control/how-to/n3fjp.html)
 
 ## 10. Meter Calibration
 

@@ -46,6 +46,7 @@ namespace Icom_Web_Control.Services
         private bool _wsjtxOnAnotherPc;
         private readonly HashSet<IPAddress> _refusedSenders = new();
         private UdpClient? _udpClient;
+        private readonly WsjtxLoggedQsoFeed? _loggedQsoFeed;
 
         /// <summary>Every station WSJT-X decodes, for the Spot Map's instant "I heard".</summary>
         public WsjtxHeardList HeardList { get; } = new();
@@ -114,8 +115,10 @@ namespace Icom_Web_Control.Services
             IRadioController radio,
             RadioStateService radioStateService,
             ILogger<WsjtxUdpService> logger,
-            ISettingsService settingsService)
+            ISettingsService settingsService,
+            WsjtxLoggedQsoFeed? loggedQsoFeed = null)
         {
+            _loggedQsoFeed = loggedQsoFeed;
             _radio = radio;
             _radioStateService = radioStateService;
             _logger = logger;
@@ -313,6 +316,13 @@ namespace Icom_Web_Control.Services
                             }
                         }
                     }
+                    break;
+
+                case WsjtxProtocol.TypeLoggedAdif:
+                    // Passed on to loggers that can't hear WSJT-X themselves
+                    // because IWC holds its UDP port (the N3FJP link).
+                    var adif = WsjtxProtocol.TryParseLoggedAdif(data);
+                    if (adif is not null) _loggedQsoFeed?.Publish(adif);
                     break;
 
                 case MessageTypeClose:

@@ -137,20 +137,26 @@
                         links: [
                             { href: 'https://www.log4om.com/', label: 'Log4OM' },
                             { href: 'https://n1mmwp.hamdocs.com/', label: 'N1MM Logger+' },
+                            { href: 'https://www.hamradiodeluxe.com/', label: 'HRD Logbook' },
+                            { href: 'https://www.n3fjp.com/', label: 'N3FJP' },
                         ],
                     },
-                    isOn: v => !!(v.Log4omCallsignEnabled || v.N1mmSpotFeedEnabled),
+                    isOn: v => !!(v.Log4omCallsignEnabled || v.N1mmSpotFeedEnabled || v.HrdServerEnabled || v.AcLogEnabled),
                     intro: 'Loggers share the radio through IWC’s Hamlib rigctld port 4532, which is always on.',
                     fields: [
                         { key: 'Log4omCallsignEnabled', type: 'checkbox', label: 'Log4OM: a spot I click puts its call in Log4OM' },
                         { key: 'N1mmSpotFeedEnabled', type: 'checkbox', label: 'N1MM Logger+: a call I click in the CW Reader goes to its band map' },
+                        { key: 'HrdServerEnabled', type: 'checkbox', label: 'HRD Logbook: frequency and mode, in place of HRD Rig Control (port 7809)' },
+                        { key: 'AcLogEnabled', type: 'checkbox', label: 'N3FJP Amateur Contact Log: frequency and mode through its TCP API (port 1100)' },
                     ],
                     how: [
                         'Log4OM: in Hardware Configuration, CAT interface, set CAT Engine to Hamlib, then on the Hamlib tab RIG Model Hamlib NET rigctl Stable, tick Network connected radio, address 127.0.0.1, port 4532. Don’t use Omni-Rig.',
                         'Log4OM, for the clicked-spot call: in its Connections, Remote Control tab, tick Enable remote control, port 2241.',
                         'N1MM: in its Telnet window, Clusters tab, add 127.0.0.1:7373 to the favourites and connect to it.',
+                        'HRD Logbook: close HRD Rig Control and start IWC; Logbook finds IWC where it looks for Rig Control (localhost, port 7809).',
+                        'N3FJP: in Settings, Application Program Interface, tick TCP API Enabled (port 1100), and leave its rig interface off.',
                     ],
-                    links: [{ href: manual('93-log4om'), label: 'Manual: Log4OM' }, { href: manual('97-n1mm-logger-click-a-call-and-n1mm-has-it'), label: 'Manual: N1MM Logger+' }, { href: '/Settings#tab-programs', label: 'Settings: Programs' }],
+                    links: [{ href: manual('93-log4om'), label: 'Manual: Log4OM' }, { href: manual('97-n1mm-logger-click-a-call-and-n1mm-has-it'), label: 'Manual: N1MM Logger+' }, { href: manual('912-ham-radio-deluxe-logbook'), label: 'Manual: HRD Logbook' }, { href: manual('913-n3fjp-amateur-contact-log'), label: 'Manual: N3FJP' }, { href: '/Settings#tab-programs', label: 'Settings: Programs' }],
                 },
                 {
                     id: 'cw', label: 'CW',

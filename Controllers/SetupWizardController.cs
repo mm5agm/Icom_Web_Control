@@ -145,6 +145,8 @@ namespace Icom_Web_Control.Controllers
                     [nameof(s.DxClusterPort)] = s.DxClusterPort,
                     [nameof(s.Log4omCallsignEnabled)] = s.Log4omCallsignEnabled,
                     [nameof(s.N1mmSpotFeedEnabled)] = s.N1mmSpotFeedEnabled,
+                    [nameof(s.HrdServerEnabled)] = s.HrdServerEnabled,
+                    [nameof(s.AcLogEnabled)] = s.AcLogEnabled,
                 },
                 lists = new { },
             });
@@ -206,8 +208,12 @@ namespace Icom_Web_Control.Controllers
                 case "logger":
                     s.Log4omCallsignEnabled = Bool(body, nameof(s.Log4omCallsignEnabled));
                     s.N1mmSpotFeedEnabled = Bool(body, nameof(s.N1mmSpotFeedEnabled));
+                    s.HrdServerEnabled = Bool(body, nameof(s.HrdServerEnabled));
+                    s.AcLogEnabled = Bool(body, nameof(s.AcLogEnabled));
                     message = "Saved. Log4OM and other programs use the rigctld port 4532"
-                        + (s.N1mmSpotFeedEnabled ? "; the spot feed for N1MM is on port " + s.N1mmSpotFeedPort : "") + ".";
+                        + (s.N1mmSpotFeedEnabled ? "; the spot feed for N1MM is on port " + s.N1mmSpotFeedPort : "")
+                        + (s.HrdServerEnabled ? "; HRD Logbook's port " + s.HrdServerPort + " starts within a few seconds" : "")
+                        + (s.AcLogEnabled ? "; IWC connects to N3FJP on port " + s.AcLogPort + " once its TCP API is on" : "") + ".";
                     break;
 
                 default:

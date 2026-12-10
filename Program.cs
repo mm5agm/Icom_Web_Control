@@ -401,6 +401,14 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<StarvationMonitor>
 builder.Services.AddSingleton<CatClientPresence>();
 builder.Services.AddHostedService<RigctldServer>();
 
+// HRD Logbook: IWC answers as HRD Rig Control's IP server (port 7809), and
+// the link to N3FJP's Amateur Contact Log (its TCP API, port 1100). Both off
+// by default; frequency and mode only, never transmit (YWC #567, #569).
+builder.Services.AddSingleton<Icom_Web_Control.Services.Hrd.HrdServer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.Hrd.HrdServer>());
+builder.Services.AddSingleton<Icom_Web_Control.Services.AcLog.AcLogClient>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.AcLog.AcLogClient>());
+
 // High SWR / high ALC alert for every page (YWC Discussion #257); GET /api/txalert.
 builder.Services.AddSingleton<TxAlertService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>());
@@ -528,6 +536,9 @@ builder.Services.AddHostedService<SystemTrayService>();
 #endif
 
 // Register WSJT-X UDP listener as a singleton so it can be injected into controllers
+// Each QSO WSJT-X logs, passed on to loggers that can't hear WSJT-X
+// themselves because IWC holds its UDP port (the N3FJP link).
+builder.Services.AddSingleton<Icom_Web_Control.Services.Wsjtx.WsjtxLoggedQsoFeed>();
 builder.Services.AddSingleton<WsjtxUdpService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<WsjtxUdpService>());
 
