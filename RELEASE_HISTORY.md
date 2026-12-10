@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre18 (2026-12-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+Safety and security. Everything in v1.7.1-pre17 is included.
+
+- **Transmit turns itself off.** If you key the radio from a web page and the page closes, the browser crashes or the network drops, IWC drops back to receive within about 10 seconds. A normal TX click stays keyed while the page is open, up to 10 minutes. After 10 minutes keyed, IWC drops back to receive however it was keyed, voice commands included. *Ported from Yaesu Web Control.*
+- **WSJT-X packets from this PC only.** IWC now ignores WSJT-X packets sent from other computers on your network. If WSJT-X runs on a different PC, tick **WSJT-X runs on another PC** in Settings → Application Setup → WSJT-X UDP Settings, then restart IWC. *Ported from Yaesu Web Control.*
+- **Only this PC can change what IWC runs.** The command lines IWC starts for other programs can now be changed only from a browser on the PC running IWC. *Ported from Yaesu Web Control.*
+- **The user manual starts with "Your safety comes first"**: a short box on the first page listing what IWC does to keep you and your radio safe.
+
+---
+
 ### v1.7.1-pre17 (2026-12-09)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
