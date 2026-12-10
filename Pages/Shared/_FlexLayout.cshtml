@@ -111,6 +111,8 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    @* Web TX keep-alive (review 2026-12-10 item 1): watches /api/cat/tx; core js/ui. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script src="~/js/ui/site.js" asp-append-version="true"></script>
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
     <script src="~/js/dialogs/dialog-stack.js" asp-append-version="true"></script>

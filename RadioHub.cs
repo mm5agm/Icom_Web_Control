@@ -39,14 +39,18 @@ namespace Icom_Web_Control.Hubs
         // the log says so once rather than every 30 s.
         private static bool _keptForCatClients;
         private readonly CatClientPresence? _catClients;
+        // Told when browsers come and go, so web/voice TX unkeys when the last one closes.
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
 
         public RadioHub(ILogger<RadioHub> logger, IHostApplicationLifetime lifetime,
                         RadioStateService radioState, IRadioController radio,
                         ISettingsService settings,
                         Icom_Web_Control.Services.Cw.CwKeyingService cwKeying,
-                        CatClientPresence? catClients = null)
+                        CatClientPresence? catClients = null,
+                        RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
             _catClients = catClients;
+            _txWatchdog = txWatchdog;
             _logger   = logger;
             _lifetime = lifetime ?? throw new ArgumentNullException(nameof(lifetime));
             _radioState = radioState;
@@ -57,7 +61,8 @@ namespace Icom_Web_Control.Hubs
 
         public override async Task OnConnectedAsync()
         {
-            _connections.TryAdd(Context.ConnectionId, 0);
+            if (_connections.TryAdd(Context.ConnectionId, 0))
+                _txWatchdog?.BrowserConnected();
             CancelShutdown();
 
             // Replay the full state snapshot to this client only. Regular
@@ -90,7 +95,8 @@ namespace Icom_Web_Control.Hubs
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
-            _connections.TryRemove(Context.ConnectionId, out _);
+            if (_connections.TryRemove(Context.ConnectionId, out _))
+                _txWatchdog?.BrowserDisconnected();
             _spectrumPanels.TryRemove(Context.ConnectionId, out _);
             _cwKeying.Disconnected(Context.ConnectionId);
 
