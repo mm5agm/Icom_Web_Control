@@ -2,6 +2,18 @@
 
 Icom Web Control (**IWC**) puts your Icom IC-7300, IC-7300 MkII or IC-9700 in a web browser: large, clear controls on the shack PC, a tablet, or a second monitor. It is free and open source.
 
+!!! warning "Your safety comes first"
+
+    IWC can make your radio transmit, so it is built to fail safe.
+
+    - **Transmit turns itself off.** If the page that keyed transmit closes, loses its Wi-Fi, or its phone or tablet goes to sleep, IWC puts the radio back to receive within 8 seconds. It also does this when the last browser closes, and after 10 minutes of transmitting. Transmit started by voice has the last two limits too.
+    - **Only this PC, unless you say otherwise.** rigctld (which WSJT-X and loggers use) and the N1MM ports only accept programs on the PC running IWC. To use them from another PC, tick the box for it in Settings.
+    - **A password if you want one.** Set one in **Settings > Network > Web Server** and every phone, tablet or other PC must sign in before it can use the radio.
+    - **Only this PC can change what IWC runs.** The programs IWC starts for you can only be changed in a browser on the PC running IWC.
+    - **Your passwords stay private.** Your DX cluster password is kept out of backups, logs and the Settings page.
+
+    IWC is made for your own home network. Never open its ports (8080, 8443) on your router; to use it away from home, use a VPN. More in [SECURITY.md](https://github.com/mm5agm/Icom_Web_Control/blob/develop/SECURITY.md).
+
 ![The Radio panel: laid out like the front of a radio, with the meter and keys on the left, the VFOs and band scope in the middle and the dial on the right](pictures/Radio_GUI.png)
 
 ## Where to start
