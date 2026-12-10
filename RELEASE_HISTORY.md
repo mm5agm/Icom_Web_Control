@@ -12,6 +12,20 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre20 (2026-12-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+Screen readers on the Radio panel and the RTTY Contest page. Everything in v1.7.1-pre19 is included.
+
+- **Screen readers on the Radio panel.** The Radio panel now works with a screen reader such as NVDA, JAWS or Narrator, as the Classic page already does. Each VFO is read as one item, for example "MAIN, 14.075 megahertz, upper sideband", and the S meter is read too. The dial, clarifier and turnable knobs work from the keyboard: the arrow keys move one step, Page Up and Page Down move ten, and Shift turns the outer ring of a double knob. Keys, band buttons and mode buttons say whether they are on. The screen reader tells you when the frequency changes (once the dial stops), when the mode changes, when the radio goes into transmit and back to receive (not in CW, as on the Classic page), when you select the other receiver, when split goes on or off, and when you tune out of band. *Shared with Yaesu Web Control.*
+- **Screen readers on the RTTY Contest page.** The main page reads out the frequency, the mode, transmit, and changes of receiver tab, and its tabs and band keys say whether they are on. Parts you open in their own windows stay quiet, so you don't hear everything twice.
+- **Frequency keypad.** The on-screen frequency keypad gains a **.** key (the digits typed before it are megahertz) and a **000** key that zeroes the last three digits, as in Yaesu Web Control.
+
+If you use a screen reader, please say on GitHub what works and what doesn't.
+
+---
+
 ### v1.7.1-pre19 (2026-12-10)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
