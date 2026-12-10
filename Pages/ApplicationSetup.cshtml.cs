@@ -13,6 +13,9 @@ namespace Icom_Web_Control.Pages
             _settingsService = settingsService;
         }
 
+        /// <summary>True when this browser is not on the PC running IWC: the command lines are read-only.</summary>
+        public bool CommandLinesLocked => !ExternalAppCommandLines.FromThisPc(HttpContext);
+
         // App 1 (default: WSJT-X)
         [BindProperty]
         public bool ShowApp1Button { get; set; }
@@ -122,6 +125,7 @@ namespace Icom_Web_Control.Pages
         public async Task<IActionResult> OnPostAsync()
         {
             var settings = await _settingsService.GetSettingsAsync();
+            var savedCommandLines = ExternalAppCommandLines.Take(settings);
 
             // App 1
             settings.ShowWsjtxButton = ShowApp1Button;
@@ -157,9 +161,15 @@ namespace Icom_Web_Control.Pages
             settings.WsjtxUdpAddress = WsjtxUdpAddress;
             settings.WsjtxUdpPort = WsjtxUdpPort;
 
+            // Only a browser on this PC may change the programs IWC starts.
+            bool keptCommandLines = !ExternalAppCommandLines.FromThisPc(HttpContext)
+                && ExternalAppCommandLines.Restore(settings, savedCommandLines);
+
             await _settingsService.SaveSettingsAsync(settings);
 
-            TempData["Message"] = "Application settings saved successfully.";
+            TempData["Message"] = keptCommandLines
+                ? ExternalAppCommandLines.NotThisPcMessage
+                : "Application settings saved successfully.";
             return RedirectToPage();
         }
     }

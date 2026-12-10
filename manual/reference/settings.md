@@ -199,7 +199,7 @@ Up to six buttons can appear in the top bar to launch external applications. For
 
 - **Show / Hide** — whether the button appears on the main page
 - **Button Name** — the label shown on the button (e.g., "WSJT-X")
-- **Command Line** — the full path to the executable, including any arguments
+- **Command Line** — the full path to the executable, including any arguments. You can only change it in a browser on the PC running IWC. On a phone, tablet or other PC the box is read-only, and importing settings from one of those keeps the paths already saved. The launch buttons still work from any device.
 
 Default command lines:
 

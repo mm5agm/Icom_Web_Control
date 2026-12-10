@@ -12,6 +12,6 @@ Fixes go into the next pre-release and the next full release. Please check the l
 
 ## What IWC is designed for
 
-Icom Web Control is meant for your own home network. The web page has **no password**: anyone who can reach it can control the radio, including transmitting. Never forward its ports (8080, 8443) on your router; to use it from outside the house, use a VPN. rigctld (port 4532) and the N1MM ports only accept programs on the same PC unless you allow other PCs in Settings.
+Icom Web Control is meant for your own home network. Out of the box the web page has **no password**: anyone who can reach it can control the radio, including transmitting. You can set one in **Settings > Network > Web Server**. Even with a password, never forward its ports (8080, 8443) on your router; to use it from outside the house, use a VPN. rigctld (port 4532) and the N1MM ports only accept programs on the same PC unless you allow other PCs in Settings.
 
-Reports that only say "the web page has no password" are known; an optional password is planned (it is tracked in Yaesu Web Control issue [#552](https://github.com/mm5agm/Yaesu_Web_Control/issues/552)).
+The programs IWC starts for you (Application Setup's **Command Line** boxes) can only be changed in a browser on the PC running IWC. Phones, tablets and other PCs can press the launch buttons but can't change what they run, and a settings import from one of those keeps the paths already saved.
