@@ -18,6 +18,8 @@ namespace Icom_Web_Control.Controllers
         // The semantic seam. Every command in this controller goes through it;
         // nothing here knows a CI-V byte from a Yaesu one.
         private readonly IRadioController _radio;
+        // Unkeys web-page TX when its page stops sending keep-alives (review 2026-12-10 item 1).
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
         private static readonly SemaphoreSlim _requestSemaphore = new(1, 1);
 
         /// <summary>
@@ -274,6 +276,8 @@ namespace Icom_Web_Control.Controllers
                 // commits _radioStateService.IsTransmitting only on the radio's
                 // ACK, so we don't set it optimistically here.
                 await _radio.SetTransmitAsync(request.Transmit, CancellationToken.None);
+                if (!request.Transmit) _txWatchdog?.Unkeyed();
+                else if (_radioStateService.IsTransmitting) _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.WebPage, DateTimeOffset.UtcNow);
                 _logger.LogInformation("[API] ToggleTransmit completed: transmitting={Transmit}", request.Transmit);
                 return Ok(new
                 {
@@ -286,6 +290,18 @@ namespace Icom_Web_Control.Controllers
                 _logger.LogError(ex, "Error toggling TX");
                 return StatusCode(500, new { error = "Failed to toggle TX" });
             }
+        }
+
+        /// <summary>
+        /// The page holding web TX on calls this every 2 s (core js/ui/tx-keepalive.js).
+        /// Without it for 8 s the TxWatchdogService turns TX off. held=false tells the
+        /// page TX is no longer the app's to hold, so it stops calling.
+        /// </summary>
+        [HttpPost("tx/keepalive")]
+        public IActionResult TxKeepAlive()
+        {
+            bool held = _txWatchdog?.KeepAlive(DateTimeOffset.UtcNow) ?? false;
+            return Ok(new { held });
         }
 
         [HttpGet("tx")]
@@ -340,8 +356,10 @@ namespace Icom_Web_Control.Controllers
             ILogger<CatController> logger,
             RadioStateService radioStateService,
             RadioStatePersistenceService statePersistence,
-            IRadioController radio)
+            IRadioController radio,
+            RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
+            _txWatchdog = txWatchdog;
             _settingsService = settingsService;
             _logger = logger;
             _radioStateService = radioStateService;

@@ -31,13 +31,18 @@ namespace Icom_Web_Control.Services.Voice
         // callers of. There is no longer any path out of this class but the seam.
         private readonly IRadioController _radio;
 
+        // Long-stop and last-browser unkey for voice TX (review 2026-12-10 item 1).
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
+
         public IntentDispatcher(
             ILogger<IntentDispatcher> logger,
             RadioStateService state,
             ISettingsService settings,
             IHubContext<RadioHub> hub,
-            IRadioController radio)
+            IRadioController radio,
+            RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
+            _txWatchdog = txWatchdog;
             _logger = logger;
             _state = state;
             _settings = settings;
@@ -476,6 +481,8 @@ namespace Icom_Web_Control.Services.Voice
         private async Task<DispatchResult> TxOnAsync(CancellationToken ct)
         {
             await SetRadioTransmit(true, ct);
+            if (!_dryRun.Value)
+                _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.Voice, DateTimeOffset.UtcNow);
             _logger.LogInformation("[Voice] TxOn");
             return new DispatchResult(true, "Transmitting");
         }
@@ -483,6 +490,7 @@ namespace Icom_Web_Control.Services.Voice
         private async Task<DispatchResult> TxOffAsync(CancellationToken ct)
         {
             await SetRadioTransmit(false, ct);
+            _txWatchdog?.Unkeyed();
             _logger.LogInformation("[Voice] TxOff");
             return new DispatchResult(true, "Receive");
         }
