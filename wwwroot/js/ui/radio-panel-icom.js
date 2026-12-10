@@ -126,6 +126,9 @@ export function startIcomRadioPanel(root, cfg) {
             { id: 'moni', label: 'MONI', title: 'Monitor on / off: hear your own transmit audio. It does not transmit' },
             { id: 'atu', label: 'ATU', title: 'Antenna tuner in line (ON) or through (THRU). It does not transmit' },
             ...(cfg.txBlocked ? [] : [{ id: 'tune', label: 'TUNE', title: 'ATU TUNE - transmits a carrier: press twice. Pressed while tuning, it stops' }]),
+            // Classic's TX button: one press keys, the next unkeys. The page loads
+            // tx-keepalive.js, so the server unkeys 8 s after this page goes away.
+            ...(cfg.txBlocked ? [] : [{ id: 'ptt', label: 'TX', title: 'Transmit on / off: press to transmit, press again to return to receive. In CW, AM or FM this sends a steady carrier, for tuning. IWC turns transmit off by itself if this page closes or loses its connection for 8 seconds, or after 10 minutes' }]),
             // Classic's mic button, as a key: held while speaking, released to
             // end the command. Only with Settings > Voice Control on.
             ...(cfg.voice ? [{ id: 'voice', label: 'VOICE', hold: true, title: VOICE_TITLE }] : []),
@@ -668,6 +671,7 @@ export function startIcomRadioPanel(root, cfg) {
                     case 'moni': return post('/api/cat/monitoron', { on: !r.moni });
                     case 'atu': return post('/api/cat/atu', { enabled: !r.atu });
                     case 'tune': return tunePress();
+                    case 'ptt': return post('/api/cat/tx', { transmit: !r.tx });
                     case 'modin': return modInList();
                 }
                 return;
@@ -1058,7 +1062,7 @@ export function startIcomRadioPanel(root, cfg) {
         TxClarOn: v => { r.txClar = on(v); refreshClar(); },
         ClarifierOffsetA: v => { r.clarHz.A = num(v); refreshClar(); },
         ClarifierOffsetB: v => { r.clarHz.B = num(v); refreshClar(); },
-        IsTransmitting: v => { r.tx = on(v); panel.setTx(r.tx); },
+        IsTransmitting: v => { r.tx = on(v); panel.setTx(r.tx); panel.setKey('ptt', { tx: r.tx }); },
         ProcEnabled: v => { r.proc = on(v); panel.setKey('proc', { on: r.proc }); refreshSharedKnobs(); },
         MonitorOn: v => { r.moni = on(v); panel.setKey('moni', { on: r.moni }); },
         AtuEnabled: v => { r.atu = on(v); refreshAtu(); },
