@@ -131,24 +131,24 @@ namespace Icom_Web_Control.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogWarning("WsjtxUdpService ExecuteAsync started - listening for WSJT-X UDP packets");
+            _logger.LogInformation("WsjtxUdpService ExecuteAsync started - listening for WSJT-X UDP packets");
             UdpClient? udpClient = null;
             try
             {
-                _logger.LogWarning("Loading WSJT-X UDP settings...");
+                _logger.LogDebug("Loading WSJT-X UDP settings...");
                 var settings = await _settingsService.GetSettingsAsync();
-                _logger.LogWarning("WSJT-X UDP Settings: Address={Address}, Port={Port}", settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
+                _logger.LogInformation("WSJT-X UDP Settings: Address={Address}, Port={Port}", settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
                 _wsjtxOnAnotherPc = settings.WsjtxOnAnotherPc;
                 udpClient = CreateUdpListener(settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
                 lock (_lock) _udpClient = udpClient;
-                _logger.LogWarning("WSJT-X UDP listener ACTIVE on port {Port} (address filter: {Address})", settings.WsjtxUdpPort, settings.WsjtxUdpAddress);
+                _logger.LogInformation("WSJT-X UDP listener ACTIVE on port {Port} (address filter: {Address})", settings.WsjtxUdpPort, settings.WsjtxUdpAddress);
 
                 while (!stoppingToken.IsCancellationRequested)
                 {
                     try
                     {
                         var result = await udpClient.ReceiveAsync(stoppingToken);
-                        _logger.LogWarning("[WSJT-X UDP] Packet received: {Length} bytes from {RemoteEndPoint}", result.Buffer.Length, result.RemoteEndPoint);
+                        _logger.LogDebug("[WSJT-X UDP] Packet received: {Length} bytes from {RemoteEndPoint}", result.Buffer.Length, result.RemoteEndPoint);
                         await ProcessMessageAsync(result.Buffer, result.RemoteEndPoint, stoppingToken);
                     }
                     catch (OperationCanceledException) { break; }
@@ -199,7 +199,7 @@ namespace Icom_Web_Control.Services
                 try
                 {
                     udp.JoinMulticastGroup(ip);
-                    _logger.LogWarning("✓ Joined WSJT-X multicast group {Address}:{Port} on default interface", udpAddress, udpPort);
+                    _logger.LogInformation("✓ Joined WSJT-X multicast group {Address}:{Port} on default interface", udpAddress, udpPort);
                 }
                 catch (Exception ex)
                 {
@@ -209,7 +209,7 @@ namespace Icom_Web_Control.Services
                 try
                 {
                     udp.JoinMulticastGroup(ip, IPAddress.Loopback);
-                    _logger.LogWarning("✓ Joined WSJT-X multicast group {Address}:{Port} on loopback interface", udpAddress, udpPort);
+                    _logger.LogInformation("✓ Joined WSJT-X multicast group {Address}:{Port} on loopback interface", udpAddress, udpPort);
                 }
                 catch (Exception ex)
                 {
