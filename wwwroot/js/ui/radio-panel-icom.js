@@ -128,7 +128,7 @@ export function startIcomRadioPanel(root, cfg) {
             ...(cfg.txBlocked ? [] : [{ id: 'tune', label: 'TUNE', title: 'ATU TUNE - transmits a carrier: press twice. Pressed while tuning, it stops' }]),
             // Classic's TX button: one press keys, the next unkeys. The page loads
             // tx-keepalive.js, so the server unkeys 8 s after this page goes away.
-            ...(cfg.txBlocked ? [] : [{ id: 'ptt', label: 'TX', title: 'Transmit on / off: press to transmit, press again to return to receive. In CW, AM or FM this sends a steady carrier, for tuning. IWC turns transmit off by itself if this page closes or loses its connection for 8 seconds, or after 10 minutes' }]),
+            ...(cfg.txBlocked ? [] : [{ id: 'ptt', label: 'TX', title: 'Transmit on / off: press to transmit, press again to return to receive. In FM or AM this sends a steady carrier, for tuning; in CW or SSB nothing goes out until you key or speak. IWC turns transmit off by itself if this page closes or loses its connection for 8 seconds, or after 10 minutes' }]),
             // Classic's mic button, as a key: held while speaking, released to
             // end the command. Only with Settings > Voice Control on.
             ...(cfg.voice ? [{ id: 'voice', label: 'VOICE', hold: true, title: VOICE_TITLE }] : []),
