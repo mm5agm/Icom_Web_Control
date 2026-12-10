@@ -12,6 +12,17 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre19 (2026-12-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+A TX key on the Radio page. Everything in v1.7.1-pre18 is included.
+
+- **TX key on the Radio page.** The Radio page now has a **TX** key, the same as the TX button on the Classic page: press it to transmit, press it again to go back to receive. It glows red while the radio transmits, whatever keyed it. In FM or AM it sends a steady carrier, for tuning an amplifier or an external tuner into a dummy load. In CW the radio goes into transmit but waits for your key, so no power comes out. Like every other way of keying from a web page, IWC drops back to receive if the page closes or loses its connection for 8 seconds, and after 10 minutes. It isn't there on a radio IWC is still testing. Tested on a dummy load with the IC-7300MK2. *Ported from Yaesu Web Control.*
+- **Quieter log.** Each WSJT-X packet is no longer written to the log as a warning, so the log file stays small while WSJT-X runs.
+
+---
+
 ### v1.7.1-pre18 (2026-12-10)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
