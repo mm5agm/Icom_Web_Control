@@ -121,6 +121,10 @@
         public string WsjtxUdpAddress { get; set; } = "239.255.0.1";
         public int WsjtxUdpPort { get; set; } = 2237;
 
+        // Off: WSJT-X UDP packets are only believed from this PC (a Status packet
+        // moves the radio's frequency). On: any PC on the network. Review 2026-12-10 item 3.
+        public bool WsjtxOnAnotherPc { get; set; } = false;
+
         // Last Radio State (persisted between sessions)
         public RadioState LastRadioState { get; set; } = new();
 

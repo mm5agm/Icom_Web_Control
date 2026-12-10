@@ -39,6 +39,12 @@ namespace Icom_Web_Control.Services
         // it is still reporting where the radio was. See WsjtxDialFollower.
         private readonly Wsjtx.WsjtxDialFollower _dialFollower = new();
         private IPEndPoint? _wsjtxEndPoint;
+
+        // Only packets from this PC count unless "WSJT-X runs on another PC" is
+        // ticked (review 2026-12-10 item 3, YWC #609). Read at start, like the port.
+        private readonly WsjtxSenderCheck _senderCheck = new(HostRuntime.IsContainer);
+        private bool _wsjtxOnAnotherPc;
+        private readonly HashSet<IPAddress> _refusedSenders = new();
         private UdpClient? _udpClient;
 
         /// <summary>Every station WSJT-X decodes, for the Spot Map's instant "I heard".</summary>
@@ -132,6 +138,7 @@ namespace Icom_Web_Control.Services
                 _logger.LogWarning("Loading WSJT-X UDP settings...");
                 var settings = await _settingsService.GetSettingsAsync();
                 _logger.LogWarning("WSJT-X UDP Settings: Address={Address}, Port={Port}", settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
+                _wsjtxOnAnotherPc = settings.WsjtxOnAnotherPc;
                 udpClient = CreateUdpListener(settings.WsjtxUdpAddress, settings.WsjtxUdpPort);
                 lock (_lock) _udpClient = udpClient;
                 _logger.LogWarning("WSJT-X UDP listener ACTIVE on port {Port} (address filter: {Address})", settings.WsjtxUdpPort, settings.WsjtxUdpAddress);
@@ -172,9 +179,14 @@ namespace Icom_Web_Control.Services
             var udp = new UdpClient();
             udp.ExclusiveAddressUse = false;
             udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            udp.Client.Bind(new IPEndPoint(IPAddress.Any, udpPort));
+            var bindTo = WsjtxSenderCheck.BindAddress(udpAddress, _wsjtxOnAnotherPc, HostRuntime.IsContainer);
+            udp.Client.Bind(new IPEndPoint(bindTo, udpPort));
 
-            _logger.LogWarning("UDP socket bound to port {Port} on all interfaces", udpPort);
+            if (IPAddress.IsLoopback(bindTo))
+                _logger.LogInformation("UDP socket bound to port {Port} on this PC only (127.0.0.1)", udpPort);
+            else
+                _logger.LogInformation("UDP socket bound to port {Port} on all interfaces; {Who}", udpPort,
+                    _wsjtxOnAnotherPc ? "packets from other PCs accepted (WSJT-X runs on another PC)" : "only packets from this PC are used");
 
             // If multicast address, join group on default interface and also on loopback.
             // WSJT-X may be configured with "Outgoing Interfaces: loopback_0", in which case
@@ -213,6 +225,15 @@ namespace Icom_Web_Control.Services
 
         private async Task ProcessMessageAsync(byte[] data, IPEndPoint sender, CancellationToken ct)
         {
+            if (!_senderCheck.IsAllowed(sender.Address, _wsjtxOnAnotherPc))
+            {
+                bool first;
+                lock (_refusedSenders) first = _refusedSenders.Add(sender.Address);
+                if (first)
+                    _logger.LogWarning("[WSJT-X UDP] Ignoring packets from {Sender}: not this PC. If WSJT-X runs on another PC, tick \"WSJT-X runs on another PC\" in Application Setup and restart IWC.", sender.Address);
+                return;
+            }
+
             // Parse synchronously (no spans across await boundaries)
 
             var msg = TryParseMessage(data);

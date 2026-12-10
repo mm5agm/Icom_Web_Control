@@ -83,6 +83,9 @@ namespace Icom_Web_Control.Pages
         [BindProperty]
         public int WsjtxUdpPort { get; set; } = 2237;
 
+        [BindProperty]
+        public bool WsjtxOnAnotherPc { get; set; }
+
         public async Task OnGetAsync()
         {
             var settings = await _settingsService.GetSettingsAsync();
@@ -120,6 +123,7 @@ namespace Icom_Web_Control.Pages
             // UDP Settings
             WsjtxUdpAddress = settings.WsjtxUdpAddress;
             WsjtxUdpPort = settings.WsjtxUdpPort;
+            WsjtxOnAnotherPc = settings.WsjtxOnAnotherPc;
         }
 
         public async Task<IActionResult> OnPostAsync()
@@ -160,6 +164,7 @@ namespace Icom_Web_Control.Pages
             // UDP Settings
             settings.WsjtxUdpAddress = WsjtxUdpAddress;
             settings.WsjtxUdpPort = WsjtxUdpPort;
+            settings.WsjtxOnAnotherPc = WsjtxOnAnotherPc;
 
             // Only a browser on this PC may change the programs IWC starts.
             bool keptCommandLines = !ExternalAppCommandLines.FromThisPc(HttpContext)
