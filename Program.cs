@@ -177,8 +177,10 @@ static bool IsPortFree(int port)
     return true;
 }
 
+#if WINDOWS
 // Host to put in the URL of the running copy: its bound address when it is a specific IP
-// (a server bound to 192.168.x.x does not answer on localhost).
+// (a server bound to 192.168.x.x does not answer on localhost). Only the Windows
+// "already running" box uses it.
 static string LoadConfiguredUrlHost()
 {
     var path = Path.Combine(
@@ -186,6 +188,7 @@ static string LoadConfiguredUrlHost()
         "MM5AGM", "Icom Web Control", "appsettings.user.json");
     return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost";
 }
+#endif
 
 // Pre-startup helper: read the user's configured HTTP port from
 // appsettings.user.json (if it exists) without spinning up the full DI
