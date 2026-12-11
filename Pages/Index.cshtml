@@ -390,6 +390,18 @@
                 </button>
             </div>
         }
+        @* Logger buttons (Rick W2JAZ's idea in YWC, 2026-12-10): ticked in
+           Application Setup. Clicks and status: /js/apps/logger-apps.js. *@
+        @foreach (var logger in Model.LoggerButtons)
+        {
+            <div class="col-auto">
+                <button id="@(logger.Id)Btn" type="button" class="btn btn-secondary btn-sm" style="padding-top: 1px; padding-bottom: 1px;"
+                        data-logger-app="@logger.Id" data-logger-name="@logger.Name"
+                        title="Open @logger.Name" aria-label="Open @logger.Name">
+                    @logger.Name
+                </button>
+            </div>
+        }
         <div class="col-auto ms-auto d-flex gap-2 align-items-center">
             <span id="utcClock"
                   class="font-monospace fw-bold px-2"
@@ -2157,6 +2169,7 @@
 <partial name="_RttyTunerPartial" model="false" />
 
     <script type="module">
+        import "/js/apps/logger-apps.js?v=@Icom_Web_Control.AppVersion.Display";
         import { MeterPanel }           from "/js/guages/meter-panel.js?v=@Icom_Web_Control.AppVersion.Display";
         import { SMeterHistoryPanel }   from "/js/guages/smeter-history-panel.js?v=@Icom_Web_Control.AppVersion.Display";
         import { Ic7300Meters }         from "/js/orchestrators/Ic7300Meters.js?v=@Icom_Web_Control.AppVersion.Display";

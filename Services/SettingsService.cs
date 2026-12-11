@@ -208,6 +208,10 @@ namespace Icom_Web_Control.Services
             s.GridtrackerCommandLine = AutoQuote(s.GridtrackerCommandLine);
             s.FldigiCommandLine      = AutoQuote(s.FldigiCommandLine);
             s.Js8callCommandLine     = AutoQuote(s.Js8callCommandLine);
+            s.N1mmCommandLine        = AutoQuote(s.N1mmCommandLine);
+            s.DxlabCommandLine       = AutoQuote(s.DxlabCommandLine);
+            s.HrdLogCommandLine      = AutoQuote(s.HrdLogCommandLine);
+            s.AclogCommandLine       = AutoQuote(s.AclogCommandLine);
         }
 
         private static string AutoQuote(string value)
@@ -296,6 +300,10 @@ namespace Icom_Web_Control.Services
             to.GridtrackerCommandLine = from.GridtrackerCommandLine;
             to.FldigiCommandLine      = from.FldigiCommandLine;
             to.Js8callCommandLine     = from.Js8callCommandLine;
+            to.N1mmCommandLine        = from.N1mmCommandLine;
+            to.DxlabCommandLine       = from.DxlabCommandLine;
+            to.HrdLogCommandLine      = from.HrdLogCommandLine;
+            to.AclogCommandLine       = from.AclogCommandLine;
             to.App1Name = from.App1Name;
             to.App2Name = from.App2Name;
             to.App3Name = from.App3Name;
@@ -308,6 +316,10 @@ namespace Icom_Web_Control.Services
             to.ShowGridtrackerButton = from.ShowGridtrackerButton;
             to.ShowFldigiButton      = from.ShowFldigiButton;
             to.ShowJs8callButton     = from.ShowJs8callButton;
+            to.ShowN1mmButton        = from.ShowN1mmButton;
+            to.ShowDxlabButton       = from.ShowDxlabButton;
+            to.ShowHrdLogButton      = from.ShowHrdLogButton;
+            to.ShowAclogButton       = from.ShowAclogButton;
 
             // WSJT-X UDP link
             to.WsjtxUdpAddress = from.WsjtxUdpAddress;

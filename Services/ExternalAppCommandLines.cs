@@ -4,7 +4,8 @@ using Icom_Web_Control.Models;
 namespace Icom_Web_Control.Services
 {
     /// <summary>
-    /// The six external-app command lines (Application Setup) are programs IWC
+    /// The external-app command lines (Application Setup: the six application
+    /// buttons and the logger buttons) are programs IWC
     /// starts on this PC. Only a browser on this PC may change them: from a
     /// tablet or over the internet the Save keeps the old ones, and a settings
     /// or backup import keeps the ones already saved. Launching stays allowed
@@ -27,23 +28,31 @@ namespace Icom_Web_Control.Services
                    ? facts.FromThisPc
                    : WebAccessEndpoints.Facts(ctx).FromThisPc);
 
-        public record Snapshot(string Wsjtx, string Jtalert, string Log4om, string Gridtracker, string Fldigi, string Js8call);
+        public record Snapshot(string Wsjtx, string Jtalert, string Log4om, string Gridtracker, string Fldigi, string Js8call,
+            string N1mm = "", string Dxlab = "", string HrdLog = "", string Aclog = "");
 
         public static Snapshot Take(ApplicationSettings s)
-            => new(s.WsjtxCommandLine, s.JtalertCommandLine, s.Log4omCommandLine, s.GridtrackerCommandLine, s.FldigiCommandLine, s.Js8callCommandLine);
+            => new(s.WsjtxCommandLine, s.JtalertCommandLine, s.Log4omCommandLine, s.GridtrackerCommandLine, s.FldigiCommandLine, s.Js8callCommandLine,
+                   s.N1mmCommandLine, s.DxlabCommandLine, s.HrdLogCommandLine, s.AclogCommandLine);
 
         /// <summary>Puts the saved command lines back. Returns true if any differed.</summary>
         public static bool Restore(ApplicationSettings s, Snapshot old)
         {
             bool changed = s.WsjtxCommandLine != old.Wsjtx || s.JtalertCommandLine != old.Jtalert
                 || s.Log4omCommandLine != old.Log4om || s.GridtrackerCommandLine != old.Gridtracker
-                || s.FldigiCommandLine != old.Fldigi || s.Js8callCommandLine != old.Js8call;
+                || s.FldigiCommandLine != old.Fldigi || s.Js8callCommandLine != old.Js8call
+                || s.N1mmCommandLine != old.N1mm || s.DxlabCommandLine != old.Dxlab
+                || s.HrdLogCommandLine != old.HrdLog || s.AclogCommandLine != old.Aclog;
             s.WsjtxCommandLine = old.Wsjtx;
             s.JtalertCommandLine = old.Jtalert;
             s.Log4omCommandLine = old.Log4om;
             s.GridtrackerCommandLine = old.Gridtracker;
             s.FldigiCommandLine = old.Fldigi;
             s.Js8callCommandLine = old.Js8call;
+            s.N1mmCommandLine = old.N1mm;
+            s.DxlabCommandLine = old.Dxlab;
+            s.HrdLogCommandLine = old.HrdLog;
+            s.AclogCommandLine = old.Aclog;
             return changed;
         }
 

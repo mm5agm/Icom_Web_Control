@@ -19,7 +19,9 @@
 // Radio view does, and a press while tuning stops it (Paul VK2AHB asked for
 // it on D#51, 2026-12-06). It is left off on a model under test. ATU only
 // puts the tuner in line or through. No VOX key: Classic has it. No WSJT-X / JTAlert / Log4OM launcher links:
-// Colin's call on 2026-10-13, Classic keeps them. Screen-reader speech and
+// Colin's call on 2026-10-13, Classic keeps them. The logger buttons are the
+// exception (Rick W2JAZ asked in YWC, Colin agreed 2026-12-10); each is hidden
+// until ticked Show. Screen-reader speech and
 // labels come from core's radio-panel.js and sr-announce.js (Colin, 2026-11-22).
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
@@ -1174,6 +1176,7 @@ export function startIcomRadioPanel(root, cfg) {
         return { A: on && (v === 'A' || v === 'both'), B: on && (v === 'B' || v === 'both') };
     });
 
+    addLoggerKeys(root, cfg.loggers ?? []);
     return panel;
 
     // The VOICE key follows the recogniser, as Classic's mic button does: lit
@@ -1192,5 +1195,28 @@ export function startIcomRadioPanel(root, cfg) {
             case 'Error':        panel.setKey('voice', { tx: true, sub: 'ERROR', title }); break;
             case 'Idle':         panel.setKey('voice', { sub: '', title }); break;
         }
+    }
+}
+
+// Logger buttons (Rick W2JAZ's idea in YWC, 2026-12-10): one lamp key per
+// logger ticked Show in Application Setup > Logger Buttons, beside the lamps.
+// /js/apps/logger-apps.js (loaded by the page) colours the lamp and opens
+// the logger: green running, red not running, dark not set up.
+const LOGGER_SHORT = { n1mm: 'N1MM', dxlab: 'DXLab', hrdlog: 'HRD', aclog: 'N3FJP' };
+function addLoggerKeys(root, loggers) {
+    const lamps = root.querySelector('.rp-lamps');
+    if (!lamps) return;
+    for (const { id, name } of loggers) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rp-lampkey';
+        b.dataset.loggerApp = id;
+        b.dataset.loggerName = name;
+        b.title = `Open ${name}`;
+        b.setAttribute('aria-label', `Open ${name}`);
+        const dot = document.createElement('span');
+        dot.className = 'rp-lamp';
+        b.append(dot, document.createTextNode(LOGGER_SHORT[id] ?? name));
+        lamps.append(b);
     }
 }
