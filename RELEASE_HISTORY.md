@@ -12,6 +12,19 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre22 (2026-12-11)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+Two fixes found in Yaesu Web Control by Rick W2JAZ, which IWC had too. Everything in v1.7.1-pre21 is included.
+
+- **N3FJP Amateur Contact Log now shows the frequency and mode.** IWC was telling ACL about the radio in a way ACL only acts on when its own rig interface is on. Beside IWC that interface is off, because IWC holds the radio's port. IWC now asks ACL whether it has a rig interface. If it hasn't, IWC sets ACL's band, mode and frequency boxes directly. IWC never presses Enter in ACL, so nothing gets logged by mistake. The log says which way IWC is talking to ACL.
+- **Spot callsigns on the Radio page.** The Radio page kept only the 40 newest spots from all bands, so on a busy cluster a spot on your band could drop off within minutes while the Classic page still showed it. The Radio page now keeps 500, as Classic does. Spots close together used to be drawn over each other; now each callsign goes in the first row where it fits, with up to 8 rows on a tall spectrum. The spectrum pop-out works the same way.
+
+If you use N3FJP, please say on GitHub whether the band, mode and frequency now follow the radio.
+
+---
+
 ### v1.7.1-pre21 (2026-12-10)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
