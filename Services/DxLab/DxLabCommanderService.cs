@@ -193,8 +193,11 @@ namespace Icom_Web_Control.Services.DxLab
             {
                 try
                 {
-                    if (hz > 0) await _radio.SetFrequencyAsync(hz, false, CancellationToken.None);
+                    // Mode first, as in YWC: a radio that moves the dial by the
+                    // CW pitch on a CW/SSB change would otherwise land 600-odd
+                    // Hz off (seen on the FTdx101 2026-12-11).
                     if (mode is not null) await _radio.SetModeAsync(mode, CancellationToken.None);
+                    if (hz > 0) await _radio.SetFrequencyAsync(hz, false, CancellationToken.None);
                 }
                 catch (Exception ex)
                 {
