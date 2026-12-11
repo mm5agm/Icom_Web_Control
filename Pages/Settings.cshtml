@@ -3,6 +3,7 @@
 @inject Icom_Web_Control.Services.N1mm.N1mmSpotFeed N1mmSpotFeed
 @inject Icom_Web_Control.Services.Hrd.HrdServer HrdServer
 @inject Icom_Web_Control.Services.AcLog.AcLogClient AcLogClient
+@inject Icom_Web_Control.Services.DxLab.DxLabCommanderService DxLabCommander
 @{
     ViewData["Title"] ??= "Settings";
 }
@@ -2978,6 +2979,50 @@
                 </div>
             </div>
             <div class="form-text mt-2">After Save Settings IWC connects within a few seconds, no restart needed.</div>
+        </div>
+    </details>
+
+    <!-- DXLab: IWC stands in for Commander over DDE, so DXKeeper and SpotCollector follow the radio (from YWC #631) -->
+    <details class="settings-section" data-tab="programs" id="dxlabSettings">
+        <summary><i class="bi bi-journal-text" aria-hidden="true"></i>&nbsp;DXLab (DXKeeper, SpotCollector)</summary>
+        <div class="section-body">
+            <p class="form-text mt-0">
+                DXKeeper and SpotCollector take the radio's band, mode and frequency only from DXLab Commander, which can't open the radio while IWC has it.
+                With this on, IWC answers DXLab as Commander would, so a QSO logs on the band and mode the radio is on.
+                <strong>Close Commander first</strong> (or untick it in the DXLab Launcher); IWC won't stand in while Commander is running.
+                Windows only.
+            </p>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Settings.DxLabCommanderEnabled" />
+                <label class="form-check-label" asp-for="Settings.DxLabCommanderEnabled">Stand in for DXLab Commander</label>
+                <div class="form-text">
+                    @if (Model.Settings.DxLabCommanderEnabled)
+                    {
+                        var dlc = DxLabCommander.Status;
+                        <span id="dxlabCommanderStatus">@(dlc.Running ? $"Standing in for Commander; {dlc.Clients} DXLab link(s) open." : $"Not standing in{(dlc.Error is { } why ? $": {why}" : "")}.")</span>
+                    }
+                    else
+                    {
+                        <span>DXKeeper and SpotCollector link up by themselves within about 10 seconds, whichever starts first.</span>
+                    }
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Settings.DxLabCommanderAllowTune" />
+                <label class="form-check-label" asp-for="Settings.DxLabCommanderAllowTune">Let DXLab tune the radio</label>
+                <div class="form-text">
+                    A spot clicked in SpotCollector or DXView tunes the radio and sets its mode. DXLab can never make the radio transmit through IWC.
+                </div>
+            </div>
+            <div class="mb-3 form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" asp-for="Settings.DxKeeperSendSpotCalls" />
+                <label class="form-check-label" asp-for="Settings.DxKeeperSendSpotCalls">Send a clicked spot's call to DXKeeper</label>
+                <div class="form-text">
+                    Click a spot anywhere in IWC and its call goes into DXKeeper's Capture window, which looks it up. Nothing is logged until you log it in DXKeeper.
+                    Needs the Commander stand-in on.
+                </div>
+            </div>
+            <div class="form-text mt-2">Takes effect after Save Settings, no restart needed.</div>
         </div>
     </details>
 

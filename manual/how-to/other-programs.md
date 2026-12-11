@@ -14,6 +14,7 @@ Start IWC first, then the other program.
 | N1MM Logger+ | IWC's spot feed, port 7373 | [Use N1MM Logger+](n1mm.md) |
 | HRD Logbook | IWC in place of HRD Rig Control, port 7809 | [Use HRD Logbook](hrd-logbook.md) |
 | N3FJP Amateur Contact Log | IWC connects to its TCP API, port 1100 | [Use N3FJP](n3fjp.md) |
+| DXLab DXKeeper, SpotCollector | IWC stands in for DXLab Commander | [Use DXLab](dxlab.md) |
 | fldigi and others | Hamlib **NET rigctl**, `localhost:4532` | [Troubleshooting](troubleshooting.md) |
 
 IWC can also start these programs for you from buttons on its pages: see [Application Setup](../reference/settings.md#application-setup).

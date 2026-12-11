@@ -6,7 +6,7 @@ Each guide does one job, step by step. They assume IWC is installed and talking 
 
 - [Use other programs with IWC](other-programs.md): how sharing the radio works
 - [WSJT-X](wsjt-x.md), [JTAlert](jtalert.md), [GridTracker](gridtracker.md), [JS8Call](js8call.md)
-- Loggers: [Log4OM](log4om.md), [N1MM Logger+](n1mm.md), [HRD Logbook](hrd-logbook.md), [N3FJP](n3fjp.md)
+- Loggers: [Log4OM](log4om.md), [N1MM Logger+](n1mm.md), [HRD Logbook](hrd-logbook.md), [N3FJP](n3fjp.md), [DXLab](dxlab.md)
 
 ## Operating
 

@@ -409,6 +409,11 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.S
 builder.Services.AddSingleton<Icom_Web_Control.Services.AcLog.AcLogClient>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.AcLog.AcLogClient>());
 
+// DXLab: IWC stands in for DXLab Commander over Windows DDE, so DXKeeper and
+// SpotCollector follow the radio. Off by default; never transmit (YWC #631).
+builder.Services.AddSingleton<Icom_Web_Control.Services.DxLab.DxLabCommanderService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.DxLab.DxLabCommanderService>());
+
 // High SWR / high ALC alert for every page (YWC Discussion #257); GET /api/txalert.
 builder.Services.AddSingleton<TxAlertService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>());
