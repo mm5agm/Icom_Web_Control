@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+### v1.7.1-pre23 (2026-12-11)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+DXKeeper and SpotCollector follow the radio, a clicked spot fills in DXKeeper and N3FJP, and buttons that open your logger. Everything in v1.7.1-pre22 is included. *All ported from Yaesu Web Control.*
+
+- **DXKeeper and SpotCollector follow the radio.** They get the radio's frequency and mode from DXLab Commander, which needs the radio's CI-V port, and IWC already has it. IWC can now stand in for Commander, so DXKeeper's Capture window fills in the frequency and mode, and clicking a spot in SpotCollector tunes the radio. Off unless you turn on **Stand in for DXLab Commander** in **Settings, DXLab**. Don't start the real Commander at the same time: untick it in the DXLab Launcher. Windows only. Frequency and mode only: anything DXLab sends that would transmit is refused and written to the log. Tested here with DXKeeper 18.7.7, SpotCollector 10.4.3 and an IC-7300. See [Use DXLab](https://mm5agm.co.uk/Icom_Web_Control/how-to/dxlab/) in the manual.
+- **A clicked spot goes into DXKeeper's Capture window**, with the callsign, frequency and mode, the way SpotCollector does it. Untick **Send a clicked spot's call to DXKeeper** if you don't want it.
+- **A clicked spot's call goes into N3FJP's Call box**, and N3FJP looks it up. IWC never presses Enter in N3FJP, so nothing gets logged by mistake. Untick **Send a clicked spot's call to N3FJP** in **Settings, N3FJP Amateur Contact Log** if you don't want it.
+- **Open your logger from IWC.** In **Application Setup**, **Logger Buttons** has a box each for **N1MM Logger+**, **DXLab**, **HRD Logbook** and **N3FJP ACL**. Tick **Show** and the logger gets a button at the top of Home and a lamp key in the top row of the Radio page. A button is green when the logger is running, red when it isn't, and grey when IWC can't find it at the command line given. All four are off until you tick them.
+
+If you use DXLab or N3FJP, please say on GitHub how it goes, and send the log if something doesn't work.
+
+---
+
 ### v1.7.1-pre22 (2026-12-11)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
