@@ -302,6 +302,7 @@ namespace Icom_Web_Control.Pages
                 current.AcLogHost             = Icom_Web_Control.Services.AcLog.AcLogClient.CleanHost(Settings.AcLogHost);
                 current.AcLogPort             = Icom_Web_Control.Services.AcLog.AcLogClient.ClampPort(Settings.AcLogPort);
                 current.AcLogSendWsjtxQsos    = Settings.AcLogSendWsjtxQsos;
+                current.AcLogSendSpotCalls    = Settings.AcLogSendSpotCalls;
 
                 // Accessibility
                 current.ShowFrequencyArrowButtons = Settings.ShowFrequencyArrowButtons;
