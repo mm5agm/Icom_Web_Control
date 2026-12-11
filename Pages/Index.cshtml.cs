@@ -61,6 +61,9 @@ namespace Icom_Web_Control.Pages
         public bool ShowApp4Button { get; set; } = false;
         public bool ShowApp5Button { get; set; } = false;
         public bool ShowApp6Button { get; set; } = false;
+
+        /// <summary>Logger buttons ticked in Application Setup. Models/LoggerApps.cs.</summary>
+        public IReadOnlyList<Models.LoggerApp> LoggerButtons { get; set; } = [];
         public string App1Name { get; set; } = "WSJT-X";
         public string App2Name { get; set; } = "JTAlert";
         public string App3Name { get; set; } = "Log4OM";
@@ -196,6 +199,7 @@ namespace Icom_Web_Control.Pages
             ShowApp4Button = settings.ShowGridtrackerButton;
             ShowApp5Button = settings.ShowFldigiButton;
             ShowApp6Button = settings.ShowJs8callButton;
+            LoggerButtons = Models.LoggerApps.All.Where(a => Models.LoggerApps.Show(settings, a)).ToList();
             ShowFrequencyArrowButtons = settings.ShowFrequencyArrowButtons;
             TxToggleKey = settings.TxToggleKey == " " ? "Space" : (settings.TxToggleKey ?? string.Empty);
             App1Name = settings.App1Name;

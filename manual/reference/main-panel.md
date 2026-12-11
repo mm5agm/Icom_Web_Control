@@ -64,6 +64,8 @@ Either way the banner never offers you a nightly `unstable-` build, and dismissi
 
 Click a button to launch the application. If it is already running, it is brought to the front.
 
+**Logger buttons** (N1MM Logger+, DXLab, HRD Logbook, N3FJP ACL) appear after them when ticked in [Application Setup](settings.md#logger-buttons). Green means the logger is running, red means it isn't, and grey means IWC can't find the program: click a grey one and IWC offers to open Application Setup.
+
 The **WSJT-X** button also shows a red **TX** badge when WSJT-X is currently transmitting.
 
 **POWER button** (top right) turns the radio on or off. The button is green when the radio is on and red when it is off.

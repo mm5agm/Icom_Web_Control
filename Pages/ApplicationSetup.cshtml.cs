@@ -86,6 +86,14 @@ namespace Icom_Web_Control.Pages
         [BindProperty]
         public bool WsjtxOnAnotherPc { get; set; }
 
+        // Logger buttons (Models/LoggerApps.cs), keyed by logger id. A Show box
+        // left unticked posts nothing, so a missing id means hidden.
+        [BindProperty]
+        public Dictionary<string, bool> LoggerShow { get; set; } = new();
+
+        [BindProperty]
+        public Dictionary<string, string> LoggerCommandLine { get; set; } = new();
+
         public async Task OnGetAsync()
         {
             var settings = await _settingsService.GetSettingsAsync();
@@ -119,6 +127,12 @@ namespace Icom_Web_Control.Pages
             ShowApp6Button = settings.ShowJs8callButton;
             App6Name = settings.App6Name;
             App6CommandLine = settings.Js8callCommandLine;
+
+            foreach (var app in Models.LoggerApps.All)
+            {
+                LoggerShow[app.Id] = Models.LoggerApps.Show(settings, app);
+                LoggerCommandLine[app.Id] = Models.LoggerApps.CommandLine(settings, app);
+            }
 
             // UDP Settings
             WsjtxUdpAddress = settings.WsjtxUdpAddress;
@@ -160,6 +174,14 @@ namespace Icom_Web_Control.Pages
             settings.ShowJs8callButton = ShowApp6Button;
             settings.App6Name = App6Name;
             settings.Js8callCommandLine = App6CommandLine;
+
+            foreach (var app in Models.LoggerApps.All)
+            {
+                Models.LoggerApps.SetShow(settings, app, LoggerShow.TryGetValue(app.Id, out var show) && show);
+                // A box the browser didn't send (an old page) keeps what was saved.
+                if (LoggerCommandLine.TryGetValue(app.Id, out var line))
+                    Models.LoggerApps.SetCommandLine(settings, app, line);
+            }
 
             // UDP Settings
             settings.WsjtxUdpAddress = WsjtxUdpAddress;
