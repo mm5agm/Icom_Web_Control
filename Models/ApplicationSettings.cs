@@ -489,6 +489,20 @@
         /// </summary>
         public bool AcLogSendSpotCalls { get; set; } = true;
 
+        /// <summary>
+        /// IWC answers DXLab as Commander would, over Windows DDE, so DXKeeper
+        /// and SpotCollector follow the radio's band, mode and frequency while
+        /// IWC holds the COM port (Services/DxLab/DxLabCommanderService; from
+        /// YWC, Rick W2JAZ 2026-12-08). Off by default; Windows only.
+        /// </summary>
+        public bool DxLabCommanderEnabled { get; set; } = false;
+        /// <summary>A spot clicked in SpotCollector or DXView may tune the
+        /// radio and set its mode. Never transmit.</summary>
+        public bool DxLabCommanderAllowTune { get; set; } = true;
+        /// <summary>A spot clicked in IWC goes into DXKeeper's Capture window,
+        /// while the Commander stand-in is on.</summary>
+        public bool DxKeeperSendSpotCalls { get; set; } = true;
+
         // A clicked DX spot's call goes to Log4OM's callsign box through its
         // UDP Remote Control interface (Services/Loggers/LoggerCallsignService;
         // from YWC, Rick W2JAZ 2026-12-06). Off by default. Log4OM follows

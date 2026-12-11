@@ -303,6 +303,9 @@ namespace Icom_Web_Control.Pages
                 current.AcLogPort             = Icom_Web_Control.Services.AcLog.AcLogClient.ClampPort(Settings.AcLogPort);
                 current.AcLogSendWsjtxQsos    = Settings.AcLogSendWsjtxQsos;
                 current.AcLogSendSpotCalls    = Settings.AcLogSendSpotCalls;
+                current.DxLabCommanderEnabled   = Settings.DxLabCommanderEnabled;
+                current.DxLabCommanderAllowTune = Settings.DxLabCommanderAllowTune;
+                current.DxKeeperSendSpotCalls   = Settings.DxKeeperSendSpotCalls;
 
                 // Accessibility
                 current.ShowFrequencyArrowButtons = Settings.ShowFrequencyArrowButtons;
