@@ -469,6 +469,12 @@
         /// GridTracker) already logs them to N3FJP, or they'll go in twice.
         /// </summary>
         public bool AcLogSendWsjtxQsos { get; set; } = true;
+        /// <summary>
+        /// A clicked spot's call goes into N3FJP's Call box (from YWC; Rick
+        /// W2JAZ, 2026-12-11), while the N3FJP link is on. N3FJP follows the
+        /// radio for frequency and mode, and the click has already tuned it.
+        /// </summary>
+        public bool AcLogSendSpotCalls { get; set; } = true;
 
         // A clicked DX spot's call goes to Log4OM's callsign box through its
         // UDP Remote Control interface (Services/Loggers/LoggerCallsignService;
