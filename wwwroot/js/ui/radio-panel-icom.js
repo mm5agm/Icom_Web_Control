@@ -49,6 +49,10 @@ const STEP_KEY = 'iwc.radioPanel.stepHz';
 // The scope's spans, full width; the radio takes the ± half-width.
 const SPANS_HZ = [5e3, 10e3, 20e3, 50e3, 100e3, 200e3, 500e3, 1e6];
 const SPOT_MAX_AGE_MS = 30 * 60 * 1000;
+// Spots kept for the spectrum, newest first, all bands: 40 lost a spot on the
+// band in view within minutes on a busy cluster (Rick W2JAZ, 2026-12-11).
+// Classic keeps 500 too.
+const SPOTS_KEPT = 500;
 const WSJTX_POLL_MS = 3000;
 // Opening the CW or RTTY window puts the radio in that mode, as on YWC.
 const WINDOW_MODE = { cw: { mode: 'CW-U', is: /^CW/ }, rtty: { mode: 'RTTY-L', is: /^RTTY/ } };
@@ -1008,7 +1012,7 @@ export function startIcomRadioPanel(root, cfg) {
     function publishSpots() {
         const cutoff = Date.now() - SPOT_MAX_AGE_MS;
         for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, 40));
+        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT));
     }
     setInterval(publishSpots, 60_000);
 
