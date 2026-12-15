@@ -610,6 +610,13 @@
         public string PcVoiceKeyerInputDeviceName { get; set; } = "";
         public string PcVoiceKeyerOutputDeviceName { get; set; } = "";
 
+        // Remote Audio (/remote-audio): off until the operator turns it on. It
+        // listens on CwAudioDeviceName and sends the browser's microphone to
+        // the voice keyer's output device. Gains are 0.05 to 4.
+        public bool AudioStreamingEnabled { get; set; }
+        public double AudioRxGain { get; set; } = 1.0;
+        public double AudioTxGain { get; set; } = 1.0;
+
         // Voice Setup page (docs/design/voice-setup-tiles.md §2 in Yaesu Web
         // Control): how many word tiles across and down, each 1 to 6. 3 x 3
         // gives big tiles for a switch or eye-gaze user; 5 x 5 suits a big monitor.

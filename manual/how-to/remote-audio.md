@@ -1,0 +1,68 @@
+# Set up Remote Audio
+
+Remote Audio lets you hear the radio in a browser on another computer, tablet or phone, and talk through that browser's microphone. Use it on your own network or over a VPN such as WireGuard. *New in v1.7.2-pre1.* Windows only.
+
+It comes from Fabio Valente's (CR7CDC) Remote Audio in Yaesu Web Control.
+
+!!! warning "Still being tested"
+    Receive has been tested on an IC-7300MK2. **Your voice going out on the air has not.** Try it into a dummy load on low power first, and please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions).
+
+## Set up the radio
+
+The radio has to transmit the sound that comes in over USB. On the radio, set **DATA OFF MOD** to **USB**, or to **MIC,USB** so the radio's own microphone still works too: **MENU → SET → Connectors → MOD Input → DATA OFF MOD**. **MOD IN** on the [Radio panel](../reference/radio-panel.md#radio-panel) sets it as well.
+
+You don't need this just to listen.
+
+## Set up IWC
+
+On the PC the radio is connected to:
+
+1. Open **Settings**, **CW & RTTY** tab, **CW Reader**. In **Audio input device** choose the radio's USB sound: the entry called *Microphone (… USB Audio Device)*, as explained in [CW Reader settings](../reference/settings.md#cw-reader). Remote Audio and the CW Reader share this setting and can run together.
+2. On the **Network** tab, open **Remote Audio** and tick **Enable Remote Audio**.
+3. Press **Save Settings**.
+
+IWC finds the radio's sound device for your voice by itself. To choose it, open the [Voice Keyer](voice-keyer.md) page, then **Setup**, **Play to (the radio)**. If IWC can't find one, Remote Audio still lets you listen, and says so on the page. It never sends your voice to the PC's own speakers instead.
+
+## Set up HTTPS
+
+Browsers only allow the microphone on a secure page, and Remote Audio needs the microphone allowed even if you only want to listen. On the radio's own PC, `http://localhost:8080` is enough. From anywhere else, turn on HTTPS: the steps are in [HTTPS, for a browser on another computer](cw-paddle.md#https-for-a-browser-on-another-computer). Then open `https://` followed by the PC's address and `:8444`.
+
+Anyone on your network who can open IWC can listen and transmit. Set a [web page password](../reference/settings.md#web-server-settings) if you share the network. Don't forward IWC's ports on your router: from outside the house, use a VPN.
+
+## Use it
+
+Open **Remote Audio** from the menu. It opens in its own window, so the sound carries on while you use the rest of IWC.
+
+1. Press **Start audio**, and allow the microphone when the browser asks.
+2. Set **Radio volume** for comfortable listening.
+3. With TX off, speak and watch **Microphone level**. Set **Microphone gain** so your loudest words stay out of the red.
+4. Press **TX** to transmit, and press it again to stop. The label beside it shows which VFO will transmit.
+5. Press **Stop audio** when you have finished.
+
+- **Your voice reaches the radio only while IWC is holding transmit.** If you key the radio with its own microphone, or WSJT-X keys it, your browser's microphone is not sent.
+- **TX goes off** when you press **Stop audio**, when you close the window, and when the connection is lost. If the browser or the network stops without warning, IWC drops back to receive within about 10 seconds.
+- **Mute microphone** and **Mute radio sound** do what they say and leave the connection running.
+- **One at a time.** A second browser is told that Remote Audio is already open.
+- **Microphone in this browser** chooses which microphone to use. A change takes effect the next time you press **Start audio**.
+
+## Sound format
+
+| | Opus | PCM |
+|---|---|---|
+| What it is | Compressed speech | Uncompressed sound |
+| Data each way | About 32 kb/s | About 768 kb/s |
+| Use it for | A VPN, Wi-Fi or a phone connection | A fast home network, or a browser without Opus |
+
+Opus is used if your browser has it. The choice takes effect the next time you press **Start audio**.
+
+## If something is wrong
+
+| What you see | What to do |
+|---|---|
+| *Remote Audio is off* | Turn it on in **Settings**, **Network** tab, then reload the page. |
+| *Browsers only allow the microphone on a secure page* | Open IWC at its `https://` address. See [Set up HTTPS](#set-up-https). |
+| *The browser refused the microphone* | Allow the microphone for this page in the browser's site settings, then press **Start audio** again. |
+| It connects, but **Radio level** doesn't move | Choose the other USB entry in **Audio input device**. The radio appears twice in Windows, and one of them is silent. |
+| TX works but there is no power on SSB | Check **DATA OFF MOD**, then look at **Microphone level** while you speak. |
+| *Remote Audio is already open in another window or browser* | Press **Stop audio** there first. |
+| The sound breaks up | Choose **Opus**. Use a network cable in place of Wi-Fi if you can. |

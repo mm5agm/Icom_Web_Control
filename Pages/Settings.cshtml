@@ -3187,6 +3187,27 @@
         </div>
     </details>
 
+    <!-- Remote Audio -->
+    <details class="settings-section" data-tab="network" id="remoteAudioSettings" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-headphones" aria-hidden="true"></i>&nbsp;Remote Audio</summary>
+        <div class="section-body">
+            <p class="text-muted small mb-3">
+                Hear the radio in a browser on another computer, tablet or phone, and talk through
+                that browser's microphone. For your own network or a VPN.
+            </p>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" asp-for="Settings.AudioStreamingEnabled" />
+                <label class="form-check-label" asp-for="Settings.AudioStreamingEnabled">Enable Remote Audio</label>
+            </div>
+            <ul class="form-text mb-0">
+                <li>It listens on the <strong>Audio input device</strong> under CW Reader, on the CW tab. Choose the radio's USB sound there.</li>
+                <li>Your microphone goes to the sound device chosen on the <a href="/voice-keyer">Voice Keyer</a> page. IWC finds the radio's own one if you haven't chosen.</li>
+                <li>Away from this computer, browsers only allow the microphone over HTTPS. Turn that on under Web / HTTP, on this tab.</li>
+                <li>Then open <strong>Remote Audio</strong> from the menu.</li>
+            </ul>
+        </div>
+    </details>
+
     <!-- CW Reader -->
     <details class="settings-section" data-tab="cw" @(ViewContext.ModelState.IsValid ? "" : "open")>
         <summary><i class="bi bi-soundwave" aria-hidden="true"></i>&nbsp;CW Reader</summary>

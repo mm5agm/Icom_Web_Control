@@ -259,6 +259,8 @@ namespace Icom_Web_Control.Pages
                 current.CwAudioDeviceName = (Settings.CwAudioDeviceName ?? "").Trim();
                 current.CwReaderFilterHz  = Math.Clamp(Settings.CwReaderFilterHz, 50, 1000);
                 current.CwReaderUseApf    = Settings.CwReaderUseApf;
+                // The gains belong to the Remote Audio page, so they aren't copied here.
+                current.AudioStreamingEnabled = Settings.AudioStreamingEnabled;
                 // Contest Mode arrived with its checkbox and without this
                 // line, so the switch would not stay where it was put: this
                 // handler copies field by field, and a property it does not

@@ -20,6 +20,7 @@ Each guide does one job, step by step. They assume IWC is installed and talking 
 ## Remote and access
 
 - [Use a tablet or phone](tablet-or-phone.md)
+- [Set up Remote Audio](remote-audio.md)
 - [Control IWC by voice](voice-control.md)
 - [Use a screen reader](screen-readers.md)
 

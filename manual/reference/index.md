@@ -17,7 +17,7 @@ Also: [Receive and transmit controls](receive-transmit.md), [Spectrum display](s
 
 ## Tools
 
-[DX spots and DX cluster](dx-spots.md), [CW Reader](cw-reader.md), [CW Send](cw-send.md), [RTTY tuner and reader](rtty.md), [Spot Map](spot-map.md), [Propagation](propagation.md), [Callsign Lookup](callsign-lookup.md) and [QSO Recorder](qso-recorder.md).
+[DX spots and DX cluster](dx-spots.md), [CW Reader](cw-reader.md), [CW Send](cw-send.md), [RTTY tuner and reader](rtty.md), [Spot Map](spot-map.md), [Propagation](propagation.md), [Callsign Lookup](callsign-lookup.md), [QSO Recorder](qso-recorder.md) and [Remote Audio](../how-to/remote-audio.md).
 
 ## Radios
 
