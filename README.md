@@ -2,10 +2,10 @@
 
 ![Status](https://img.shields.io/badge/Status-released-brightgreen?style=flat-square)
 ![Licence](https://img.shields.io/badge/Licence-GPL--3.0-blue?style=flat-square)
-![Latest release](https://img.shields.io/badge/Download-v1.7.0-brightgreen?style=flat-square)
+![Latest release](https://img.shields.io/badge/Download-v1.7.1-brightgreen?style=flat-square)
 ![Downloads](https://img.shields.io/github/downloads/mm5agm/Icom_Web_Control/latest/Icom_Web_Control_Setup.exe?label=Downloads&style=flat-square)
 
-> **v1.7.0 — current release.** **[Download the latest installer](https://github.com/mm5agm/Icom_Web_Control/releases/latest)** | [User manual](https://mm5agm.co.uk/Icom_Web_Control/) | [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
+> **v1.7.1 — current release.** **[Download the latest installer](https://github.com/mm5agm/Icom_Web_Control/releases/latest)** | [User manual](https://mm5agm.co.uk/Icom_Web_Control/) | [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) | [Website](https://mm5agm.co.uk) | [Facebook group](https://www.facebook.com/groups/yaesuicomwebcontrol)
 
 Icom Web Control (IWC) runs an **Icom IC-7300** or **IC-7300 MkII** from a browser on your PC, tablet or phone: frequency and mode, meters, PTT, band, VFO and split, the RX DSP, the CI-V spectrum scope, the ATU, CW, RTTY and voice control. It is free and open source, it runs on your own PC, and it needs no SDR because the radio streams its scope over CI-V. It is the sister program to my [Yaesu Web Control](https://github.com/mm5agm/Yaesu_Web_Control) (YWC). The two are separate programs: YWC stays Yaesu-only, and IWC stays Icom-only.
 
@@ -38,18 +38,20 @@ I can't see my radio's controls without a magnifying glass, and Icom has tucked 
 - **[CW Send](https://mm5agm.co.uk/Icom_Web_Control/reference/cw-send.html)**: type a line, press Enter, and the radio keys it. Stop or Escape halts it at once. It has yet to be exercised on air by a CW operator, so feedback is welcome.
 - **[CW Paddle](https://mm5agm.co.uk/Icom_Web_Control/how-to/cw-paddle.html)** sends from your own paddle when the radio is somewhere else, through a HaliKey MIDI or an ESP32-S3 board and three wires. *Still being tested: it has not yet keyed an IC-7300, so please tell me how it goes.*
 - **[RTTY tuner](https://mm5agm.co.uk/Icom_Web_Control/reference/rtty.html)**: a crossed-ellipse tuning scope and text decode, and Auto measures shift and speed. RTTY is receive only: transmit from your logger, or from MMTTY.
+- **[Loggers](https://mm5agm.co.uk/Icom_Web_Control/how-to/other-programs.html)**: Log4OM, Ham Radio Deluxe Logbook, N3FJP and DXKeeper follow the radio with no COM port splitter.
+- **[Rotator](https://mm5agm.co.uk/Icom_Web_Control/how-to/rotator.html)**: turn the beam from a bearing, a callsign or the [Spot Map](https://mm5agm.co.uk/Icom_Web_Control/reference/spot-map.html), through a Yaesu GS-232 controller.
 - **[Voice control](https://mm5agm.co.uk/Icom_Web_Control/how-to/voice-control.html)**: say the band, mode or frequency. Recognition runs locally, with no cloud service.
 - **[Memory banks](https://mm5agm.co.uk/Icom_Web_Control/how-to/memories.html)**, **[pop-out windows](https://mm5agm.co.uk/Icom_Web_Control/reference/main-panel.html#pop-out-windows)** for a second monitor, **[the radio's own menu to a file and back](https://mm5agm.co.uk/Icom_Web_Control/how-to/back-up-radio.html#backup--restore)** on the MkII, and a **[rigctld bridge](https://mm5agm.co.uk/Icom_Web_Control/how-to/other-programs.html)** so WSJT-X and IWC share the radio.
 
 ## Release notes
 
-**v1.7.0 brings the IC-9700, a Spot Map and N1MM Logger+.** The Spot Map shows who hears you and who you hear, live, on a second monitor. Click a call in the CW Reader and N1MM Logger+ has it. A red box warns of high SWR or ALC, the radio menu file saves the front panel too, and there are Mac and Docker test builds.
+**v1.7.1 connects your logger and your rotator, and is safer to leave running.** Ham Radio Deluxe Logbook, N3FJP, DXKeeper and SpotCollector follow the radio with no COM port splitter. IWC turns a rotator through a GS-232 controller, and transmit turns itself off if the page goes away. A setup wizard gets you started, the Radio panel works with a screen reader, and there is a new user manual you can search.
 
-[All of v1.7.0](RELEASE_HISTORY.md#v170-2026-12-01) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Icom_Web_Control/releases)
+[All of v1.7.1](RELEASE_HISTORY.md#v171-2026-12-15) | [Every earlier version](RELEASE_HISTORY.md) | [Installers](https://github.com/mm5agm/Icom_Web_Control/releases)
 
 ## Supported radios
 
-**`v1.7.0` is the current release**. Development and bench testing has been on one IC-7300 MkII, and an owner of an original IC-7300 has confirmed it on their radio. That is still only two radios, so if anything behaves unexpectedly on either, please report it.
+**`v1.7.1` is the current release**. Development and bench testing has been on one IC-7300 MkII, and an owner of an original IC-7300 has confirmed it on their radio. That is still only two radios, so if anything behaves unexpectedly on either, please report it.
 
 - **IC-7300 MkII**: CI-V over USB Type-C, default address `B6`.
 - **IC-7300** (original): CI-V over USB Type-B, default address `94`. It only streams its scope with **CI-V USB Port** set to **Unlink from [REMOTE]** and **CI-V USB Baud Rate** at **115200**. Confirmed by Gerry M9YKD ([#5](https://github.com/mm5agm/Icom_Web_Control/issues/5)). See [Notes for each radio](https://mm5agm.co.uk/Icom_Web_Control/reference/radios.html#i-have-the-original-ic-7300-not-the-mkii--what-do-i-need-to-set-differently).

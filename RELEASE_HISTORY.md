@@ -12,6 +12,74 @@ a different and much older format.
 
 ---
 
+### v1.7.1 (2026-12-15)
+
+> **A full release.** Download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.7.1 pre-releases, whose notes are below this entry in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/main/RELEASE_HISTORY.md). Like v1.7.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.
+
+**The headlines: your logger follows the radio with no COM port splitter, IWC turns your rotator, a setup wizard gets you started, the Radio panel works with a screen reader, and transmit turns itself off if the page goes away.**
+
+**Check this after you update.** IWC now takes WSJT-X packets and rigctld connections from this PC only. If WSJT-X or your logger runs on another PC, tick **WSJT-X runs on another PC** in **Settings > Application Setup** and restart IWC, and tick **Allow WSJT-X and loggers on another PC** in **Settings > Programs & Spots**. If you chose an address in **Network Interface**, set it again: it was ignored before, it works now, and this version resets it once to all networks.
+
+**Safety and security** ([manual](https://mm5agm.co.uk/Icom_Web_Control/))
+
+- If you key the radio from a web page and the page closes, the browser crashes or the network drops, IWC drops back to receive within about 10 seconds. After 10 minutes keyed it drops back however it was keyed.
+- You can set a password for IWC's web pages. It is off until you set one, and the PC running IWC never asks.
+- The command lines IWC starts for other programs can be changed only from the PC running IWC.
+
+**Loggers, with no COM port splitter**
+
+- **[Ham Radio Deluxe Logbook](https://mm5agm.co.uk/Icom_Web_Control/how-to/hrd-logbook.html)** shows the frequency and mode, and a spot clicked in it tunes the radio.
+- **[N3FJP Amateur Contact Log](https://mm5agm.co.uk/Icom_Web_Control/how-to/n3fjp.html)** follows the radio, gets the call of a spot you click in IWC, and logs your WSJT-X QSOs.
+- **[DXKeeper and SpotCollector](https://mm5agm.co.uk/Icom_Web_Control/how-to/dxlab.html)** follow the radio, with IWC standing in for DXLab Commander, and a clicked spot fills in DXKeeper's Capture window.
+- **[Log4OM](https://mm5agm.co.uk/Icom_Web_Control/how-to/log4om.html)** gets the call when you click a spot.
+- **Logger buttons** open N1MM Logger+, DXLab, HRD Logbook or N3FJP from IWC, and show whether each is running.
+- All of them are off until you turn them on. The HRD, N3FJP and DXLab links carry frequency and mode only, so nothing those programs send can make the radio transmit. They came from Yaesu Web Control, where Rick W2JAZ suggested and tested them. If you use one with an Icom, please say on GitHub how it goes.
+
+**New pages**
+
+- **[Rotator](https://mm5agm.co.uk/Icom_Web_Control/how-to/rotator.html):** turns the beam through a Yaesu GS-232A/B controller, or a box that copies one. Type a bearing or a callsign, or click a station on the Spot Map. It turns only when you ask.
+- **[Propagation](https://mm5agm.co.uk/Icom_Web_Control/reference/propagation.html)** and **[Callsign Lookup](https://mm5agm.co.uk/Icom_Web_Control/reference/callsign-lookup.html):** both open as panels on the Spot Map.
+- **[QSO Recorder](https://mm5agm.co.uk/Icom_Web_Control/reference/qso-recorder.html):** records what the radio receives to .wav files on this PC.
+- **[Voice Keyer](https://mm5agm.co.uk/Icom_Web_Control/how-to/voice-keyer.html):** one page for messages kept on this computer and messages kept in the radio. It now finds the Icom's own sound device, even with another radio on the desk.
+
+**Getting started**
+
+- A **setup wizard** asks for the radio, port, baud rate and band plan one at a time, tests the connection, then offers tick boxes for FT8, DX spots, a logger, CW, voice control and the rotator. It is the first tab in **Settings**, and Settings itself is now split into tabs.
+- A new **[user manual](https://mm5agm.co.uk/Icom_Web_Control/)** with a search box and numbered pictures of the main screens. **User Manual** in IWC opens it from your own PC, with no internet needed.
+- When the radio isn't connected, IWC says why, and connects as soon as the port is free.
+
+**Accessibility**
+
+- **[Screen readers](https://mm5agm.co.uk/Icom_Web_Control/how-to/screen-readers.html)** now work on the Radio panel and the RTTY Contest page as well as Classic, and the dial and knobs work from the keyboard.
+- **[Voice Setup](https://mm5agm.co.uk/Icom_Web_Control/how-to/voice-control.html)** tests each voice word with your own voice, on tiles as big as you need. Every mode can be said, and 2 m and 70 cm on radios that have them.
+
+**Radio page**
+
+- **TX**, **ATU** and **TUNE** keys. TUNE transmits, so it takes two presses.
+- Changing to CW or RTTY opens that window, and changing away closes it. One press of a lit window key closes everything it opened.
+- More spot callsigns, in rows, so they no longer cover each other. The scope draws correctly in Fixed and Scroll mode.
+
+**Spots and WSJT-X**
+
+- Clicking a spot sets the mode the spot gives, and Region 2 has the US CW segments.
+- You can chase CW or SSB with WSJT-X still open: the radio no longer jumps back to FT8 or to a data mode.
+- IWC stays open while WSJT-X or a logger is connected, as Paul VK2AHB found it didn't.
+- WSJT-X built on Hamlib 4.7 no longer stalls for 20 seconds on a mode change.
+- The DX cluster can log in to clusters that need a password.
+
+**Your radio**
+
+- **Save radio menu to file** saves the front panel settings on the IC-7300, IC-7100 and IC-9700 as well as the IC-7300MK2. The menu itself is still saved only on the IC-7300MK2.
+- On an original IC-7300 with no scope, IWC says when the radio's **CI-V USB Port** setting is the reason.
+
+**Other changes**
+
+- Saved backups are listed in Settings with **Import this one** beside each.
+- On Mac, Linux and Raspberry Pi, Settings accepts `/dev` serial ports.
+- The CW Paddle port list is no longer empty, SWR past the end of the meter shows **▲**, and closing IWC no longer shows "A task was canceled".
+
+---
+
 ### v1.7.1-pre23 (2026-12-11)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
