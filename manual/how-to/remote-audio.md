@@ -5,7 +5,7 @@ Remote Audio lets you hear the radio in a browser on another computer, tablet or
 It comes from Fabio Valente's (CR7CDC) Remote Audio in Yaesu Web Control.
 
 !!! warning "Still being tested"
-    Receive has been tested on an IC-7300MK2. **Your voice going out on the air has not.** Try it into a dummy load on low power first, and please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions).
+    Receive has been tested on an IC-7300MK2, and speech has been transmitted into a dummy load, both from a browser on the radio's own PC. **It has not been tested on the air, or from another computer, tablet or phone.** Try it into a dummy load on low power first, and please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions).
 
 ## Set up the radio
 
@@ -43,7 +43,8 @@ On the Radio panel and the Classic page it opens as a panel you can drag about, 
 2. Set **Radio volume** for comfortable listening.
 3. With TX off, speak and watch **Microphone level**. Set **Microphone gain** so your loudest words stay out of the red.
 4. Press **TX** to transmit, and press it again to stop. The label beside it shows which VFO will transmit.
-5. Press **Stop audio** when you have finished.
+5. **Set the ALC the first time, into a dummy load.** Watch the **ALC** meter while you talk normally, and turn **Microphone gain** down until your loudest words stay inside the ALC zone on the radio's own meter. Too much sounds distorted and can splatter. On the IC-7300MK2 it was tested with, 40% was right with Windows' volume for the radio at 50% and the radio's **USB MOD Level** at 50%.
+6. Press **Stop audio** when you have finished.
 
 - **Your voice reaches the radio only while IWC is holding transmit.** If you key the radio with its own microphone, or WSJT-X keys it, your browser's microphone is not sent.
 - **TX goes off** when you press **Stop audio**, when you close the panel, window or tab, and when the connection is lost. If the browser or the network stops without warning, IWC drops back to receive within about 10 seconds.
@@ -72,4 +73,5 @@ Opus is used if your browser has it. The choice takes effect the next time you p
 | *Windows has the volume of … at …%*, or *has … muted* | Your voice goes to the radio through a Windows sound device, and its volume is at or under 10%, or muted. Turn it up in Windows under **Settings**, **System**, **Sound**. FT8 programs use the same volume, so note the old setting first. IWC only reads it and never changes it. *New in v1.7.2-pre2.* |
 | TX works but there is no power on SSB | Check **DATA OFF MOD**, and the radio's volume in Windows' Sound settings, then look at **Microphone level** while you speak. |
 | *Remote Audio is already open in another window or browser* | Press **Stop audio** there first. |
+| ALC is at full scale, or you are told you sound distorted | Turn **Microphone gain** down. If it is still too high at 20%, turn down the radio's volume in Windows' Sound settings, then check the ALC in your FT8 program, which uses the same volume. |
 | The sound breaks up | Choose **Opus**. Use a network cable in place of Wi-Fi if you can. |

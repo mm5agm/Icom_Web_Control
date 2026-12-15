@@ -22,7 +22,9 @@ a different and much older format.
 - **It warns you when Windows has the radio's sound device muted or turned down to 10% or less.** Your voice goes through that device, so you can press TX, see nothing wrong and make little or no power. IWC only reads the volume and never changes it.
 - **SWR: a sudden jump is no longer ignored.** IWC used to throw away an SWR reading that was far from the one before it, as a possible glitch, so a real fault could show late or not at all. Now every reading reaches the meter and the high SWR warning.
 
-**What has and hasn't been tested.** The panels, the pop-out and the volume reading were checked in a browser on the radio's PC. **Still not tested:** speech transmitted through the radio, another computer over HTTPS, a tablet or phone, and a VPN. Use a dummy load and low power the first time you press TX.
+**Speech has now been transmitted, into a dummy load.** On an IC-7300MK2, from a browser on the same PC, the power meter follows your voice. **Set the ALC before you use the aerial:** turn **Microphone gain** down until the ALC stays in its zone. It was at full scale here at 200%, and right at 40%. The steps are in [Set up Remote Audio](https://mm5agm.co.uk/Icom_Web_Control/how-to/remote-audio.html) in the manual.
+
+**Still not tested:** speech on the air, another computer over HTTPS, a tablet or phone, and a VPN. Use a dummy load and low power the first time you press TX.
 
 If you try it, please say on [GitHub Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) how it goes, with your radio and browser.
 
