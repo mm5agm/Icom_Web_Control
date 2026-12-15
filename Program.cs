@@ -651,6 +651,17 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.IPcVoiceAudio
 builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>());
 
+// Remote Audio: the radio's receive audio to a browser and its microphone to
+// the radio, over the /audio WebSocket. Never keys the radio itself.
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IRemoteAudioInput, Icom_Web_Control.Services.Audio.SharedReceiveInput>();
+#if WINDOWS
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IRemoteAudioOutput, Icom_Web_Control.Services.Voice.NAudioRemoteAudioOutput>();
+#else
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IRemoteAudioOutput, Icom_Web_Control.Services.Audio.UnavailableRemoteAudioOutput>();
+#endif
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.RemoteAudioService>(sp =>
+    ActivatorUtilities.CreateInstance<Icom_Web_Control.Services.Audio.RemoteAudioService>(sp));
+
 #if WINDOWS
 // Voice control (in-process SAPI). VoiceControlService is the IHostedService
 // that owns the SpeechRecognitionEngine; IntentDispatcher maps recognised
@@ -795,6 +806,12 @@ try
             RequestPath = "/pictures"
         });
     }
+    // The keep-alive ends a session whose browser vanished without closing it.
+    app.UseWebSockets(new WebSocketOptions
+    {
+        KeepAliveInterval = TimeSpan.FromSeconds(10),
+        KeepAliveTimeout = TimeSpan.FromSeconds(10),
+    });
     app.UseRouting();
     app.UseAuthorization();
     //app.MapGet("/", () => "ROOT ROUTE HIT");
@@ -811,6 +828,8 @@ try
 
     // MAP SIGNALR HUB:
     app.MapHub<Icom_Web_Control.Hubs.RadioHub>("/radioHub");
+
+    app.Map("/audio", (HttpContext ctx, Icom_Web_Control.Services.Audio.RemoteAudioService audio) => audio.HandleWebSocketAsync(ctx));
 
     // `detail` carries a human-readable reason the link isn't up (e.g. the
     // configured serial port isn't present) so the init overlay can show the

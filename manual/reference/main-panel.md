@@ -4,7 +4,7 @@
 
 ![The top of the Classic page with numbered callouts: the top bar, the meters, the power and mic gain row and the window keys](../pictures/Callouts_Classic_Top.png)
 
-1. Page links: **Views**, Spot Map, Recorder, Rotator, Settings, Memories and the rest ([Top Bar](#top-bar)).
+1. Page links: **Views**, Spot Map, Recorder, Remote Audio, Rotator, Settings, Memories and the rest ([Top Bar](#top-bar)).
 2. User Manual and About.
 3. Buttons that start WSJT-X, Log4OM, JTAlert and GridTracker ([Use other programs with IWC](../how-to/other-programs.md)).
 4. UTC clock.

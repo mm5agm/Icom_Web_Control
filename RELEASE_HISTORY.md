@@ -12,6 +12,24 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre1 (2026-12-15)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+**Remote Audio: hear the radio in a browser on another computer, tablet or phone, and talk through that browser's microphone.** For your own network or a VPN. *Ported from Yaesu Web Control, where it is Fabio Valente's (CR7CDC) work.*
+
+- **It is off until you turn it on**, in **Settings > Network > Remote Audio**. Then open **Remote Audio** from the menu. It has its own window, so the sound carries on while you use the rest of IWC.
+- **Your voice reaches the radio only while IWC is holding transmit.** TX goes off when you press **Stop audio**, close the window or lose the connection.
+- **From another computer you need HTTPS**, because browsers only allow the microphone on a secure page. The steps are in [Set up Remote Audio](https://mm5agm.co.uk/Icom_Web_Control/how-to/remote-audio.html) in the manual.
+- **To transmit, set DATA OFF MOD on the radio to USB or MIC,USB.** Listening doesn't need it.
+- **Windows only**, and one browser at a time.
+
+**What has and hasn't been tested.** Receive works here from an IC-7300MK2, in a browser on the same PC, in both sound formats. **Not tested yet:** speech transmitted through the radio, another computer over HTTPS, a tablet or phone, and a VPN. Use a dummy load and low power the first time you press TX.
+
+If you try it, please say on [GitHub Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) how it goes, with your radio and browser.
+
+---
+
 ### v1.7.1 (2026-12-15)
 
 > **A full release.** Download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.7.1 pre-releases, whose notes are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/main/RELEASE_HISTORY.md). Like v1.7.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.

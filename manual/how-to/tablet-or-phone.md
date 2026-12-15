@@ -7,6 +7,8 @@ The app is designed to work well on tablets and phones.
 3. Open that URL in the browser on your tablet or phone.
 4. For the best experience on a tablet, use the browser's **Add to Home Screen** option to create a shortcut.
 
+To hear the radio on the tablet and talk through it, see [Set up Remote Audio](remote-audio.md).
+
 **Touch-friendly frequency tuning:**
 
 On touch devices, tap a digit in the frequency display to select it (it highlights). Two buttons appear — **▲** (increase) and **▼** (decrease) — which you can tap to adjust that digit.

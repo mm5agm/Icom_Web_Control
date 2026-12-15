@@ -64,6 +64,12 @@ IWC talks to the radio using the CI-V protocol over that single USB serial conne
 
 The Settings page also shows the full URL for each detected network interface so you can bookmark the correct address on your tablet.
 
+## Remote Audio
+
+| Setting | Description |
+|---------|-------------|
+| Enable Remote Audio | Off by default. Lets a browser on your network hear the radio and talk through its microphone, from the **Remote Audio** page. It uses the **Audio input device** under [CW Reader](#cw-reader) and the radio's sound device from the [Voice Keyer](../how-to/voice-keyer.md) page. See [Set up Remote Audio](../how-to/remote-audio.md). *New in v1.7.2-pre1.* |
+
 ## CW Memory Messages (M1–M5)
 
 Enter up to five CW message memories. These are available from the CW Keyer panel (see [CW Keyer Panel](receive-transmit.md#cw-keyer-panel)) via the M1–M5 buttons.

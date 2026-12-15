@@ -1,0 +1,117 @@
+@page "/remote-audio"
+@model Icom_Web_Control.Pages.RemoteAudioModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Remote Audio";
+}
+<!DOCTYPE html>
+<html lang="en" data-app="iwc">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-app-version" content="@Icom_Web_Control.AppVersion.Display">
+    <title>Remote Audio - Icom Web Control</title>
+    <style>
+        :root { color-scheme: dark; }
+        body { margin: 0; background: #14181d; color: #e8edf2; font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
+        main { max-width: 46rem; margin: 0 auto; padding: 1rem; }
+        h1 { font-size: 1.35rem; margin: 0 0 .75rem; }
+        a { color: #8ec5ff; }
+        .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .9rem; }
+        button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .4rem 1rem; border-radius: .5rem;
+                 border: 1px solid #5b6875; background: #26303a; color: #fff; cursor: pointer; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+        button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
+        #raStart { background: #1d6b3a; border-color: #37a562; }
+        .toggle[aria-pressed="true"] { background: #7a5200; border-color: #e0a52b; }
+        #raTx { min-width: 9rem; background: #5c3a00; border-color: #e0a52b; }
+        #raTx[aria-pressed="true"] { background: #b3191f; border-color: #ff8a8a; }
+        .card { background: #1b2129; border: 1px solid #323d48; border-radius: .6rem; padding: .8rem 1rem; margin-bottom: .9rem; }
+        .level { display: grid; grid-template-columns: 8.5rem 1fr 3.5rem; gap: .5rem .8rem; align-items: center; margin-bottom: .5rem; }
+        .level input { width: 100%; }
+        meter { width: 100%; height: 1rem; }
+        label { color: #c5d0da; }
+        select { font: inherit; min-height: 2.5rem; max-width: 100%; background: #26303a; color: #fff; border: 1px solid #5b6875; border-radius: .4rem; padding: .2rem .5rem; }
+        .field { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1 1 15rem; }
+        .note { color: #a9b6c2; font-size: .92rem; margin: .4rem 0 0; }
+        .problem { background: #4a1d1f; border: 1px solid #d9696e; border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .9rem; }
+        .warning { background: #453410; border: 1px solid #e0a52b; border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .9rem; }
+        [hidden] { display: none !important; }
+        @@media (max-width: 30rem) { .level { grid-template-columns: 1fr 3.5rem; } .level label { grid-column: 1 / -1; } }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Remote Audio</h1>
+
+        <div class="problem" id="raDisabled" hidden>
+            Remote Audio is off. Turn it on in <a href="/Settings">Settings</a>, on the Network tab, under Remote Audio. Then reload this page.
+        </div>
+        <div class="problem" id="raInsecure" hidden>
+            Browsers only allow the microphone on a secure page. Turn on HTTPS in Settings, on the Network tab, restart IWC, and open this page at its https:// address.
+        </div>
+        <div class="problem" id="raProblem" role="alert" hidden></div>
+        <div class="warning" id="raWarning" hidden></div>
+
+        <div class="row">
+            <button type="button" id="raStart">Start audio</button>
+            <button type="button" id="raStop" disabled>Stop audio</button>
+            <span id="raStatus" role="status">Not connected</span>
+        </div>
+
+        <div class="row">
+            <button type="button" id="raTx" aria-pressed="false" disabled>TX</button>
+            <span id="raVfo">VFO A</span>
+            <button type="button" class="toggle" id="raMicMute" aria-pressed="false" disabled>Mute microphone</button>
+            <button type="button" class="toggle" id="raRxMute" aria-pressed="false" disabled>Mute radio sound</button>
+        </div>
+
+        <section class="card" aria-label="Levels">
+            <div class="level">
+                <label for="raRxMeter">Radio level</label>
+                <meter id="raRxMeter" min="0" max="1" low="0.7" high="0.95" optimum="0.4" value="0"></meter><span></span>
+                <label for="raRxGain">Radio volume</label>
+                <input type="range" id="raRxGain" min="5" max="400" step="5" value="100"><output id="raRxGainText" for="raRxGain">100%</output>
+                <label for="raTxMeter">Microphone level</label>
+                <meter id="raTxMeter" min="0" max="1" low="0.7" high="0.95" optimum="0.4" value="0"></meter><span></span>
+                <label for="raTxGain">Microphone gain</label>
+                <input type="range" id="raTxGain" min="5" max="400" step="5" value="100"><output id="raTxGainText" for="raTxGain">100%</output>
+            </div>
+            <p class="note">Speak with TX off to set the microphone level. Your voice reaches the radio only while TX is on.</p>
+        </section>
+
+        <section class="card" aria-label="Devices">
+            <div class="row" style="margin-bottom:0">
+                <div class="field"><label for="raMic">Microphone in this browser</label><select id="raMic"><option value="">Default microphone</option></select></div>
+                <div class="field"><label for="raCodec">Sound format</label>
+                    <select id="raCodec">
+                        <option value="opus">Opus (small, best over a VPN)</option>
+                        <option value="pcm16">PCM (uncompressed)</option>
+                    </select></div>
+            </div>
+            <p class="note">A change here takes effect the next time you press Start audio.</p>
+            <p class="note">Listening on: <span id="raRxDevice">-</span><br>Microphone goes to: <span id="raTxDevice">-</span></p>
+        </section>
+    </main>
+
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script>
+        // IWC's host shuts down when no page sends the heartbeat. This page has
+        // no site.js, so it sends its own, as the Spot Map does.
+        (function () {
+            const conn = window.rwcHubConnection('/radioHub');
+            const heartbeat = () => conn.invoke('Heartbeat').catch(() => { });
+            setInterval(heartbeat, 5000);
+            conn.start().then(heartbeat).catch(err => console.error('[page]', err));
+        })();
+    </script>
+    @* Before the script that keys: it tells the server this page is still here while it holds transmit. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
+    <script type="module">
+        import { startRemoteAudioPage } from "/js/audio/remote-audio-ui.js?v=@Icom_Web_Control.AppVersion.Display";
+        startRemoteAudioPage();
+    </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</body>
+</html>
