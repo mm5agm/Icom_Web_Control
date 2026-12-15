@@ -21,6 +21,22 @@ namespace Icom_Web_Control.Services.Audio
         void Write(ReadOnlySpan<float> samples);
         void Close();
         string? Error { get; }
+
+        /// <summary>Windows' own volume for that playback device; null when it can't be read. Only reads it.</summary>
+        PlaybackVolume? VolumeOf(string device) => null;
+    }
+
+    /// <summary>A playback device's volume as Windows' Sound settings show it.</summary>
+    public sealed record PlaybackVolume(int Percent, bool Muted)
+    {
+        /// <summary>At or under this, speech into the radio's USB input makes little or no power.</summary>
+        public const int LowPercent = 10;
+
+        /// <summary>What to tell the operator, or null when the volume is high enough to be heard.</summary>
+        public string? Warning(string device) =>
+            Muted ? $"Windows has \"{device}\" muted, so your voice won't reach the radio. Unmute it in Windows under Settings, System, Sound."
+            : Percent <= LowPercent ? $"Windows has the volume of \"{device}\" at {Percent}%, so your voice may make little or no power. Turn it up in Windows under Settings, System, Sound. FT8 programs use the same volume, so note the old setting first."
+            : null;
     }
 
     /// <summary>The shared receive capture: the CW reader, RTTY and the recorder can run at the same time.</summary>

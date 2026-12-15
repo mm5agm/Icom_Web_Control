@@ -452,11 +452,10 @@ namespace Icom_Web_Control.Services
             {
                 if (value == null) return;
                 int clamped = Math.Clamp(value.Value, 0, 255);
-                if (_swrMeter.HasValue && _swrMeter.Value != 0 && clamped != 0 && Math.Abs(clamped - _swrMeter.Value) > 30)
-                {
-                    _logger.LogWarning("[SWRMeter] Ignored spike: {Old} -> {New}", _swrMeter, clamped);
-                    return;
-                }
+                // Every reading counts. A filter here used to drop a jump of more
+                // than 30, which kept a low SWR on the meter and out of the high
+                // SWR alert when a cable came off mid-over, and held a high one
+                // after it was put right (YWC took the same filter out, #124).
                 SetField(ref _swrMeter, clamped);
             }
         }

@@ -190,6 +190,8 @@ Click **Dismiss** on the banner to silence it without stopping TX (useful for a 
 
 **CW Read** and **CW Send buttons** — sit beside it: the reader that decodes what you hear ([CW Reader](cw-reader.md)) and the box that keys what you type ([CW Send](cw-send.md)).
 
+**Audio button** — Opens the **Remote Audio** panel, to hear the radio in this browser and talk through its microphone. See [Set up Remote Audio](../how-to/remote-audio.md). *New in v1.7.2-pre2.*
+
 **FM Rep button** — Opens the **FM Repeater** panel. See [FM Repeater Panel](#fm-repeater-panel).
 
 All of these panels can be open at the same time and can be dragged anywhere on screen by their title bar.

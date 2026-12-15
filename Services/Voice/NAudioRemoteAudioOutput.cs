@@ -61,6 +61,16 @@ namespace Icom_Web_Control.Services.Voice
             }
         }
 
+        public PlaybackVolume? VolumeOf(string device)
+        {
+            try { return EndpointVolume.Read(AudioOutput.FindDeviceIndex(device)); }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "Remote audio: couldn't read the volume of {Device}", device);
+                return null;
+            }
+        }
+
         public void Write(ReadOnlySpan<float> samples)
         {
             lock (_lock)

@@ -32,6 +32,19 @@ public sealed class TxAlertServiceTests
         Assert.Equal(swr, TxAlertService.Interpolate(TxAlertService.DefaultSwrTable, raw), 3);
     }
 
+    // A cable off mid-over takes SWR from next to nothing to nearly full scale in
+    // one reading, and back again when it's put right. Both have to get through.
+    [Fact]
+    public void A_sudden_jump_in_SWR_is_kept_both_ways()
+    {
+        var state = TestHost.NewController().State;
+        state.SWRMeter = 2;
+        state.SWRMeter = 215;
+        Assert.Equal(215, state.SWRMeter);
+        state.SWRMeter = 3;
+        Assert.Equal(3, state.SWRMeter);
+    }
+
     [Fact]
     public void ReadSwrTable_takes_the_SWR_meter_sorted_by_raw()
     {

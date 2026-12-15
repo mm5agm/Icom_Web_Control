@@ -708,6 +708,10 @@
                                 aria-label="RTTY panel - tuning scope and reader"
                                 title="Open the RTTY panel - tune for the cross on the X-Y scope, and read the decoded text"
                                 onclick="window.rttyTunerOpen && window.rttyTunerOpen()">RTTY</button>
+                        <button id="remoteAudioOpenBtn" class="btn btn-sm ms-1 btn-outline-secondary"
+                                aria-label="Remote Audio - hear the radio in this browser and talk through its microphone"
+                                title="Open Remote Audio - hear the radio in this browser and talk through its microphone"
+                                onclick="window.remoteAudioOpen && window.remoteAudioOpen()">Audio</button>
                         <button class="btn btn-sm ms-1 btn-outline-secondary"
                                 aria-label="FM repeater controls"
                                 title="Open FM repeater controls panel"
@@ -2168,6 +2172,23 @@
    /RttyTuner pop-out window. *@
 <partial name="_RttyTunerPartial" model="false" />
 
+@* Remote Audio: the /remote-audio page in a frame. Closing the dialog unloads it, which stops the audio. *@
+<style>
+    #remoteAudioDialog { width:760px; height:600px; min-width:300px; min-height:240px; max-width:95vw; max-height:90vh; resize:both; overflow:hidden; }
+    #remoteAudioDialog[open] { display:flex; flex-direction:column; }
+    #remoteAudioFrame { flex:1 1 auto; min-height:0; width:100%; border:0; background:#14181d; }
+</style>
+<dialog id="remoteAudioDialog" class="rounded p-0 border-0 shadow-lg" aria-labelledby="remoteAudioTitle" style="position:fixed;z-index:1060;margin:0;background:#222;color:#eee">
+    <div class="d-flex justify-content-between align-items-center px-3 py-2 gap-2" style="background:#333;flex:0 0 auto;cursor:move">
+        <strong id="remoteAudioTitle">Remote Audio</strong>
+        <span class="d-flex align-items-center gap-2">
+            <button type="button" id="remoteAudioPopoutBtn" class="btn btn-sm btn-outline-secondary" title="Open Remote Audio in a window of its own. The sound stops; press Start audio there.">Pop out</button>
+            <button type="button" id="remoteAudioCloseBtn" class="btn-close btn-close-white" aria-label="Close Remote Audio and stop the audio" title="Close - this stops the audio"></button>
+        </span>
+    </div>
+    <iframe id="remoteAudioFrame" title="Remote Audio" allow="microphone; autoplay"></iframe>
+</dialog>
+
     <script type="module">
         import "/js/apps/logger-apps.js?v=@Icom_Web_Control.AppVersion.Display";
         import { MeterPanel }           from "/js/guages/meter-panel.js?v=@Icom_Web_Control.AppVersion.Display";
@@ -3013,6 +3034,40 @@
                     aria: 'RTTY panel is in a pop-out window - bring it to the front',
                 },
             }).open;
+
+            // Remote Audio: its own page in a frame, loaded when the panel opens
+            // and unloaded when it closes, which stops the audio and, if that
+            // page turned it on, transmit.
+            {
+                const dlg = document.getElementById('remoteAudioDialog');
+                const frame = document.getElementById('remoteAudioFrame');
+                dlg.addEventListener('close', () => { frame.src = 'about:blank'; });
+                document.getElementById('remoteAudioCloseBtn').addEventListener('click', () => dlg.close());
+                window.remoteAudioOpen = attachPopout({
+                    name: 'remote-audio',
+                    takeSize: true,
+                    url: '/remote-audio',
+                    defaultSize: { width: 780, height: 640 },
+                    dialog: () => dlg,
+                    openButton: document.getElementById('remoteAudioOpenBtn'),
+                    popoutButton: document.getElementById('remoteAudioPopoutBtn'),
+                    show: () => {
+                        if (dlg.open) { dlg.close(); return; }
+                        frame.src = '/remote-audio';
+                        dlg.show();
+                    },
+                    closedLabel: {
+                        text: 'Audio',
+                        title: 'Open Remote Audio - hear the radio in this browser and talk through its microphone',
+                        aria: 'Remote Audio - hear the radio in this browser and talk through its microphone',
+                    },
+                    openLabel: {
+                        text: 'Audio (pop-out)',
+                        title: 'Remote Audio is in its own window - click to bring it to the front',
+                        aria: 'Remote Audio is in its own window - bring it to the front',
+                    },
+                }).open;
+            }
 
             // Twin PBT: one panel per VFO button, each of which can also live
             // in a window of its own (/AudioFilter?vfo=A or B). The radio
@@ -4380,6 +4435,9 @@
                 let startX = e.clientX, startY = e.clientY;
                 let origLeft = r.left, origTop = r.top;
                 dialog.style.transform = 'none';
+                // A framed page would swallow the mouse if it ran on to it.
+                const frame = dialog.querySelector('iframe');
+                if (frame) frame.style.pointerEvents = 'none';
                 function onMove(e) {
                     const p = _clampDlg(dialog, origLeft + e.clientX - startX, origTop + e.clientY - startY);
                     dialog.style.left = p.left + 'px';
@@ -4388,6 +4446,7 @@
                 function onUp() {
                     document.removeEventListener('mousemove', onMove);
                     document.removeEventListener('mouseup', onUp);
+                    if (frame) frame.style.pointerEvents = '';
                     handle.style.cursor = 'grab';
                     _saveDlgPos(dialog);
                 }
@@ -4441,7 +4500,7 @@
                 }, 250);
             }).observe(dialog);
         }
-        ['cwSendDialog', 'cwReaderDialog', 'rttyTunerDialog'].forEach(id => {
+        ['cwSendDialog', 'cwReaderDialog', 'rttyTunerDialog', 'remoteAudioDialog'].forEach(id => {
             const dlg = document.getElementById(id);
             if (dlg) makeResizable(dlg);
         });
@@ -4449,7 +4508,7 @@
         // cwReaderDialog is not here: the shared reader panel (core/js/cw)
         // has its own drag and position memory, and a second handler on the
         // same header fights it.
-        ['voxDialog', 'cwDialog', 'cwSendDialog', 'fmDialog', 'dxWatchDialog', 'voiceDialog', 'voiceHelpDialog', 'audioFilterDialogA', 'audioFilterDialogB', 'rxFilterDialogA', 'rxFilterDialogB', 'utcClockInfoDialog', 'rttyTunerDialog'].forEach(id => {
+        ['voxDialog', 'cwDialog', 'cwSendDialog', 'fmDialog', 'dxWatchDialog', 'voiceDialog', 'voiceHelpDialog', 'audioFilterDialogA', 'audioFilterDialogB', 'rxFilterDialogA', 'rxFilterDialogB', 'utcClockInfoDialog', 'rttyTunerDialog', 'remoteAudioDialog'].forEach(id => {
             const dlg = document.getElementById(id);
             if (!dlg) return;
             makeDraggable(dlg, dlg.querySelector('div'));
@@ -4470,7 +4529,7 @@
             // browser zoom that has changed. The floating panels also open
             // across the top the first time rather than wherever their
             // markup happens to sit down the page.
-            watchInView(dlg, { placeFirst: ['cwSendDialog', 'rttyTunerDialog'].includes(id) });
+            watchInView(dlg, { placeFirst: ['cwSendDialog', 'rttyTunerDialog', 'remoteAudioDialog'].includes(id) });
         });
         // The CW reader keeps its own place (cw-reader-panel.js), so it is
         // not in the list above, but it can be left off the window the same

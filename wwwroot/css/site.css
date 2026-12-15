@@ -392,6 +392,7 @@ pre, code { tab-size: 4; }
 #audioFilterDialogB .btn-outline-secondary,
 #dxSpotsDialog .btn-outline-secondary,
 #voxDialog .btn-outline-secondary,
+#remoteAudioDialog .btn-outline-secondary,
 #voiceDialog .btn-outline-secondary {
     color: #adb5bd;          /* 7.3:1 on #222 - passes AA and AAA */
     border-color: #6c757d;

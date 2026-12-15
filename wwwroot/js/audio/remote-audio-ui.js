@@ -134,7 +134,7 @@ export function startRemoteAudioPage() {
       ui.status.textContent = 'Connected';
       resetMutes();
       fillMics();
-      checkModInput();
+      checkTransmit();
     } catch (e) {
       await mine.stop();
       if (session !== mine) return;
@@ -172,12 +172,14 @@ export function startRemoteAudioPage() {
     refresh();
   }
 
-  async function checkModInput() {
+  async function checkTransmit() {
     try {
-      const { warning } = await json('/api/audio/mod-input');
-      if (live()) show(ui.warning, warning);
+      const { warnings } = await json('/api/audio/transmit-check');
+      if (live()) show(ui.warning, warnings.join('\n'));
     } catch { /* only advice */ }
   }
+  // While something is wrong, look again, so the warning goes when it's put right.
+  setInterval(() => { if (live() && !ui.warning.hidden && !transmitting) checkTransmit(); }, 5000);
 
   // --- settings ---------------------------------------------------------
   function gainText() {

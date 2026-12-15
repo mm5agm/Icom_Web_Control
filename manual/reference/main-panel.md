@@ -226,7 +226,7 @@ All keys have accessible labels for screen readers.
 
 ## Pop-out windows
 
-A panel on the main page can be dragged around and resized, but it can't leave the browser window it's in. To put one on a second monitor, open it in a window of its own. At the moment the **CW Reader** ([CW Reader](cw-reader.md)), **CW Send** ([CW Send](cw-send.md)), the **RTTY** panel ([RTTY tuner and reader](rtty.md)), **Twin PBT** ([Receiver Controls](receive-transmit.md#receiver-controls)) and the **DX Spots** list ([DX Spots List](dx-spots.md#dx-spots-list)) can do this.
+A panel on the main page can be dragged around and resized, but it can't leave the browser window it's in. To put one on a second monitor, open it in a window of its own. At the moment the **CW Reader** ([CW Reader](cw-reader.md)), **CW Send** ([CW Send](cw-send.md)), the **RTTY** panel ([RTTY tuner and reader](rtty.md)), **Twin PBT** ([Receiver Controls](receive-transmit.md#receiver-controls)), **Remote Audio** ([Set up Remote Audio](../how-to/remote-audio.md)) and the **DX Spots** list ([DX Spots List](dx-spots.md#dx-spots-list)) can do this.
 
 - **To pop a panel out**, press the **↗** button in its title bar. The panel closes in the main page and opens in its own window. Its button on the main page changes to show that it's popped out, for example **CW Read (pop-out)**, and pressing that button brings the window to the front instead of opening a second copy.
 - **To put it back**, press **Reattach** in the pop-out window. The window closes and the panel opens in the main page again. Closing the window with **×** also works, but leaves the panel closed.
