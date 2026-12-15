@@ -17,12 +17,12 @@
 // shown. The decoders run in the server, so only the text on screen starts
 // again when a frame is moved.
 //
-// Not here, as YWC has them: Remote Audio and the radio's own scope page (IWC
-// has neither page), the radio screen (video is YWC-only), and TX SETUP - VOX
-// and TUNE key the radio, and Classic keeps them.
+// Not here, as YWC has them: the radio's own scope page (IWC has no such page),
+// the radio screen (video is YWC-only), and TX SETUP - VOX and TUNE key the
+// radio, and Classic keeps them.
 //
 // What transmits: CW send's Send and keyer memories, which say so in red on
-// that page.
+// that page, and Remote Audio's TX.
 
 import { calibrateNumeric } from '/js/calibration/calibration-engine.js';
 import { sMeterFraction, sMeterText, txMeterFraction } from '/js/radio-panel/panel-math.js';
@@ -63,6 +63,12 @@ export const ICOM_WINDOWS = [
         { id: 'rxFilter', title: 'TWIN PBT', dpos: [280, 200, 560, 360] },
         { id: 'rxLevels', title: 'LEVELS', w: 240 },
     ] },
+    // One panel, so it is never torn off: moving a frame reloads it, and
+    // reloading this page drops the audio. Closing it stops the audio.
+    { id: 'audio', key: 'AUDIO', title: 'REMOTE AUDIO', tip: 'Open or close Remote Audio: hear the radio in this browser and talk through its microphone. Closing it stops the audio', pos: [330, 150, 760, 560], panels: [
+        { id: 'aLink', title: 'RECEIVE · TRANSMIT',
+          popout: { name: 'remote-audio', url: '/remote-audio', size: { width: 780, height: 640 } } },
+    ] },
     // No launcher key: the ENT chip in a VFO box opens it.
     { id: 'kbd', title: 'FREQUENCY ENTRY', pos: [600, 200, 360, 470], panels: [
         { id: 'kbdPad', title: 'KEYPAD' },
@@ -97,6 +103,7 @@ export function startIcomWindows(windows, ctx) {
     framed(kit, 'cw', 'cwSend', '/CwSend', 'CW send', embed);
     framed(kit, 'rtty', 'rttyReader', '/RttyTuner', 'RTTY tuner and reader', embed);
     framed(kit, 'dx', 'dxSpots', '/DxSpots', 'DX spots', embed);
+    framed(kit, 'audio', 'aLink', '/remote-audio', 'Remote Audio', { ...embed, allow: 'microphone; autoplay' });
     const filterFrame = framed(kit, 'rx', 'rxFilter', () => '/AudioFilter?vfo=' + ctx.selected(), 'Twin PBT', embed);
 
     const popouts = ctx.popouts === false ? {} : windowPopouts(kit, ICOM_WINDOWS);

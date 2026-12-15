@@ -13,12 +13,15 @@ namespace Icom_Web_Control.Controllers
         private readonly ISettingsService _settings;
         private readonly RemoteAudioService _audio;
         private readonly PcVoiceKeyerService _keyer;
+        private readonly IRemoteAudioOutput _output;
 
-        public RemoteAudioController(ISettingsService settings, RemoteAudioService audio, PcVoiceKeyerService keyer)
+        public RemoteAudioController(ISettingsService settings, RemoteAudioService audio, PcVoiceKeyerService keyer,
+            IRemoteAudioOutput output)
         {
             _settings = settings;
             _audio = audio;
             _keyer = keyer;
+            _output = output;
         }
 
         public sealed class GainRequest
@@ -42,10 +45,22 @@ namespace Icom_Web_Control.Controllers
             });
         }
 
-        /// <summary>Why the radio wouldn't send USB audio, read from the radio; null when it would.</summary>
-        [HttpGet("mod-input")]
-        public async Task<IActionResult> ModInput(CancellationToken ct) =>
-            Ok(new { warning = await _keyer.ModInputRefusalAsync(ct) });
+        /// <summary>
+        /// What would stop the operator's voice going out: the radio's MOD input
+        /// not being USB, or Windows having the radio's sound device muted or
+        /// turned right down. Reads only; changes neither.
+        /// </summary>
+        [HttpGet("transmit-check")]
+        public async Task<IActionResult> TransmitCheck(CancellationToken ct)
+        {
+            var device = await _keyer.OutputDeviceAsync();
+            var warnings = new[]
+            {
+                await _keyer.ModInputRefusalAsync(ct),
+                device is null ? null : _output.VolumeOf(device)?.Warning(device),
+            };
+            return Ok(new { warnings = warnings.Where(w => w is not null) });
+        }
 
         [HttpPost("gain")]
         public async Task<IActionResult> Gain([FromBody] GainRequest request)

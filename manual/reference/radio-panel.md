@@ -92,10 +92,11 @@ Each part is described below.
 - **DX**: the DX spots list and the watch list ([DX Spots List](dx-spots.md#dx-spots-list)).
 - **METERS**: all the meters, and the S-meter history.
 - **RX SETUP**: Twin PBT and the receive levels.
+- **AUDIO**: Remote Audio, to hear the radio in this browser and talk through its microphone ([Set up Remote Audio](../how-to/remote-audio.md)). Closing the window stops the audio. *New in v1.7.2-pre2.*
 
 **The mode opens the CW and RTTY windows too.** Changing the selected VFO to CW or CW-R opens the CW window, and changing it to RTTY or RTTY-R opens the RTTY window, whether the change comes from a mode key, the radio's own controls or a voice command. Changing to any other mode closes the window again, so pressing **USB** while the RTTY window is open closes it and changes the mode. Pieces torn off into windows of their own, and a window opened with **⇱ WINDOW**, are left as they are.
 
-**⇱ WINDOW** in the title bar of the CW and RTTY windows opens the whole window in a browser window of its own, and the DX spots have a **⇱** key that does the same for them. Unlike a window on the panel, that one can go on another screen. While it is open, the window's key under the meter brings it to the front instead of opening a second copy on the panel. CW Send's Send key and keyer memories make the radio transmit, and are marked in red.
+**⇱ WINDOW** in the title bar of the CW and RTTY windows opens the whole window in a browser window of its own, and the DX spots and Remote Audio have a **⇱** key that does the same for them. Unlike a window on the panel, that one can go on another screen. While it is open, the window's key under the meter brings it to the front instead of opening a second copy on the panel. CW Send's Send key and keyer memories make the radio transmit, and are marked in red. **TX** in Remote Audio transmits too.
 
 **Theme and size.** The two boxes at the right of the top strip choose the colours and the size. **Dark console** is the usual look; **Night (red)**, **Silver classic**, **Daylight**, **Green display** and **High contrast** are the others, and **Match computer** follows Windows' light or dark setting. **Fit** makes the whole panel fit the window; the percentages fix its size and let you scroll. Or drag the grip in the panel's bottom-right corner to any size; the size box then lists it as a percentage and keeps it. Both are remembered by this browser, so a tablet and a PC can each have their own.
 

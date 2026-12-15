@@ -12,6 +12,22 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre2 (2026-12-15)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+**Remote Audio is now on the Radio panel and the Classic page, so you can see the meters while you talk.**
+
+- **Press AUDIO on the Radio panel, or Audio on the Classic page.** It opens as a panel you can drag about, or pop out to another screen. The menu still opens it in a tab of its own. Closing the panel or leaving the page stops the audio.
+- **It warns you when Windows has the radio's sound device muted or turned down to 10% or less.** Your voice goes through that device, so you can press TX, see nothing wrong and make little or no power. IWC only reads the volume and never changes it.
+- **SWR: a sudden jump is no longer ignored.** IWC used to throw away an SWR reading that was far from the one before it, as a possible glitch, so a real fault could show late or not at all. Now every reading reaches the meter and the high SWR warning.
+
+**What has and hasn't been tested.** The panels, the pop-out and the volume reading were checked in a browser on the radio's PC. **Still not tested:** speech transmitted through the radio, another computer over HTTPS, a tablet or phone, and a VPN. Use a dummy load and low power the first time you press TX.
+
+If you try it, please say on [GitHub Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) how it goes, with your radio and browser.
+
+---
+
 ### v1.7.2-pre1 (2026-12-15)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).

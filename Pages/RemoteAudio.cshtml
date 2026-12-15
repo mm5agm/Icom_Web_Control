@@ -15,7 +15,11 @@
         :root { color-scheme: dark; }
         body { margin: 0; background: #14181d; color: #e8edf2; font: 16px/1.45 system-ui, "Segoe UI", sans-serif; }
         main { max-width: 46rem; margin: 0 auto; padding: 1rem; }
-        h1 { font-size: 1.35rem; margin: 0 0 .75rem; }
+        h1 { font-size: 1.35rem; margin: 0; }
+        .head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: .75rem; }
+        /* In a panel on the Radio or Classic page, which has its own title bar. */
+        .rwc-embedded .head { display: none; }
+        .rwc-embedded main { max-width: none; padding: .7rem; }
         a { color: #8ec5ff; }
         .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .9rem; }
         button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .4rem 1rem; border-radius: .5rem;
@@ -35,17 +39,20 @@
         .field { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1 1 15rem; }
         .note { color: #a9b6c2; font-size: .92rem; margin: .4rem 0 0; }
         .problem { background: #4a1d1f; border: 1px solid #d9696e; border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .9rem; }
-        .warning { background: #453410; border: 1px solid #e0a52b; border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .9rem; }
+        .warning { white-space: pre-line; background: #453410; border: 1px solid #e0a52b; border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .9rem; }
         [hidden] { display: none !important; }
         @@media (max-width: 30rem) { .level { grid-template-columns: 1fr 3.5rem; } .level label { grid-column: 1 / -1; } }
     </style>
 </head>
 <body>
     <main>
-        <h1>Remote Audio</h1>
+        <div class="head">
+            <h1>Remote Audio</h1>
+            <button type="button" id="raReattachBtn" title="Close this window and open Remote Audio on IWC's main page. The sound stops; press Start audio there." hidden>Reattach</button>
+        </div>
 
         <div class="problem" id="raDisabled" hidden>
-            Remote Audio is off. Turn it on in <a href="/Settings">Settings</a>, on the Network tab, under Remote Audio. Then reload this page.
+            Remote Audio is off. Turn it on in <a href="/Settings" target="_top">Settings</a>, on the Network tab, under Remote Audio. Then reload this page.
         </div>
         <div class="problem" id="raInsecure" hidden>
             Browsers only allow the microphone on a secure page. Turn on HTTPS in Settings, on the Network tab, restart IWC, and open this page at its https:// address.
@@ -110,6 +117,13 @@
     <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script type="module">
         import { startRemoteAudioPage } from "/js/audio/remote-audio-ui.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { PopoutChild, inTab, isEmbedded } from "/js/popout/popout.js?v=@Icom_Web_Control.AppVersion.Display";
+        // In a frame this only marks the page as embedded. In a window or a tab
+        // it tells the main page, which then closes its own panel: one at a time.
+        const popout = new PopoutChild({ name: 'remote-audio', fallbackUrl: '/' }).start();
+        const reattach = document.getElementById('raReattachBtn');
+        reattach.hidden = isEmbedded(window) || inTab(window);
+        reattach.addEventListener('click', () => popout.reattach());
         startRemoteAudioPage();
     </script>
     <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>

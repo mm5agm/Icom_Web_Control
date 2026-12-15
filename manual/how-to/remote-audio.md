@@ -31,7 +31,13 @@ Anyone on your network who can open IWC can listen and transmit. Set a [web page
 
 ## Use it
 
-Open **Remote Audio** from the menu. It opens in its own window, so the sound carries on while you use the rest of IWC.
+Open it in whichever place suits you:
+
+- **On the Radio panel**, press **AUDIO**, with the other window keys under the meter. *New in v1.7.2-pre2.*
+- **On the Classic page**, press **Audio**, beside **FM Rep**. *New in v1.7.2-pre2.*
+- **From the menu**, choose **Remote Audio**. It opens in a browser tab of its own.
+
+On the Radio panel and the Classic page it opens as a panel you can drag about, so you can see the meters while you talk. To move it to another screen, press **⇱** on the Radio panel or **Pop out** on Classic. **Reattach** puts it back. Moving it either way stops the sound, so press **Start audio** again. **Closing the panel, or leaving the page it is on, stops the audio too.**
 
 1. Press **Start audio**, and allow the microphone when the browser asks.
 2. Set **Radio volume** for comfortable listening.
@@ -40,7 +46,7 @@ Open **Remote Audio** from the menu. It opens in its own window, so the sound ca
 5. Press **Stop audio** when you have finished.
 
 - **Your voice reaches the radio only while IWC is holding transmit.** If you key the radio with its own microphone, or WSJT-X keys it, your browser's microphone is not sent.
-- **TX goes off** when you press **Stop audio**, when you close the window, and when the connection is lost. If the browser or the network stops without warning, IWC drops back to receive within about 10 seconds.
+- **TX goes off** when you press **Stop audio**, when you close the panel, window or tab, and when the connection is lost. If the browser or the network stops without warning, IWC drops back to receive within about 10 seconds.
 - **Mute microphone** and **Mute radio sound** do what they say and leave the connection running.
 - **One at a time.** A second browser is told that Remote Audio is already open.
 - **Microphone in this browser** chooses which microphone to use. A change takes effect the next time you press **Start audio**.
@@ -63,6 +69,7 @@ Opus is used if your browser has it. The choice takes effect the next time you p
 | *Browsers only allow the microphone on a secure page* | Open IWC at its `https://` address. See [Set up HTTPS](#set-up-https). |
 | *The browser refused the microphone* | Allow the microphone for this page in the browser's site settings, then press **Start audio** again. |
 | It connects, but **Radio level** doesn't move | Choose the other USB entry in **Audio input device**. The radio appears twice in Windows, and one of them is silent. |
-| TX works but there is no power on SSB | Check **DATA OFF MOD**, then look at **Microphone level** while you speak. |
+| *Windows has the volume of … at …%*, or *has … muted* | Your voice goes to the radio through a Windows sound device, and its volume is at or under 10%, or muted. Turn it up in Windows under **Settings**, **System**, **Sound**. FT8 programs use the same volume, so note the old setting first. IWC only reads it and never changes it. *New in v1.7.2-pre2.* |
+| TX works but there is no power on SSB | Check **DATA OFF MOD**, and the radio's volume in Windows' Sound settings, then look at **Microphone level** while you speak. |
 | *Remote Audio is already open in another window or browser* | Press **Stop audio** there first. |
 | The sound breaks up | Choose **Opus**. Use a network cable in place of Wi-Fi if you can. |
