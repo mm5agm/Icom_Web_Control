@@ -1,3 +1,4 @@
+using RadioWebControl.Core.Services.TxAlert;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.SignalR;
@@ -19,6 +20,7 @@ namespace Icom_Web_Control.Pages
         private readonly IHostApplicationLifetime _lifetime;
         private readonly IHubContext<RadioHub> _hubContext;
         private readonly HttpPortInfo _portInfo;
+        private readonly DxClusterCredentialsStore _dxClusterCredentials;
 
         /// <summary>
         /// The port IWC is actually listening on right now. This is the port
@@ -31,6 +33,17 @@ namespace Icom_Web_Control.Pages
 
         [BindProperty]
         public ApplicationSettings Settings { get; set; } = new();
+
+        /// <summary>True when a DX cluster password is saved in the separate credential store.</summary>
+        public bool DxClusterHasPassword => _dxClusterCredentials.HasPassword();
+
+        /// <summary>Write-only input for replacing the DX cluster password; never filled on GET.</summary>
+        [BindProperty]
+        public string? DxClusterPasswordInput { get; set; }
+
+        /// <summary>When ticked on save, removes any saved DX cluster password.</summary>
+        [BindProperty]
+        public bool ClearDxClusterPassword { get; set; }
 
         /// <summary>
         /// Path the SdrplayDllResolver would currently auto-detect, or null
@@ -82,7 +95,8 @@ namespace Icom_Web_Control.Pages
             IRadioController radio,
             IHostApplicationLifetime lifetime,
             IHubContext<RadioHub> hubContext,
-            HttpPortInfo portInfo)
+            HttpPortInfo portInfo,
+            DxClusterCredentialsStore dxClusterCredentials)
         {
             _settingsService = settingsService;
             _logger = logger;
@@ -90,6 +104,7 @@ namespace Icom_Web_Control.Pages
             _lifetime = lifetime;
             _hubContext = hubContext;
             _portInfo = portInfo;
+            _dxClusterCredentials = dxClusterCredentials;
         }
 
         public async Task<IActionResult> OnGetAsync()
@@ -108,6 +123,7 @@ namespace Icom_Web_Control.Pages
             ModelState.Remove("Settings.DxClusterHost");
             ModelState.Remove("Settings.HttpsSanHosts");
             ModelState.Remove("Settings.DxClusterLoginCallsign");
+            ModelState.Remove(nameof(DxClusterPasswordInput));
             ModelState.Remove("Settings.DxClusterPostLoginCommands");
             // Accessibility TX shortcut is optional — empty = disabled.
             ModelState.Remove("Settings.TxToggleKey");
@@ -150,11 +166,23 @@ namespace Icom_Web_Control.Pages
                 return Page();
             }
 
-            // Validate Serial Port format
-            if (!Settings.SerialPort.StartsWith("COM", StringComparison.OrdinalIgnoreCase))
+            // Validate Serial Port format: COM ports on Windows, device paths
+            // elsewhere (the manual's section 2.4 has Mac users choose /dev/cu.*).
+            if (!IsValidSerialPort(Settings.SerialPort))
             {
                 ModelState.AddModelError("Settings.SerialPort",
-                    "Serial port must start with 'COM' (e.g., COM3, COM4).");
+                    OperatingSystem.IsWindows()
+                        ? "Serial port must start with 'COM' (e.g., COM3, COM4)."
+                        : "Serial port must be a device path (e.g. /dev/cu.usbserial-…).");
+                NetworkAddresses = GetLocalIPAddresses();
+                CwAudioDeviceNames = BuildCwAudioDeviceNames(Settings.CwAudioDeviceName);
+                return Page();
+            }
+
+            if (!WebBindAddress.TryParse(Settings.WebAddress, out _, out var webAddressError))
+            {
+                ModelState.AddModelError("Settings.WebAddress", webAddressError!);
+                StatusMessage = "❌ Settings not saved — invalid Web Server address.";
                 NetworkAddresses = GetLocalIPAddresses();
                 CwAudioDeviceNames = BuildCwAudioDeviceNames(Settings.CwAudioDeviceName);
                 return Page();
@@ -205,6 +233,10 @@ namespace Icom_Web_Control.Pages
                 // Read at connect and at stop, so these apply without a restart too.
                 current.PowerOnAtStart    = Settings.PowerOnAtStart;
                 current.PowerOffAtExit    = Settings.PowerOffAtExit;
+                current.TxAlertEnabled    = Settings.TxAlertEnabled;
+                current.TxAlertSwrLimit   = TxAlertLimits.ClampSwr(Settings.TxAlertSwrLimit);
+                current.TxAlertAlcEnabled = Settings.TxAlertAlcEnabled;
+                current.TxAlertAlcPercent = TxAlertLimits.ClampAlcPercent(Settings.TxAlertAlcPercent);
                 // External-SDR spectrum config was removed from the Settings page
                 // (the IC-7300's scope comes over CI-V, not an IF-tapped SDR).
                 // The Sdr* fields are left untouched here so their persisted
@@ -244,6 +276,36 @@ namespace Icom_Web_Control.Pages
                 current.DxClusterLoginCallsign   = (Settings.DxClusterLoginCallsign ?? "").Trim().ToUpperInvariant();
                 current.DxSpotAgeMinutes         = Settings.DxSpotAgeMinutes > 0 ? Settings.DxSpotAgeMinutes : 15;
                 current.DxClusterPostLoginCommands = Settings.DxClusterPostLoginCommands ?? "";
+
+                // DX cluster password: kept in its own file, never in settings.
+                // Blank keeps the saved one; the tick box clears it.
+                if (ClearDxClusterPassword)
+                    _dxClusterCredentials.ClearPassword();
+                else if (!string.IsNullOrWhiteSpace(DxClusterPasswordInput))
+                    _dxClusterCredentials.SavePassword(DxClusterPasswordInput);
+
+                // N1MM Logger+ spot feed
+                current.N1mmSpotFeedEnabled      = Settings.N1mmSpotFeedEnabled;
+                current.N1mmSpotFeedPort         = Icom_Web_Control.Services.N1mm.N1mmSpotFeed.ClampPort(Settings.N1mmSpotFeedPort);
+                current.N1mmSpotFeedRelayCluster = Settings.N1mmSpotFeedRelayCluster;
+                current.Log4omCallsignEnabled = Settings.Log4omCallsignEnabled;
+                current.Log4omHost = RadioWebControl.Core.Services.Loggers.Log4omRemoteControl.CleanHost(Settings.Log4omHost);
+                current.Log4omPort = RadioWebControl.Core.Services.Loggers.Log4omRemoteControl.ClampPort(Settings.Log4omPort);
+                current.N1mmSpotFeedAllowNetwork = Settings.N1mmSpotFeedAllowNetwork;
+                current.RigctldAllowNetwork = Settings.RigctldAllowNetwork;
+
+                // HRD Logbook port and the N3FJP link
+                current.HrdServerEnabled      = Settings.HrdServerEnabled;
+                current.HrdServerPort         = Icom_Web_Control.Services.Hrd.HrdServer.ClampPort(Settings.HrdServerPort);
+                current.HrdServerAllowNetwork = Settings.HrdServerAllowNetwork;
+                current.AcLogEnabled          = Settings.AcLogEnabled;
+                current.AcLogHost             = Icom_Web_Control.Services.AcLog.AcLogClient.CleanHost(Settings.AcLogHost);
+                current.AcLogPort             = Icom_Web_Control.Services.AcLog.AcLogClient.ClampPort(Settings.AcLogPort);
+                current.AcLogSendWsjtxQsos    = Settings.AcLogSendWsjtxQsos;
+                current.AcLogSendSpotCalls    = Settings.AcLogSendSpotCalls;
+                current.DxLabCommanderEnabled   = Settings.DxLabCommanderEnabled;
+                current.DxLabCommanderAllowTune = Settings.DxLabCommanderAllowTune;
+                current.DxKeeperSendSpotCalls   = Settings.DxKeeperSendSpotCalls;
 
                 // Accessibility
                 current.ShowFrequencyArrowButtons = Settings.ShowFrequencyArrowButtons;
@@ -465,6 +527,15 @@ namespace Icom_Web_Control.Pages
             if (key == " " || key.Equals("Space", StringComparison.OrdinalIgnoreCase))
                 return "Space";
             return key;
+        }
+
+        /// <summary>Windows: COM ports. Mac, Linux and Pi: serial device nodes under /dev.</summary>
+        internal static bool IsValidSerialPort(string? port, bool? windows = null)
+        {
+            if (string.IsNullOrWhiteSpace(port)) return false;
+            if (windows ?? OperatingSystem.IsWindows())
+                return port.StartsWith("COM", StringComparison.OrdinalIgnoreCase);
+            return port.StartsWith("/dev/", StringComparison.Ordinal);
         }
     }
 }

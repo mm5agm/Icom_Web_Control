@@ -251,6 +251,7 @@ const _ariaDebounceTimers = {};
 
 // Frequency display renderer (outer version, used by outer updateFrequencyDisplay)
 function updateFrequencyDisplay(receiver, freqHz) {
+    applyRadioBandLimits(receiver, freqHz);
     const display = document.getElementById('freq' + receiver);
     if (!display) {
         return;
@@ -274,16 +275,49 @@ function updateFrequencyDisplay(receiver, freqHz) {
     }
 }
 
+// What changes with the band on some radios: the most power, and whether there
+// is one preamp or two. The page sets the figures (Pages/Index.cshtml).
+function applyRadioBandLimits(receiver, freqHz) {
+    const hz = Number(freqHz);
+    if (!hz) return;
+    const ranges = window._radioTxRanges;
+    const slider = document.getElementById('powerSlider');
+    if (ranges && slider && receiver === (window.txVfo === 1 ? 'B' : 'A')) {
+        const here = ranges.find(t => hz >= t.LoHz && hz <= t.HiHz);
+        const max = here ? here.MaxWatts : Math.max(...ranges.map(t => t.MaxWatts));
+        window._radioWattsHere = max;   // the Power Out gauge reads a percent of this
+        if (Number(slider.max) !== max) {
+            slider.max = max;
+            if (Number(slider.value) > max) slider.value = max;
+            if (typeof updateSliderFill === 'function') updateSliderFill(slider);
+        }
+    }
+    const from = window._radioOnePreampFromHz;
+    const group = document.getElementById('ipoGroup' + receiver);
+    if (from && group) {
+        const one = hz >= from;
+        const second = group.querySelector('[data-val="2"]');
+        const first = group.querySelector('[data-val="1"]');
+        if (second) second.hidden = one;
+        if (first) first.textContent = one ? 'P.AMP' : 'P.AMP1';
+    }
+}
+
+// The radio's top frequency, which the page sets (Pages/Index.cshtml).
+function radioMaxHz() {
+    return window._radioMaxHz || 74800000;
+}
+
 function renderFrequencyDigits(freq, selIdx) {
     // Show dashes if no valid frequency yet
     if (!freq || isNaN(freq) || freq < 100) {
         return '<span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span>.<span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span>.<span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span>';
     }
-    let s = freq.toString().padStart(8, "0");
+    const s = freq.toString().padStart(radioMaxHz() >= 100000000 ? 9 : 8, "0");
     let html = "";
     let digitIdx = 0;
-    for (let i = 0; i < 8; i++) {
-        if (i === 2 || i === 5) {
+    for (let i = 0; i < s.length; i++) {
+        if (i === s.length - 6 || i === s.length - 3) {
             html += '<span class="digit" aria-hidden="true">.</span>';
         }
         let selected = (selIdx === digitIdx) ? " selected" : "";
@@ -313,7 +347,7 @@ window.setBand = async function (receiver, band) {
 // Outer mode setter - called from Razor inline onchange on mode select
 window.setMode = async function (receiver, mode) {
     const modeToCatCode = {
-        "LSB": "1", "USB": "2", "CW-U": "3", "FM": "4", "AM": "5", "RTTY-L": "6", "CW-L": "7", "DATA-L": "8", "RTTY-U": "9", "DATA-FM": "A", "FM-N": "B", "DATA-U": "C", "AM-N": "D", "PSK": "E", "DATA-FM-N": "F"
+        "LSB": "1", "USB": "2", "CW-U": "3", "FM": "4", "AM": "5", "RTTY-L": "6", "CW-L": "7", "DATA-L": "8", "RTTY-U": "9", "DATA-FM": "A", "WFM": "G", "DV": "H", "FM-N": "B", "DATA-U": "C", "AM-N": "D", "PSK": "E", "DATA-FM-N": "F"
     };
     const catCode = modeToCatCode[mode];
     if (!catCode) {
@@ -413,8 +447,10 @@ function updateMeterDomLabel(property, result) {
             const formatted = window.MeterFormatters.swr(dv.swr);
             const el = document.getElementById('swrMeterValue');
             if (el) el.textContent = formatted;
+            // Past the dial's 3:1 end the badge gets a ▲ (#128); the screen
+            // reader hears "off scale" in words instead.
             const canvas = document.getElementById('swrMeterCanvas');
-            if (canvas) canvas.dataset.reading = formatted;
+            if (canvas) canvas.dataset.reading = window.MeterFormatters.swrAnnouncement(dv.swr);
             setLinearMeterChip('swrLinearValue', formatted);
             break;
         }
@@ -919,9 +955,12 @@ const connection = window.rwcHubConnection("/radioHub");
 // What the CW Paddle page sent, for the CW Send log.
 connection.on("CwPaddleText", (text, live) => window.cwSendPanel?.paddleText?.(text, live));
 
-// Redirect to Settings page if the backend signals an init failure
+// The backend couldn't open the radio's port: open the setup wizard.
+// Not from Settings, where the user may already be fixing it by hand.
 connection.on("ShowSettingsPage", function () {
-    window.location.href = "/Settings";
+    const path = window.location.pathname.toLowerCase();
+    if (path === "/settings" || path === "/setup") return;
+    window.location.href = "/setup";
 });
 
 // "Reading radio settings…" overlay shown during single-receiver ping-pong
@@ -1790,7 +1829,7 @@ async function pollInitStatus() {
             updateRadioPowerButton();
             // ...removed debug logging...
         } else if (data.status === "error") {
-            statusText.innerHTML = "COM port error. <a href='/Settings' class='text-white'>Go to Settings</a> to configure the serial port.";
+            statusText.innerHTML = "COM port error. <a href='/setup' id='initErrorSetupLink' class='text-white fw-bold'>Run the setup wizard</a> to choose the radio and port, or <a href='/Settings' class='text-white'>go to Settings</a>.";
             overlay.style.display = "block";
             // Don't auto-redirect - let user choose
         } else {
@@ -1804,7 +1843,8 @@ async function pollInitStatus() {
             if (detail) {
                 const safe = detail.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                 statusText.innerHTML = safe +
-                    " <a href='/Settings#radio-cat' class='text-white text-decoration-underline'>Open Settings</a>";
+                    " <a href='/setup' id='initDetailSetupLink' class='text-white fw-bold text-decoration-underline'>Run the setup wizard</a>" +
+                    " or <a href='/Settings#radio-cat' class='text-white text-decoration-underline'>Open Settings</a>";
             } else {
                 statusText.innerText = "Initializing radio, please wait...";
             }
@@ -2096,7 +2136,7 @@ function changeSelectedDigit(receiver, delta) {
     if (newVal < 0) newVal = 9;
     freqArr[idx] = newVal;
     let newFreq = parseInt(freqArr.join(''));
-    newFreq = Math.max(30000, Math.min(75000000, newFreq));
+    newFreq = Math.max(30000, Math.min(radioMaxHz(), newFreq));
     state.localFreq[receiver] = newFreq;
     updateFrequencyDisplay(receiver, newFreq);
     const displayElem = document.getElementById('freq' + receiver);
@@ -2323,11 +2363,11 @@ window.setApf = setApf;
         if (!freq || freq < 1000) {
             return '<span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span>.<span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span>.<span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span><span class="digit" aria-hidden="true">-</span>';
         }
-        let s = freq.toString().padStart(8, "0");
+        const s = freq.toString().padStart(radioMaxHz() >= 100000000 ? 9 : 8, "0");
         let html = "";
         let digitIdx = 0;
-        for (let i = 0; i < 8; i++) {
-            if (i === 2 || i === 5) {
+        for (let i = 0; i < s.length; i++) {
+            if (i === s.length - 6 || i === s.length - 3) {
                 html += '<span class="digit" aria-hidden="true">.</span>';
             }
             let selected = (selIdx === digitIdx) ? " selected" : "";
@@ -2338,6 +2378,7 @@ window.setApf = setApf;
     }
 
     function updateFrequencyDisplay(receiver, freqHz) {
+        applyRadioBandLimits(receiver, freqHz);
         const display = document.getElementById('freq' + receiver);
         if (!display) {
             // ...removed debug logging...
@@ -2442,7 +2483,7 @@ window.setApf = setApf;
                 }
             }
             let newFreq = parseInt(freqArr.join(''));
-            newFreq = Math.max(30000, Math.min(75000000, newFreq));
+            newFreq = Math.max(30000, Math.min(radioMaxHz(), newFreq));
             state.localFreq[receiver] = newFreq;
             state.editing[receiver] = true;
             updateFrequencyDisplay(receiver, newFreq);

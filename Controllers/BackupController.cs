@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO.Compression;
 using Microsoft.AspNetCore.Mvc;
 using Icom_Web_Control.Services;
@@ -63,6 +63,17 @@ namespace Icom_Web_Control.Controllers
         private string BackupsFolder => Path.Combine(
             Path.GetDirectoryName(_settingsService.GetSettingsFilePath()) ?? "", "Backups");
 
+        /// <summary>
+        /// A bare .zip name in the Backups folder, nothing that could climb out
+        /// of it. Both slashes are refused on every OS, not just the local one.
+        /// </summary>
+        internal static bool IsBackupFileName(string? name) =>
+            !string.IsNullOrWhiteSpace(name)
+            && name.IndexOfAny(['/', '\\', ':']) < 0
+            && !name.Contains("..")
+            && name == Path.GetFileName(name)
+            && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>POST /api/backup/save — writes iwc-backup-{stamp}.zip into the Backups folder.</summary>
         [HttpPost("save")]
         public IActionResult Save()
@@ -93,7 +104,7 @@ namespace Icom_Web_Control.Controllers
                     w.WriteLine($"IWC user data backup — created {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC");
                     w.WriteLine($"App version: {AppVersion.Display}");
                     w.WriteLine();
-                    w.WriteLine("To restore: open IWC → Settings → Import full backup, and pick this zip.");
+                    w.WriteLine("To restore: open IWC → Settings → Backup & Restore, and press Import this one beside this zip (or Import from another file… if it is somewhere else).");
                     w.WriteLine("Files included: " + included);
                 }
             }
@@ -119,8 +130,7 @@ namespace Icom_Web_Control.Controllers
         [HttpGet("files/{name}")]
         public IActionResult Download(string name)
         {
-            // A bare file name in the folder, nothing that could climb out of it.
-            if (name != Path.GetFileName(name) || !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            if (!IsBackupFileName(name))
                 return BadRequest(new { error = "Not a backup file name." });
             var path = Path.Combine(BackupsFolder, name);
             if (!System.IO.File.Exists(path))
@@ -148,27 +158,78 @@ namespace Icom_Web_Control.Controllers
             }
         }
 
+        /// <summary>
+        /// GET /api/backup/files — the zips in the Backups folder, newest first,
+        /// so Settings can offer "Import this one" without a file picker.
+        /// </summary>
+        [HttpGet("files")]
+        public IActionResult Files()
+        {
+            var dir = new DirectoryInfo(BackupsFolder);
+            var files = dir.Exists
+                ? dir.GetFiles("*.zip")
+                    .OrderByDescending(f => f.LastWriteTime)
+                    .Select(f => new
+                    {
+                        name = f.Name,
+                        modified = f.LastWriteTime.ToString("yyyy-MM-dd HH:mm"),
+                        size = f.Length,
+                    })
+                    .ToArray()
+                : [];
+            return Ok(new { folder = BackupsFolder, files });
+        }
+
+        public sealed record ImportSavedRequest(string? Name);
+
+        /// <summary>POST /api/backup/import-saved — imports a zip already in the Backups folder, by name.</summary>
+        [HttpPost("import-saved")]
+        public async Task<IActionResult> ImportSaved([FromBody] ImportSavedRequest? request)
+        {
+            var name = request?.Name ?? "";
+            if (!IsBackupFileName(name))
+                return BadRequest(new { error = "Not a backup file name." });
+            var path = Path.Combine(BackupsFolder, name);
+            if (!System.IO.File.Exists(path))
+                return NotFound(new { error = $"{name} is not in {BackupsFolder}." });
+            byte[] bytes;
+            try { bytes = await System.IO.File.ReadAllBytesAsync(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return StatusCode(500, new { error = $"Could not read {path}: {ex.Message}" });
+            }
+            _logger.LogInformation("Backup import from saved file {Name}.", name);
+            return await ImportBytesAsync(bytes);
+        }
+
         [HttpPost("import")]
         public async Task<IActionResult> Import(IFormFile? file)
         {
             if (file == null || file.Length == 0)
                 return BadRequest(new { error = "No file uploaded." });
 
+            // Read the upload into memory, then the shared import validates the
+            // zip end-to-end before touching any existing files.
+            using var ms = new MemoryStream();
+            await file.CopyToAsync(ms);
+            return await ImportBytesAsync(ms.ToArray());
+        }
+
+        /// <summary>
+        /// Restores the allowed files from a backup zip's bytes. Each replaced
+        /// file is kept as a .bak, and every one is rolled back if any fails.
+        /// </summary>
+        private async Task<IActionResult> ImportBytesAsync(byte[] uploadedBytes)
+        {
+
             var appDataDir = Path.GetDirectoryName(_settingsService.GetSettingsFilePath());
             if (string.IsNullOrEmpty(appDataDir))
                 return StatusCode(500, new { error = "Cannot resolve user data folder." });
             Directory.CreateDirectory(appDataDir);
 
-            // Read the upload into memory and validate the zip end-to-end
-            // before touching any existing files. If anything goes wrong we
-            // either reject the import or roll back via .bak copies.
-            byte[] uploadedBytes;
-            using (var ms = new MemoryStream())
-            {
-                await file.CopyToAsync(ms);
-                uploadedBytes = ms.ToArray();
-            }
-
+            // Validate the zip end-to-end before touching any existing files.
+            // If anything goes wrong we either reject the import or roll back
+            // via .bak copies.
             using var verifyStream = new MemoryStream(uploadedBytes, writable: false);
             ZipArchive verifyZip;
             try
@@ -183,6 +244,9 @@ namespace Icom_Web_Control.Controllers
             // Snapshot what we're about to overwrite, in case any single
             // entry fails partway and we need to roll back.
             var backedUp = new Dictionary<string, string>();
+            // Program paths IWC starts: only an import from this PC may change them.
+            var savedCommandLines = ExternalAppCommandLines.Take(await _settingsService.GetSettingsAsync());
+            bool fromThisPc = ExternalAppCommandLines.FromThisPc(HttpContext);
             try
             {
                 int restored = 0, skipped = 0;
@@ -209,6 +273,7 @@ namespace Icom_Web_Control.Controllers
 
                 // Tell the in-memory caches to reload from the new files.
                 _settingsService.InvalidateCache();
+                bool keptCommandLines = !fromThisPc && await ExternalAppCommandLines.KeepAsync(_settingsService, savedCommandLines, _logger);
                 _memoryService.ReloadFromDisk();
 
                 _logger.LogInformation("Backup import: restored {Restored} files, skipped {Skipped}.", restored, skipped);
@@ -218,6 +283,7 @@ namespace Icom_Web_Control.Controllers
                     skipped,
                     restartNeeded = true,
                     message = $"Imported {restored} file{(restored == 1 ? "" : "s")}. " +
+                              (keptCommandLines ? "Program paths were kept: they can only be changed on the PC running IWC. " : "") +
                               "Restart IWC for the radio-connection, DX-cluster, SDR and rigctld services to pick up the new values."
                 });
             }

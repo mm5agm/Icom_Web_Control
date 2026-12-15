@@ -30,8 +30,18 @@ namespace Icom_Web_Control.Services
             }
         }
 
-        // The URL to open: the named page under rootUrl, or /start.
+        // Set by SettingsService when this start found no settings file.
+        public static bool FirstRun { get; set; }
+
+        // The page a new installation opens on: the setup wizard.
+        public const string FirstRunPath = "/setup";
+
+        // The setup wizard on this host, for the tray's Setup wizard item.
+        public static string SetupAt(string rootUrl) => rootUrl.TrimEnd('/') + FirstRunPath;
+
+        // The URL to open: the named page under rootUrl; with none, the setup
+        // wizard on a new installation, otherwise /start.
         public static string At(string rootUrl) =>
-            rootUrl.TrimEnd('/') + (Path is null ? "/start" : Path == "/" ? "/" : Path);
+            rootUrl.TrimEnd('/') + (Path is null ? (FirstRun ? FirstRunPath : "/start") : Path == "/" ? "/" : Path);
     }
 }

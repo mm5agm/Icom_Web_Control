@@ -14,6 +14,13 @@
         public int BaudRate { get; set; } = 19200;
         public string WebAddress { get; set; } = "0.0.0.0"; // Bind to all interfaces
 
+        /// <summary>
+        /// Set after the one-time startup migration that resets any pre-existing
+        /// non-0.0.0.0 WebAddress (which was previously ignored) back to 0.0.0.0,
+        /// and on every Settings save thereafter so user choices persist.
+        /// </summary>
+        public bool WebAddressMigrated { get; set; } = false;
+
         // HTTP port the web server listens on. Default 8080. If that port is
         // already in use, the app tries 8081…8089 in turn at startup and uses
         // the first one that's free. User can pin a specific port here if they
@@ -50,7 +57,23 @@
         public bool PowerOnAtStart { get; set; } = true;
         public bool PowerOffAtExit { get; set; } = false;
 
+        // High SWR / high ALC pop-up on every page (YWC Discussion #257).
+        // Read by TxAlertService; read-only, it never stops a transmission.
+        // SWR in every mode; ALC only in DATA modes, as % of the meter.
+        public bool TxAlertEnabled { get; set; } = true;
+        public double TxAlertSwrLimit { get; set; } = 2.5;
+        public bool TxAlertAlcEnabled { get; set; } = true;
+        public double TxAlertAlcPercent { get; set; } = 50;
+
         public string RadioModel { get; set; } = "IC-7300MK2"; // Icom single-receiver HF+6m(+4m EU)
+
+        // Off Windows only: the port and model the operator has confirmed the
+        // radio's USB SEND and USB Keying items are OFF for. Changing either, or a
+        // connect finding an item not OFF, means confirming again.
+        public string UsbLinesOffConfirmedFor { get; set; } = "";
+
+        /// <summary>What <see cref="UsbLinesOffConfirmedFor"/> holds once this port and model are confirmed.</summary>
+        public string UsbLinesKey() => $"{SerialPort}|{RadioModel}";
 
 
         // External Applications - Command Lines.
@@ -63,13 +86,23 @@
         public string Log4omCommandLine { get; set; } = @"""C:\Program Files (x86)\Log4OM 2\Log4OM.exe""";
         public string GridtrackerCommandLine { get; set; } = @"""C:\Program Files\GridTracker2\GridTracker2.exe""";
         public string FldigiCommandLine { get; set; } = @"""C:\Program Files\Fldigi-4.2.11\fldigi.exe""";
+        public string Js8callCommandLine { get; set; } = @"""C:\Program Files\js8call\bin\js8call.exe""";
 
-        // External Applications - Custom Names (user can rename buttons)
-        public string App1Name { get; set; } = "WSJT-X";
-        public string App2Name { get; set; } = "JTAlert";
-        public string App3Name { get; set; } = "Log4OM";
-        public string App4Name { get; set; } = "GridTracker";
-        public string App5Name { get; set; } = "Fldigi";
+        // External Applications - Custom Names (user can rename buttons).
+        // A blank name means the default: the Applications page shows the
+        // default as grey placeholder text in an empty box, so a box saved
+        // empty looked filled in and gave a button with no text, a thin red
+        // line on Home (YWC #420). Settings saved that way are mended on load.
+        private string _app1Name = "WSJT-X", _app2Name = "JTAlert", _app3Name = "Log4OM",
+                       _app4Name = "GridTracker", _app5Name = "Fldigi", _app6Name = "JS8Call";
+        public string App1Name { get => _app1Name; set => _app1Name = NameOr(value, "WSJT-X"); }
+        public string App2Name { get => _app2Name; set => _app2Name = NameOr(value, "JTAlert"); }
+        public string App3Name { get => _app3Name; set => _app3Name = NameOr(value, "Log4OM"); }
+        public string App4Name { get => _app4Name; set => _app4Name = NameOr(value, "GridTracker"); }
+        public string App5Name { get => _app5Name; set => _app5Name = NameOr(value, "Fldigi"); }
+        public string App6Name { get => _app6Name; set => _app6Name = NameOr(value, "JS8Call"); }
+        private static string NameOr(string? value, string fallback) =>
+            string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 
         // External Applications - Show/Hide buttons (optional apps)
         public bool ShowWsjtxButton { get; set; } = true;
@@ -79,12 +112,31 @@
         public bool ShowGridtrackerButton { get; set; } = false;
         // Default off — most users won't have Fldigi installed
         public bool ShowFldigiButton { get; set; } = false;
+        // Default off: asked for by Paul VK2AHB (IWC D#51)
+        public bool ShowJs8callButton { get; set; } = false;
+
+        // Logger buttons (Rick W2JAZ's idea in YWC, 2026-12-10): open the logger
+        // from the top of Home and the Radio page. Off until ticked in
+        // Application Setup. Same quoting rule and this-PC-only rule as the
+        // command lines above. See Models/LoggerApps.cs.
+        public string N1mmCommandLine { get; set; } = LoggerApps.N1mm.DefaultCommandLine;
+        public string DxlabCommandLine { get; set; } = LoggerApps.Dxlab.DefaultCommandLine;
+        public string HrdLogCommandLine { get; set; } = LoggerApps.HrdLog.DefaultCommandLine;
+        public string AclogCommandLine { get; set; } = LoggerApps.Aclog.DefaultCommandLine;
+        public bool ShowN1mmButton { get; set; } = false;
+        public bool ShowDxlabButton { get; set; } = false;
+        public bool ShowHrdLogButton { get; set; } = false;
+        public bool ShowAclogButton { get; set; } = false;
 
         // WSJT-X UDP Settings
         // Default: Use the same multicast address as configured in WSJT-X
         // Common values: 224.0.0.1, 239.255.0.1, or 127.0.0.1 for unicast
         public string WsjtxUdpAddress { get; set; } = "239.255.0.1";
         public int WsjtxUdpPort { get; set; } = 2237;
+
+        // Off: WSJT-X UDP packets are only believed from this PC (a Status packet
+        // moves the radio's frequency). On: any PC on the network. Review 2026-12-10 item 3.
+        public bool WsjtxOnAnotherPc { get; set; } = false;
 
         // Last Radio State (persisted between sessions)
         public RadioState LastRadioState { get; set; } = new();
@@ -231,6 +283,13 @@
         // (≈4 brief dips/min). Clamped to 5–60 in the UI.
         public int PseudoDualPeekIntervalSeconds { get; set; } = 15;
 
+        // Refine: how much the radio's scope sweeps are averaged before any
+        // page draws them, as a step into ScopeRefine.Weights (0 = raw). Kept
+        // here rather than in the browser because the averaging happens before
+        // the sweeps reach any page. CivRadioController re-reads it on its slow
+        // poll. Default 3 (weight 0.5) measured best on the IC-7300 on 20m FT8.
+        public int ScopeRefineLevel { get; set; } = Services.Civ.ScopeRefine.DefaultLevel;
+
         // How the watch panel's (VFO B) span buttons behave. The radio has ONE
         // scope with ONE span (CI-V 27 15), and the watch panel is a crop of that
         // single sweep — so B can never be WIDER than A. Three modes:
@@ -372,7 +431,7 @@
         public int DxSpotAgeMinutes { get; set; } = 15;
 
         // Cluster commands to send each time we log in. One per line.
-        // Useful for set/qra IO85CX, set/name Colin, set/filter, set/skimmer etc.
+        // Useful for set/qra YOUR-GRID, set/name YOUR-NAME, set/filter, set/skimmer etc.
         // Commands are sent in order after the callsign is accepted.
         public string? DxClusterPostLoginCommands { get; set; } = "";
 
@@ -381,6 +440,76 @@
         // ("G4*" matches G4ABC, G4XYZ). No wildcards = exact match.
         // Lines starting with # are ignored. Empty = feature off.
         public string? DxClusterWatchedCallsigns { get; set; } = "";
+
+        // The spot feed for N1MM Logger+'s Telnet window (from YWC #394): a
+        // call clicked in the CW Reader is spotted for N1MM's band map. Off by
+        // default. RelayCluster passes the DX cluster's spots on as well,
+        // since N1MM's Telnet window holds one connection. AllowNetwork lets
+        // N1MM on another PC connect.
+        public bool N1mmSpotFeedEnabled { get; set; } = false;
+        public int N1mmSpotFeedPort { get; set; } = 7373;
+        public bool N1mmSpotFeedRelayCluster { get; set; } = true;
+        public bool N1mmSpotFeedAllowNetwork { get; set; } = false;
+
+        // Lets programs on other PCs use the rigctld port (4532). Off by
+        // default: rigctld can key the transmitter, so only programs on this
+        // PC may connect unless this is on. Ignored in Docker.
+        public bool RigctldAllowNetwork { get; set; } = false;
+
+        /// <summary>
+        /// The port for HRD Logbook (Services/Hrd/HrdServer): IWC answers as
+        /// HRD Rig Control's IP server, frequency and mode only, never
+        /// transmit. Off by default. 7809 is Rig Control's own port.
+        /// AllowNetwork listens on every interface instead of this PC only.
+        /// </summary>
+        public bool HrdServerEnabled { get; set; } = false;
+        public int HrdServerPort { get; set; } = 7809;
+        public bool HrdServerAllowNetwork { get; set; } = false;
+
+        /// <summary>
+        /// The link to N3FJP's Amateur Contact Log (Services/AcLog/AcLogClient):
+        /// IWC connects to N3FJP's TCP API and sends the radio's frequency and
+        /// mode; a spot clicked in N3FJP tunes the radio. Off by default.
+        /// 1100 is N3FJP's default API port; the host is where N3FJP runs.
+        /// </summary>
+        public bool AcLogEnabled { get; set; } = false;
+        public string AcLogHost { get; set; } = "127.0.0.1";
+        public int AcLogPort { get; set; } = 1100;
+        /// <summary>
+        /// Each QSO WSJT-X logs goes to N3FJP too (ADDADIFRECORD), while the
+        /// N3FJP link is on. On by default: IWC holds WSJT-X's UDP port, so
+        /// N3FJP can't hear WSJT-X itself. Untick if another program (JTAlert,
+        /// GridTracker) already logs them to N3FJP, or they'll go in twice.
+        /// </summary>
+        public bool AcLogSendWsjtxQsos { get; set; } = true;
+        /// <summary>
+        /// A clicked spot's call goes into N3FJP's Call box (from YWC; Rick
+        /// W2JAZ, 2026-12-11), while the N3FJP link is on. N3FJP follows the
+        /// radio for frequency and mode, and the click has already tuned it.
+        /// </summary>
+        public bool AcLogSendSpotCalls { get; set; } = true;
+
+        /// <summary>
+        /// IWC answers DXLab as Commander would, over Windows DDE, so DXKeeper
+        /// and SpotCollector follow the radio's band, mode and frequency while
+        /// IWC holds the COM port (Services/DxLab/DxLabCommanderService; from
+        /// YWC, Rick W2JAZ 2026-12-08). Off by default; Windows only.
+        /// </summary>
+        public bool DxLabCommanderEnabled { get; set; } = false;
+        /// <summary>A spot clicked in SpotCollector or DXView may tune the
+        /// radio and set its mode. Never transmit.</summary>
+        public bool DxLabCommanderAllowTune { get; set; } = true;
+        /// <summary>A spot clicked in IWC goes into DXKeeper's Capture window,
+        /// while the Commander stand-in is on.</summary>
+        public bool DxKeeperSendSpotCalls { get; set; } = true;
+
+        // A clicked DX spot's call goes to Log4OM's callsign box through its
+        // UDP Remote Control interface (Services/Loggers/LoggerCallsignService;
+        // from YWC, Rick W2JAZ 2026-12-06). Off by default. Log4OM follows
+        // frequency and mode through rigctld already.
+        public bool Log4omCallsignEnabled { get; set; } = false;
+        public string Log4omHost { get; set; } = "127.0.0.1";
+        public int Log4omPort { get; set; } = 2241;
 
         // Optional roofing filters installed in the radio (FTdx101MP/D only).
         // "6"=12kHz and "7"=3kHz are always fitted. "8"=1.2kHz, "9"=600Hz, "A"=300Hz are optional.
@@ -472,6 +601,20 @@
         // sighted operator can send confirmations to their own speakers/headset
         // while the Windows default stays pointed at WSJT-X, rig audio, etc.
         public string VoiceOutputDeviceName { get; set; } = "";
+
+        // PC voice keyer (/pc-voice-keyer): the PC microphone its messages are
+        // recorded from (empty = the Windows default recording device), and the
+        // radio's USB sound device they play to while the radio is keyed (empty
+        // = the first "USB Audio CODEC"; never the Windows default, so the radio
+        // is never keyed with the sound going to the PC's speakers). WinMM names.
+        public string PcVoiceKeyerInputDeviceName { get; set; } = "";
+        public string PcVoiceKeyerOutputDeviceName { get; set; } = "";
+
+        // Voice Setup page (docs/design/voice-setup-tiles.md §2 in Yaesu Web
+        // Control): how many word tiles across and down, each 1 to 6. 3 x 3
+        // gives big tiles for a switch or eye-gaze user; 5 x 5 suits a big monitor.
+        public int VoiceSetupGridColumns { get; set; } = 3;
+        public int VoiceSetupGridRows { get; set; } = 3;
     }
 
     public class RadioState

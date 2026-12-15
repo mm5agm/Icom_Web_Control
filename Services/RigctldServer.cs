@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Icom_Web_Control.Services.Civ;
 
 namespace Icom_Web_Control.Services
 {
@@ -33,6 +34,10 @@ namespace Icom_Web_Control.Services
         // State for split commands. The IC-7300's split always transmits on the
         // other VFO (B), so the TX-VFO argument from Hamlib is accepted but the
         // radio side is fixed: RX on A, TX on B.
+        // Keeps WSJT-X's set_mode PKTUSB from undoing the operator's CW/SSB
+        // after they tune away. See RigctldDataModeGuard.
+        private readonly RigctldDataModeGuard _dataModeGuard = new();
+
         private bool _splitEnabled = false;
         private long _splitFrequency = 0;
         private int _ritOffset = 0;
@@ -68,6 +73,8 @@ namespace Icom_Web_Control.Services
                 { "PKTUSB", "DATA-U"  },
                 { "PKTLSB", "DATA-L"  },
                 { "PKTFM",  "DATA-FM" },
+                { "WFM",    "WFM"     },
+                { "D-STAR", "DV"      },
             };
 
         // IWC display string → Hamlib mode name (the get_mode direction).
@@ -85,6 +92,8 @@ namespace Icom_Web_Control.Services
                 { "DATA-U",  "PKTUSB" },
                 { "DATA-L",  "PKTLSB" },
                 { "DATA-FM", "PKTFM"  },
+                { "WFM",     "WFM"    },
+                { "DV",      "D-STAR" },
             };
 
         // Nominal RX passband (Hz) reported by get_mode. WSJT-X only displays
@@ -95,14 +104,23 @@ namespace Icom_Web_Control.Services
             "RTTY" or "RTTY-R" => 500,
             "AM"               => 6000,
             "FM" or "PKTFM"    => 12000,
+            "WFM"              => 230000,
+            "D-STAR"           => 6000,
             _                  => 3000, // USB/LSB/PKTUSB/PKTLSB
         };
 
-        private const long MinFrequency = 30000;
-        private const long MaxFrequency = 75000000;
+        // Limits come from the radio that answered, not from Settings.
+        private RadioProfile Profile => RadioProfile.OrDefault(_radio.ModelId);
 
-        public RigctldServer(IRadioController radio, RadioStateService radioStateService, ILogger<RigctldServer> logger)
+        private readonly CatClientPresence? _presence;
+        private readonly ISettingsService? _settings;
+        private bool _warnedRemote;
+
+        public RigctldServer(IRadioController radio, RadioStateService radioStateService, ILogger<RigctldServer> logger,
+            CatClientPresence? presence = null, ISettingsService? settings = null)
         {
+            _presence = presence;
+            _settings = settings;
             _radio = radio;
             _radioStateService = radioStateService;
             _logger = logger;
@@ -120,12 +138,28 @@ namespace Icom_Web_Control.Services
                 {
                     var client = await _listener.AcceptTcpClientAsync(stoppingToken);
                     var clientEndpoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
+                    var remoteIp = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                    if (!MayConnect(remoteIp, await AllowNetworkAsync(), HostRuntime.IsContainer))
+                    {
+                        if (!_warnedRemote)
+                        {
+                            _warnedRemote = true;
+                            _logger.LogWarning("rigctld refused a connection from {Endpoint}: only programs on this PC may connect. To let another PC use it, tick Settings, WSJT-X and loggers (rigctld), Allow WSJT-X and loggers on another PC.", clientEndpoint);
+                        }
+                        else
+                        {
+                            _logger.LogDebug("rigctld refused a connection from {Endpoint}", clientEndpoint);
+                        }
+                        client.Close();
+                        continue;
+                    }
                     _logger.LogInformation("rigctld client connected: {Endpoint}", clientEndpoint);
 
                     lock (_clientsLock)
                     {
                         _clients.Add(client);
                     }
+                    _presence?.RigctldConnected();
 
                     _ = Task.Run(() => HandleClientAsync(client, stoppingToken), stoppingToken);
                 }
@@ -144,6 +178,48 @@ namespace Icom_Web_Control.Services
                 _logger.LogInformation("rigctld server stopped");
             }
         }
+        private async Task<bool> AllowNetworkAsync()
+        {
+            if (_settings is null) return false;
+            try
+            {
+                return (await _settings.GetSettingsAsync()).RigctldAllowNetwork;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "rigctld: settings not readable, so this PC only");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// True when a rigctld client at <paramref name="remote"/> may connect:
+        /// always from this PC (loopback, or one of this PC's own addresses),
+        /// from anywhere when <paramref name="allowNetwork"/> is on, and always
+        /// in a container, where Docker's port mapping is the gate and
+        /// connections from the host arrive from the bridge address.
+        /// </summary>
+        internal static bool MayConnect(IPAddress? remote, bool allowNetwork, bool inContainer)
+        {
+            if (allowNetwork || inContainer) return true;
+            if (remote is null) return false;
+            if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
+            if (IPAddress.IsLoopback(remote)) return true;
+            return IsThisPc(remote);
+        }
+
+        private static bool IsThisPc(IPAddress address)
+        {
+            try
+            {
+                foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                    foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+                        if (ua.Address.Equals(address)) return true;
+            }
+            catch (System.Net.NetworkInformation.NetworkInformationException) { }
+            return false;
+        }
+
 
         private async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
         {
@@ -153,6 +229,8 @@ namespace Icom_Web_Control.Services
                 : "rigctld-unknown";
             var stream = client.GetStream();
             var buffer = new byte[1024];
+            var pending = new StringBuilder();
+            var civWarned = false;
 
             try
             {
@@ -161,9 +239,23 @@ namespace Icom_Web_Control.Services
                     var bytesRead = await stream.ReadAsync(buffer, cancellationToken);
                     if (bytesRead == 0) break;
 
-                    // Split on newlines — Hamlib may pipeline multiple commands in one TCP write
-                    var data = Encoding.ASCII.GetString(buffer, 0, bytesRead);
-                    var commands = data.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                    // A program set to the radio's own Hamlib model (IC-7300 and
+                    // so on) with this port as its device sends binary CI-V, not
+                    // rigctl text. Nothing here can answer it, so the program
+                    // times out and hangs up after a few seconds. Say why.
+                    if (!civWarned && LooksLikeCiv(buffer.AsSpan(0, bytesRead)))
+                    {
+                        civWarned = true;
+                        _logger.LogWarning(
+                            "[{ClientId}] This program is sending Icom CI-V, not rigctl commands. " +
+                            "In its rig settings choose Hamlib NET rigctl (model 2), not the radio's own model, " +
+                            "with localhost:{Port} as the device.", clientId, RigctldPort);
+                    }
+
+                    // Split on newlines. Hamlib may send several commands in one
+                    // TCP write, or one command across two; keep any tail with no
+                    // newline yet until the rest arrives.
+                    var commands = TakeLines(pending, Encoding.ASCII.GetString(buffer, 0, bytesRead));
 
                     foreach (var rawCmd in commands)
                     {
@@ -172,7 +264,8 @@ namespace Icom_Web_Control.Services
 
                         _logger.LogDebug("[{ClientId}] Received: {Command}", clientId, command);
 
-                        var response = await ProcessRigctldCommandAsync(command, clientId);
+                        var response = await AnswerLineAsync(command,
+                            (name, args, vfo) => ProcessRigctldCommandAsync(name, args, vfo, clientId));
 
                         if (!string.IsNullOrEmpty(response))
                         {
@@ -197,92 +290,213 @@ namespace Icom_Web_Control.Services
                 // Safety net: never leave the radio keyed because a client that
                 // held PTT went away without releasing it.
                 await ReleasePttIfClientHeldAsync(clientId);
+                _dataModeGuard.Forget(clientId);
 
                 client.Close();
+                _presence?.RigctldDisconnected();
                 _logger.LogInformation("[{ClientId}] Client disconnected", clientId);
             }
         }
 
-        private async Task<string> ProcessRigctldCommandAsync(string command, string clientId)
+        // Appends a chunk read from the socket and returns every complete
+        // line in it; whatever follows the last newline stays in pending.
+        internal static List<string> TakeLines(StringBuilder pending, string chunk)
         {
-            // Strip leading backslash — Hamlib long-form commands are prefixed with \
-            if (command.StartsWith("\\"))
-                command = command[1..];
+            pending.Append(chunk);
+            var text = pending.ToString();
+            var end = text.LastIndexOf('\n');
+            if (end < 0)
+            {
+                // A client that never sends a newline mustn't grow this forever.
+                if (pending.Length > 4096) pending.Clear();
+                return new List<string>();
+            }
+            pending.Clear().Append(text, end + 1, text.Length - end - 1);
+            return text[..end].Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        }
 
-            var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // Icom CI-V frames start FE FE. rigctl text never contains 0xFE.
+        internal static bool LooksLikeCiv(ReadOnlySpan<byte> data)
+            => data.IndexOf(new byte[] { 0xFE, 0xFE }) >= 0;
+
+        // Hamlib's extended response protocol (rigctld's --help: "+;|,"). A
+        // command starting with one of these is answered as "name: args",
+        // then one "Label: value" per value, then "RPRT n", joined by that
+        // character ('+' means a newline). Log4OM uses it: ";V ?" once, then
+        // "+\get_vfo_info VFOA" and "VFOB" every 0.6 s. Before #387 each got
+        // RPRT -1, Log4OM stopped asking, and its frequency read OFFLINE.
+        private const string ExtendedPrefixes = "+;|,";
+
+        // Hamlib's one-letter commands (rigctl_parse.c), case-sensitive.
+        // Before #387 x/z/r/c meant split / split freq / RIT / XIT here, but
+        // in Hamlib they are split mode / XIT / repeater shift / CTCSS, and
+        // the real s/S, i/I and j/J were missing, so netrigctl's split and
+        // RIT commands (WSJT-X "Rig" split) got RPRT -1.
+        private static readonly Dictionary<char, string> ShortNames = new()
+        {
+            ['f'] = "get_freq",       ['F'] = "set_freq",
+            ['m'] = "get_mode",       ['M'] = "set_mode",
+            ['v'] = "get_vfo",        ['V'] = "set_vfo",
+            ['t'] = "get_ptt",        ['T'] = "set_ptt",
+            ['s'] = "get_split_vfo",  ['S'] = "set_split_vfo",
+            ['i'] = "get_split_freq", ['I'] = "set_split_freq",
+            ['x'] = "get_split_mode", ['X'] = "set_split_mode",
+            ['j'] = "get_rit",        ['J'] = "set_rit",
+            ['z'] = "get_xit",        ['Z'] = "set_xit",
+            ['l'] = "get_level",      ['L'] = "set_level",
+            ['u'] = "get_func",       ['U'] = "set_func",
+            ['_'] = "get_info",
+            ['q'] = "quit",           ['Q'] = "quit",
+        };
+
+        // The labels Hamlib 4.6 puts on each value in an extended reply.
+        // get_level and get_func values have none.
+        private static readonly Dictionary<string, string[]> ReplyLabels = new()
+        {
+            ["get_freq"]       = new[] { "Frequency" },
+            ["get_mode"]       = new[] { "Mode", "Passband" },
+            ["get_vfo"]        = new[] { "VFO" },
+            ["get_ptt"]        = new[] { "PTT" },
+            ["get_split_vfo"]  = new[] { "Split", "TX VFO" },
+            ["get_split_freq"] = new[] { "TX Frequency" },
+            ["get_rit"]        = new[] { "RIT" },
+            ["get_xit"]        = new[] { "XIT" },
+            ["get_vfo_info"]   = new[] { "Freq", "Mode", "Width", "Split", "SatMode" },
+            ["get_powerstat"]  = new[] { "Power Status" },
+            ["get_lock_mode"]  = new[] { "Locked" },
+            ["get_info"]       = new[] { "Info" },
+        };
+
+        private static readonly HashSet<string> VfoNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "VFOA", "VFOB", "VFOC", "currVFO", "VFO", "MEM", "Main", "Sub",
+            "MainA", "MainB", "SubA", "SubB", "TX", "RX",
+        };
+
+        internal static bool IsVfoB(string? vfo) => vfo is not null &&
+            (vfo.Equals("VFOB", StringComparison.OrdinalIgnoreCase) ||
+             vfo.StartsWith("Sub", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// One line from a client to its reply. <paramref name="plain"/>
+        /// answers a long-form command (name, arguments, VFO or null) in
+        /// Hamlib's plain format; this adds the extended format when asked.
+        /// </summary>
+        internal static async Task<string> AnswerLineAsync(
+            string line, Func<string, string[], string?, Task<string>> plain)
+        {
+            char? sep = null;
+            if (line.Length > 0 && ExtendedPrefixes.Contains(line[0]))
+            {
+                sep = line[0] == '+' ? '\n' : line[0];
+                line = line[1..].TrimStart();
+            }
+            if (line.StartsWith('\\')) line = line[1..];
+
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 0) return "RPRT 0";
 
-            var cmd = parts[0];
+            var name = parts[0].Length == 1
+                ? (ShortNames.TryGetValue(parts[0][0], out var shortName) ? shortName : null)
+                : parts[0].ToLowerInvariant();
+            if (name is null) return "RPRT -1";
+            if (name == "quit") return "RPRT 0";
 
-            // Short-form commands (single character) are CASE-SENSITIVE:
-            //   lowercase = get (f, m, t, …)   uppercase = set (F, M, T, …)
-            // Long-form commands (get_freq, set_freq, …) are case-insensitive.
-            if (cmd.Length == 1)
+            // VFO mode (rigctld -o, Log4OM's "VFO MODE" box): every command
+            // but set_vfo carries the VFO first, as in "F VFOA 14074000".
+            // get_vfo_info's only argument is the VFO, so it keeps it.
+            var args = parts[1..];
+            string? vfo = null;
+            if (name != "set_vfo" && name != "get_vfo_info" && args.Length > 0 && VfoNames.Contains(args[0]))
             {
-                return cmd switch
-                {
-                    "f" => await GetFrequencyAsync(clientId),
-                    "F" => parts.Length > 1 ? await SetFrequencyAsync(parts[1], clientId) : "RPRT -1",
-                    "m" => await GetModeAsync(),
-                    "M" => parts.Length > 1 ? await SetModeAsync(parts[1], clientId) : "RPRT -1",
-                    "v" => "VFOA",
-                    "V" => parts.Length > 1 ? SetVfo(parts[1]) : "RPRT -1",
-                    "t" => await GetPttAsync(),
-                    "T" => parts.Length > 1 ? await SetPttAsync(parts[1], clientId) : "RPRT -1",
-                    "l" => parts.Length > 1 ? await GetLevelAsync(parts[1]) : "RPRT -1",
-                    "L" => parts.Length > 2 ? await SetLevelAsync(parts[1], parts[2], clientId) : "RPRT -1",
-                    "u" => parts.Length > 1 ? await GetFuncAsync(parts[1]) : "RPRT -1",
-                    "U" => parts.Length > 2 ? await SetFuncAsync(parts[1], parts[2], clientId) : "RPRT -1",
-                    "x" => GetSplit(),
-                    "X" => parts.Length > 1 ? await SetSplitAsync(parts[1], clientId) : "RPRT -1",
-                    "z" => GetSplitFrequency(),
-                    "Z" => parts.Length > 1 ? await SetSplitFrequencyAsync(parts[1], clientId) : "RPRT -1",
-                    "r" => GetRit(),
-                    "R" => parts.Length > 1 ? SetRit(parts[1]) : "RPRT -1",
-                    "c" => GetXit(),
-                    "C" => parts.Length > 1 ? SetXit(parts[1]) : "RPRT -1",
-                    "q" => "RPRT 0",
-                    _ => "RPRT -1"
-                };
+                vfo = args[0];
+                args = args[1..];
             }
 
-            // Long-form commands — case-insensitive
-            return cmd.ToLowerInvariant() switch
+            var reply = await plain(name, args, vfo);
+            return sep is char c ? FormatExtended(name, parts[1..], reply, c) : reply;
+        }
+
+        internal static string FormatExtended(string name, string[] args, string reply, char sep)
+        {
+            var head = args.Length > 0 ? $"{name}: {string.Join(' ', args)}" : $"{name}:";
+            var lines = reply.Split('\n').ToList();
+            var status = "RPRT 0";
+            if (lines[^1].StartsWith("RPRT"))
             {
-                "get_freq"      => await GetFrequencyAsync(clientId),
-                "set_freq"      => parts.Length > 1 ? await SetFrequencyAsync(parts[1], clientId) : "RPRT -1",
-                "get_mode"      => await GetModeAsync(),
-                "set_mode"      => parts.Length > 1 ? await SetModeAsync(parts[1], clientId) : "RPRT -1",
-                "get_vfo"       => "VFOA",
-                "set_vfo"       => parts.Length > 1 ? SetVfo(parts[1]) : "RPRT -1",
-                "get_ptt"       => await GetPttAsync(),
-                "set_ptt"       => parts.Length > 1 ? await SetPttAsync(parts[1], clientId) : "RPRT -1",
-                "get_level"     => parts.Length > 1 ? await GetLevelAsync(parts[1]) : "RPRT -1",
-                "set_level"     => parts.Length > 2 ? await SetLevelAsync(parts[1], parts[2], clientId) : "RPRT -1",
-                "get_split_vfo" => GetSplit(),
-                "set_split_vfo" => parts.Length > 1 ? await SetSplitAsync(parts[1], clientId) : "RPRT -1",
-                "get_split_freq"=> GetSplitFrequency(),
-                "set_split_freq"=> parts.Length > 1 ? await SetSplitFrequencyAsync(parts[1], clientId) : "RPRT -1",
-                "get_rit"       => GetRit(),
-                "set_rit"       => parts.Length > 1 ? SetRit(parts[1]) : "RPRT -1",
-                "get_xit"       => GetXit(),
-                "set_xit"       => parts.Length > 1 ? SetXit(parts[1]) : "RPRT -1",
-                "get_info"      => GetInfo(),
-                "set_band"      => parts.Length > 1 ? await SetBandAsync(parts[1], clientId) : "RPRT -1",
-                "get_powerstat" => _radioStateService.RadioPowerOn ? "1" : "0",
-                "chk_vfo"       => "CHKVFO 0",
-                "dump_state"    => GetDumpState(),
-                "get_func"      => parts.Length > 1 ? await GetFuncAsync(parts[1]) : "RPRT -1",
-                "set_func"      => parts.Length > 2 ? await SetFuncAsync(parts[1], parts[2], clientId) : "RPRT -1",
-                "get_mem"       => "RPRT -1",
-                "set_mem"       => "RPRT -1",
-                "get_band"      => "RPRT -1",
-                "get_filter"    => "RPRT -1",
-                "set_filter"    => "RPRT -1",
-                "quit"          => "RPRT 0",
-                _               => "RPRT -1"
+                status = lines[^1];
+                lines.RemoveAt(lines.Count - 1);
+            }
+
+            // Hamlib's own quirk, copied because clients are written against
+            // it: the VFO list from "V ?" is followed by a newline, not sep.
+            if (name == "set_vfo" && lines.Count > 0)
+                return $"{head}{sep}{string.Join(sep, lines)}\n{status}";
+
+            ReplyLabels.TryGetValue(name, out var labels);
+            var fields = lines.Select((value, i) =>
+                labels is not null && i < labels.Length ? $"{labels[i]}: {value}" : value);
+            return string.Join(sep, new[] { head }.Concat(fields).Append(status));
+        }
+
+        private async Task<string> ProcessRigctldCommandAsync(string name, string[] args, string? vfo, string clientId)
+        {
+            string? Arg(int i) => args.Length > i ? args[i] : null;
+
+            // Only VFO A can be set from here; a set aimed at VFO B is refused
+            // rather than quietly applied to A.
+            var onB = IsVfoB(vfo);
+
+            return name switch
+            {
+                "get_freq"       => onB ? _radioStateService.FrequencyB.ToString() : await GetFrequencyAsync(clientId),
+                "set_freq"       => !onB && Arg(0) is { } f ? await SetFrequencyAsync(f, clientId) : "RPRT -1",
+                "get_mode"       => onB ? ModeReply(_radioStateService.ModeB) : await GetModeAsync(),
+                "set_mode"       => !onB && Arg(0) is { } m ? await SetModeAsync(m, clientId) : "RPRT -1",
+                "get_vfo"        => "VFOA",
+                "set_vfo"        => Arg(0) == "?" ? "VFOA VFOB \nRPRT 0" : Arg(0) is { } v ? SetVfo(v) : "RPRT -1",
+                "get_vfo_info"   => await GetVfoInfoAsync(Arg(0), clientId),
+                "get_ptt"        => await GetPttAsync(),
+                "set_ptt"        => Arg(0) is { } p ? await SetPttAsync(p, clientId) : "RPRT -1",
+                "get_level"      => Arg(0) is { } l ? await GetLevelAsync(l) : "RPRT -1",
+                "set_level"      => args.Length > 1 ? await SetLevelAsync(args[0], args[1], clientId) : "RPRT -1",
+                "get_split_vfo"  => GetSplit(),
+                "set_split_vfo"  => Arg(0) is { } s ? await SetSplitAsync(s, clientId) : "RPRT -1",
+                "get_split_freq" => GetSplitFrequency(),
+                "set_split_freq" => Arg(0) is { } sf ? await SetSplitFrequencyAsync(sf, clientId) : "RPRT -1",
+                "get_rit"        => GetRit(),
+                "set_rit"        => Arg(0) is { } r ? SetRit(r) : "RPRT -1",
+                "get_xit"        => GetXit(),
+                "set_xit"        => Arg(0) is { } x ? SetXit(x) : "RPRT -1",
+                "get_func"       => Arg(0) is { } fn ? await GetFuncAsync(fn) : "RPRT -1",
+                "set_func"       => args.Length > 1 ? await SetFuncAsync(args[0], args[1], clientId) : "RPRT -1",
+                "get_info"       => GetInfo(),
+                "set_band"       => Arg(0) is { } band ? await SetBandAsync(band, clientId) : "RPRT -1",
+                "get_powerstat"  => _radioStateService.RadioPowerOn ? "1" : "0",
+                // Hamlib 4.7 clients ask for the lock mode around a mode change and
+                // wait 20 s without an answer (YWC #572, krisfail). 0 = unlocked.
+                "get_lock_mode"  => "0\nRPRT 0",
+                "set_lock_mode"  => "RPRT 0",
+                "chk_vfo"        => "0",   // what rigctld itself sends
+                "dump_state"     => GetDumpState(),
+                _                => "RPRT -1"
             };
         }
+
+        // get_vfo_info: frequency, mode, width, split, sat mode. Answered
+        // from the cached state, as get_freq is, because Log4OM asks for
+        // both VFOs every 0.6 s.
+        private async Task<string> GetVfoInfoAsync(string? vfo, string clientId)
+        {
+            var onB = IsVfoB(vfo);
+            var freq = onB ? _radioStateService.FrequencyB.ToString() : await GetFrequencyAsync(clientId);
+            if (freq.StartsWith("RPRT")) return freq;
+            var mode = HamlibModeOf(onB ? _radioStateService.ModeB : _radioStateService.ModeA);
+            return VfoInfo(freq, mode, _splitEnabled);
+        }
+
+        internal static string VfoInfo(string freq, string mode, bool split) =>
+            $"{freq}\n{mode}\n0\n{(split ? 1 : 0)}\n0";
 
         // --- Command Implementations ---
 
@@ -313,9 +527,10 @@ namespace Icom_Web_Control.Services
                 return "RPRT -1";
 
             var freq = (long)Math.Round(freqDouble);
-            if (freq < MinFrequency || freq > MaxFrequency)
+            if (!Profile.CanTune(freq))
                 return "RPRT -1";
 
+            _dataModeGuard.NoteSetFrequency(clientId, freq, _radioStateService.FrequencyA);
             await _radio.SetFrequencyHzAsync(RadioVfo.A, freq, CancellationToken.None);
 
             // Update the cache immediately so the very next get_freq WSJT-X sends
@@ -329,18 +544,36 @@ namespace Icom_Web_Control.Services
         private Task<string> GetModeAsync()
         {
             // Answer from cache (kept fresh by the poll loop's command-04 read).
-            var display = _radioStateService.ModeA;
-            var hamlibMode = !string.IsNullOrEmpty(display)
-                && DisplayToHamlibMode.TryGetValue(display, out var mapped)
-                    ? mapped
-                    : "USB";
-            return Task.FromResult($"{hamlibMode}\n{NominalPassband(hamlibMode)}");
+            return Task.FromResult(ModeReply(_radioStateService.ModeA));
+        }
+
+        private static string HamlibModeOf(string? display) =>
+            !string.IsNullOrEmpty(display) && DisplayToHamlibMode.TryGetValue(display, out var mapped)
+                ? mapped
+                : "USB";
+
+        private static string ModeReply(string? display)
+        {
+            var hamlibMode = HamlibModeOf(display);
+            return $"{hamlibMode}\n{NominalPassband(hamlibMode)}";
         }
 
         private async Task<string> SetModeAsync(string mode, string clientId)
         {
             if (!HamlibToDisplayMode.TryGetValue(mode, out var displayMode))
                 return "RPRT -1"; // E_MODE: mode this rig does not have
+
+            // The operator has tuned well away from where this client last put
+            // the radio (chasing a CW spot, say). Keep their mode. RPRT 0, not
+            // an error: WSJT-X shows a rig-control error dialog on RPRT -1.
+            if (_dataModeGuard.ShouldIgnoreMode(clientId, mode, _radioStateService.FrequencyA))
+            {
+                _logger.LogInformation(
+                    "Rigctld set_mode {Mode} ignored: the radio is on {Freq} Hz, more than {Away} Hz from {Home} Hz where this client last tuned it, so the operator's mode is kept (client: {ClientId})",
+                    mode, _radioStateService.FrequencyA, RigctldDataModeGuard.AwayHz,
+                    _dataModeGuard.HomeOf(clientId), clientId);
+                return "RPRT 0";
+            }
 
             await _radio.SetModeAsync(RadioVfo.A, displayMode, CancellationToken.None);
             _logger.LogInformation("Rigctld set_mode: {Hamlib} → {Display} (client: {ClientId})", mode, displayMode, clientId);
@@ -366,6 +599,10 @@ namespace Icom_Web_Control.Services
 
             if (keyed)
                 ArmTxWatchdog(clientId);
+            else if (_radioStateService.IsTransmitting)
+                // The radio didn't acknowledge RX (IWC D#51). The controller keeps
+                // sending it; keep the safety timer running as a backstop.
+                _logger.LogWarning("Rigctld set_ptt 0 not confirmed by the radio; keeping the TX safety timer running (client: {ClientId})", clientId);
             else
                 DisarmTxWatchdog();
 
@@ -515,7 +752,7 @@ namespace Icom_Web_Control.Services
                 return "RPRT -1";
 
             var freq = (long)Math.Round(freqDouble);
-            if (freq < MinFrequency || freq > MaxFrequency)
+            if (!Profile.CanTune(freq))
                 return "RPRT -1";
 
             // Split TX is VFO B on the IC-7300.
@@ -593,22 +830,35 @@ namespace Icom_Web_Control.Services
         private string GetInfo()
         {
             // Hamlib expects: "mfg;model;version;serial;id"
-            return "Icom;IC-7300;1.0.0;000000;3073";
+            var (name, id) = Profile.Hamlib;
+            return $"Icom;{name};1.0.0;000000;{id}";
         }
 
-        private static string GetDumpState()
+        private string GetDumpState() => DumpState(Profile);
+
+        internal static string DumpState(RadioProfile profile)
         {
-            // Minimal Hamlib dump_state response for a single-VFO IC-7300-class
-            // rig. RX 30 kHz–74.8 MHz continuous; TX HF ham bands + 6 m at 2–100 W.
+            // Minimal Hamlib dump_state response for a single-VFO rig, with the
+            // radio's own receive and transmit ranges.
             // Func masks are 0 (ATU not yet exposed); level masks left broad.
-            return string.Join("\n",
+            var lines = new List<string>
+            {
                 "0",            // protocol version
                 "2",            // rig model (2 = NET rigctl)
-                "30000.000000 74800000.000000 0x1ff -1 -1 0x10000003 0x3",     // RX range (full coverage)
-                "0 0 0 0 0 0 0",  // end of RX ranges
-                "1800000.000000 29700000.000000 0x1ff 2 100 0x10000003 0x3",   // HF TX range
-                "50000000.000000 54000000.000000 0x1ff 2 100 0x10000003 0x3",  // 6m TX range
-                "0 0 0 0 0 0 0",  // end of TX ranges
+                "0",            // ITU region. Hamlib reads this line before the
+                                // ranges; without it the first RX range is taken
+                                // as the region and every line after is one off.
+            };
+            // Mode bitmask 0x1dff = 0x1ff (AM..RTTYR) | 0x400 PKTLSB | 0x800 PKTUSB | 0x1000 PKTFM,
+            // so WSJT-X and other data clients see the packet modes (YWC #572).
+            foreach (var r in profile.Frequencies.Receive)
+                lines.Add(FormattableString.Invariant($"{r.LoHz:F6} {r.HiHz:F6} 0x1dff -1 -1 0x10000003 0x3"));
+            lines.Add("0 0 0 0 0 0 0");  // end of RX ranges
+            foreach (var t in profile.Frequencies.Transmit)
+                lines.Add(FormattableString.Invariant($"{t.LoHz:F6} {t.HiHz:F6} 0x1dff 2 {t.MaxWatts} 0x10000003 0x3"));
+            lines.Add("0 0 0 0 0 0 0");  // end of TX ranges
+            lines.AddRange(new[]
+            {
                 "0 0",          // end of tuning steps
                 "0 0",          // end of filters
                 "0",            // max RIT
@@ -623,14 +873,15 @@ namespace Icom_Web_Control.Services
                 "0x000fffff",   // has_set_level
                 "0",            // has_get_parm
                 "0"             // has_set_parm
-            );
+            });
+            return string.Join("\n", lines);
         }
 
         private async Task<string> SetBandAsync(string band, string clientId)
         {
             // WSJT-X does not use set_band; Log4OM may. We have no CI-V "band"
             // command, so accept only a numeric Hz target and QSY VFO A to it.
-            if (long.TryParse(band, out var freqHz) && freqHz >= MinFrequency && freqHz <= MaxFrequency)
+            if (long.TryParse(band, out var freqHz) && Profile.CanTune(freqHz))
             {
                 await _radio.SetFrequencyHzAsync(RadioVfo.A, freqHz, CancellationToken.None);
                 _radioStateService.FrequencyA = freqHz;

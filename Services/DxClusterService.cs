@@ -24,12 +24,16 @@ namespace Icom_Web_Control.Services
     /// </summary>
     public class DxClusterService : BackgroundService
     {
+        /// <summary>Each spot as it arrives, for the N1MM spot feed's relay.</summary>
+        public event Action<DxSpot>? SpotReceived;
+
         private const int RingBufferSize = 500;
         private const int ReconnectDelaySeconds = 15;
 
         private readonly ISettingsService _settingsService;
         private readonly IHubContext<RadioHub> _hubContext;
         private readonly ILogger<DxClusterService> _logger;
+        private readonly DxClusterCredentialsStore _credentials;
 
         private readonly LinkedList<DxSpot> _spots = new();
         private readonly object _spotsLock = new();
@@ -92,6 +96,14 @@ namespace Icom_Web_Control.Services
         // This regex is permissive on whitespace and tolerant of the spotter
         // suffix (-#, -@ etc.). It captures: 1=spotter, 2=freq-kHz, 3=callsign,
         // 4=comment-and-time.
+        /// <summary>True for a line that asks for a password ("password:", "Password?").</summary>
+        public static bool IsPasswordPrompt(string? line)
+        {
+            var t = (line ?? "").Trim();
+            return t.Contains("password", StringComparison.OrdinalIgnoreCase)
+                && (t.EndsWith(':') || t.EndsWith('?') || t.EndsWith('>') || t.Length < 30);
+        }
+
         private static readonly Regex SpotRegex = new(
             @"^DX\s+de\s+([A-Z0-9/\-#@]+)\s*:\s*([\d.]+)\s+([A-Z0-9/]+)\s+(.*)$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -99,11 +111,13 @@ namespace Icom_Web_Control.Services
         public DxClusterService(
             ISettingsService settingsService,
             IHubContext<RadioHub> hubContext,
-            ILogger<DxClusterService> logger)
+            ILogger<DxClusterService> logger,
+            DxClusterCredentialsStore? credentials = null)
         {
             _settingsService = settingsService;
             _hubContext = hubContext;
             _logger = logger;
+            _credentials = credentials ?? new DxClusterCredentialsStore(DxClusterCredentialsStore.DefaultPath());
         }
 
         /// <summary>Returns a snapshot of all current (non-aged-off) spots, newest first.</summary>
@@ -223,8 +237,22 @@ namespace Icom_Web_Control.Services
             AppendLogFile($">> {settings.DxClusterLoginCallsign}");
             _logger.LogInformation("[DxCluster] Sent proactive login: {Callsign}", settings.DxClusterLoginCallsign);
 
-            // Send any user-configured post-login commands (set/qra IO85CX,
-            // set/name Colin, set/filter ... etc.). Pause briefly first so
+            // A password, for clusters that ask for one, goes the same way:
+            // unasked, after the callsign, because the "password:" prompt
+            // often has no newline either. Never written to the logs.
+            var password = _credentials.LoadPassword();
+            bool passwordSent = false;
+            if (password.Length > 0)
+            {
+                await Task.Delay(1500, stoppingToken);
+                await writer.WriteLineAsync(password);
+                passwordSent = true;
+                AppendLogFile(">> (password)");
+                _logger.LogInformation("[DxCluster] Sent password");
+            }
+
+            // Send any user-configured post-login commands (set/qra YOUR-GRID,
+            // set/name YOUR-NAME, set/filter ... etc.). Pause briefly first so
             // the cluster has time to process the login.
             if (!string.IsNullOrWhiteSpace(settings.DxClusterPostLoginCommands))
             {
@@ -278,6 +306,24 @@ namespace Icom_Web_Control.Services
                     while (_recentLines.Count > 100) _recentLines.RemoveFirst();
                 }
 
+                // A password prompt gets the password, not the callsign the
+                // catch-all below would send.
+                if (IsPasswordPrompt(line))
+                {
+                    if (!passwordSent && password.Length > 0)
+                    {
+                        await writer.WriteLineAsync(password);
+                        passwordSent = true;
+                        AppendLogFile(">> (password)");
+                        _logger.LogInformation("[DxCluster] Sent password");
+                    }
+                    else if (password.Length == 0)
+                    {
+                        _logger.LogWarning("[DxCluster] The cluster asked for a password; set one in Settings, DX Cluster");
+                    }
+                    continue;
+                }
+
                 // Login: most clusters print a prompt containing "call:" or
                 // "callsign" or "login". Respond with the configured callsign.
                 if (!loggedIn && (line.Contains("call:", StringComparison.OrdinalIgnoreCase)
@@ -316,6 +362,8 @@ namespace Icom_Web_Control.Services
                     var liveSettings = await _settingsService.GetSettingsAsync();
                     spot.IsWatched = MatchesWatchList(spot.Callsign, liveSettings.DxClusterWatchedCallsigns ?? "");
                     AddSpot(spot);
+                    try { SpotReceived?.Invoke(spot); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "DX cluster: a spot listener failed"); }
                     await BroadcastSpot(spot);
                     if (spot.IsWatched)
                         await BroadcastAlert(spot);

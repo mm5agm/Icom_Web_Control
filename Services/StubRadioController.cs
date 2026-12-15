@@ -54,7 +54,8 @@ namespace Icom_Web_Control.Services
         public Task<bool> ConnectAsync(CancellationToken cancellationToken = default)
         {
             IsConnected = true;
-            ModelId = "STUB";
+            ModelId = StubModel ?? "STUB";
+            if (StubModel != null) _state.RadioModel = StubModel;
             return Task.FromResult(true);
         }
 
@@ -490,6 +491,7 @@ namespace Icom_Web_Control.Services
                 1 => new() { Channel = 1, FrequencyHz = 14_074_000, Mode = "USB", Name = "20m FT8" },
                 2 => new() { Channel = 2, FrequencyHz =  7_074_000, Mode = "USB", Name = "40m FT8" },
                 3 => new() { Channel = 3, FrequencyHz =  3_573_000, Mode = "USB", Name = "80m FT8" },
+                100 => new() { Channel = 100, FrequencyHz = 145_500_000, Mode = "FM", Name = "2m call" },   // IC-7100, bank B
                 _ => new() { Channel = channel, IsEmpty = true },
             };
             return Task.FromResult<RadioMemoryChannel?>(ch);
@@ -502,6 +504,14 @@ namespace Icom_Web_Control.Services
             => Task.FromResult(true);
 
         // -- Raw command escape hatch (voice macros; nothing to send here) ------
+
+        public Task<bool> PlayVoiceMemoryAsync(int channel, CancellationToken cancellationToken = default)
+        {
+            if (channel < 0 || channel > RadioWebControl.Core.Services.VoiceKeyer.VoiceKeyerCommands.IcomChannels)
+                throw new ArgumentOutOfRangeException(nameof(channel));
+            _logger.LogInformation("[StubRadioController] Voice memory {Channel} accepted (no hardware)", channel);
+            return Task.FromResult(true);
+        }
 
         public Task<bool> SendRawCommandAsync(System.Collections.Generic.IReadOnlyList<byte> commandBody, CancellationToken cancellationToken = default)
         {
@@ -529,6 +539,19 @@ namespace Icom_Web_Control.Services
         // SdrStatus before its spectrum panel is revealed, and the frame counter
         // runs from app start rather than from connect.
         private int _announceScopeStatus;
+
+        // IWC_STUB_MODEL=IC-7100: the stub answers as that radio, so the pages and
+        // API take its limits.
+        private static readonly string? StubModel =
+            Environment.GetEnvironmentVariable("IWC_STUB_MODEL");
+
+        // IWC_STUB_NO_SCOPE=1: stand in for a radio with no scope, such as the
+        // IC-7100, to check the pages without one.
+        private static readonly bool NoScope = string.Equals(
+            Environment.GetEnvironmentVariable("IWC_STUB_NO_SCOPE"), "1", StringComparison.Ordinal);
+
+        /// <inheritdoc />
+        public ScopeDiagnostics GetScopeDiagnostics() => new(false, 0, 0, null, null, NoScope: NoScope);
 
         /// <inheritdoc />
         public void RequestScopeStatusAnnounce() => Interlocked.Exchange(ref _announceScopeStatus, 1);
@@ -605,7 +628,17 @@ namespace Icom_Web_Control.Services
                 // Canned dual-panel spectrum (Phase 5). Feed A always and B too
                 // (frontend hides B unless pseudo-dual is on). Re-assert streaming
                 // status periodically so late-connecting clients pick it up.
-                if (_scopeEnabled)
+                if (NoScope)
+                {
+                    try
+                    {
+                        await _hubContext.Clients.All.SendAsync("RadioStateUpdate",
+                            new { property = "SdrStatus", value = new { sdrId = "A", status = "noscope" } }, stoppingToken);
+                    }
+                    catch (OperationCanceledException) { break; }
+                    catch { /* no clients / hub busy — ignore in the stub */ }
+                }
+                else if (_scopeEnabled)
                 {
                     FillCannedSpectrum(_binsA, phase);
                     FillCannedSpectrum(_binsB, phase * 1.1 + 0.5);

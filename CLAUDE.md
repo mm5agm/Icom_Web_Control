@@ -42,6 +42,14 @@ shared with Yaesu Web Control. It is not a vendored copy and it is not a snapsho
 tree "for now", not "until it settles", not "until the other app needs it".
 The exception is code that genuinely cannot be shared - see the table.
 
+**One exception, for now: Docker, macOS and Linux / Raspberry Pi host code.**
+Colin's decision, 2026-11-05. That code stays in this repo's own tree until
+Fabio has tested it and approved it on issue #111. It then moves to `core/`
+together with YWC's matching code, and this paragraph is removed. Keep each such
+file free of anything Icom-specific so the move is simple, and list it here with
+the YWC commit it was copied from. IC-7100 tables and CI-V stay here for good,
+like every other radio's. Waiting to move: nothing yet.
+
 This rule exists because it was broken. The whole CW decoder - six services and
 five test files - was authored inside `core/` and then sat in one branch of one
 repo for weeks with no second copy anywhere, and the reader panel was written
@@ -155,13 +163,18 @@ They are non-negotiable and override default behaviour.
 
 ## Build & Run
 
-**Target:** .NET 10, x64 Windows only (`net10.0-windows`, `OutputType=WinExe`,
-`UseWindowsForms=true` — a WinForms host process running Kestrel).
+**Targets:** .NET 10. `net10.0-windows` is what ships: x64, `OutputType=WinExe`,
+`UseWindowsForms=true`, a WinForms host process running Kestrel. `net10.0` is the
+Linux and macOS build, under test and not released: radio control only, no audio,
+no Voice, and nothing there raises DTR or opens a port by itself until the lines
+have been measured. See `docs/ic7100-cross-platform-plan.md`.
+
+With two targets, `run` and `publish` have to name one:
 
 ```bash
-dotnet build Icom_Web_Control.csproj
-dotnet run --project Icom_Web_Control.csproj      # WinForms host + Kestrel on http://0.0.0.0:8080
-dotnet publish -c Release -r win-x64 --self-contained
+dotnet build Icom_Web_Control.csproj -f net10.0-windows
+dotnet run --project Icom_Web_Control.csproj -f net10.0-windows   # WinForms host + Kestrel on http://0.0.0.0:8080
+dotnet publish -f net10.0-windows -c Release -r win-x64 --self-contained
 ```
 
 There are **no automated tests** — `Tests/test-api.ps1` is a manual API-poking
@@ -191,15 +204,24 @@ release. `finish-release.ps1` now refuses to run unless all five agree.
 **Then update the documentation — mandatory, pre-releases included. See rules 13
 and 14 in `.claude/rules.md`.**
 
-- `README.md` — add the release-notes entry, and bump the per-release download
-  badge **only for a full release**, never a pre-release.
-- `USER_MANUAL.md` — bring every section the release touches in line with what
+- `RELEASE_HISTORY.md` — add the release-notes entry at the top, pre-releases
+  included. `finish-release.ps1` lifts the notes from there into the GitHub release.
+- `README.md` — **for a full release only**, never a pre-release, bump the
+  download badge and replace the short summary and link under `## Release notes`.
+  The notes themselves stay out of the README, so it stays short.
+- The manual (`manual/`, never the `USER_MANUAL.md` stub) — bring every section the release touches in line with what
   the app now does, and re-capture any screenshot the change makes wrong.
+
+`.\scripts\check-manual-links.ps1` checks all three for links that go nowhere
+(an anchor with no heading, a missing file or picture, a bad anchor in another
+.md) and for manual sections missing from the contents. `finish-release.ps1`
+refuses to release while it fails, and the CI `test` job runs it on every PR.
+Run it after any doc edit.
 
 Do not start the git steps until both documents are done. The script helps with
 the mechanical half — it rewrites the version strings in both documents, and
 the download badge on a full release — but it refuses to release at all unless
-you have written the README release-notes entry yourself, and it can only
+you have written the `RELEASE_HISTORY.md` entry yourself, and it can only
 *warn* that the manual looks stale, never judge whether a section is right.
 
 ```powershell
@@ -210,7 +232,7 @@ git merge develop --no-ff -m "Release vX.Y.Z"
 git tag vX.Y.Z
 git checkout develop
 git push origin develop; git push origin main; git push origin vX.Y.Z
-gh release create vX.Y.Z --title "vX.Y.Z" --notes "See README.md for full release notes."
+gh release create vX.Y.Z --title "vX.Y.Z" --notes "See RELEASE_HISTORY.md for full release notes."
 ```
 
 **The `gh release create` step is required** — the build workflow triggers on
@@ -222,10 +244,13 @@ anything is wrong. Prefer it to the raw commands: run by hand, the merge can
 conflict and leave `main` unmerged while the tag and release go out anyway,
 which is exactly how v1.0.3 first shipped v1.0.0's code.
 
+**Do not use `.\scripts\create-release.ps1`.** It is an older route to the same
+place, it has none of those checks, and it generates release notes from git log.
+
 **Install the hooks in every clone.** `.githooks/pre-push` refuses to push
 `main` anything that is neither a release merge (a commit whose subject is
 `Release vX.Y.Z`, which is what `finish-release.ps1` makes) nor a
-documentation-only change (`README.md`, `USER_MANUAL.md`, `docs/`,
+documentation-only change (`README.md`, `RELEASE_HISTORY.md`, `manual/`, `docs/`,
 `pictures/`, which is how manual and README corrections have always reached
 `main` between releases). That guard was missing on 2026-09-19, when a
 mistyped `cd` ran this repo's docs merge in YWC instead and pushed 31
@@ -341,6 +366,20 @@ each 475-bin sweep as `SpectrumUpdate`:
 
 Scope on/off is `27 10` / `27 11`; a manual scope-off is honoured across
 reconnects (`_operatorScopeOff`) so the app never switches it back on unasked.
+
+**Refine** averages the sweeps before they are broadcast: core
+`SpectrumRefiner` (per-bin EMA that follows the centre in whole bins and resets
+on a new span, bin count, or a jump of over half a span). `CivRadioController`
+runs two: `_refinePrimary` on every normal sweep, **before** the pseudo-dual
+crop is cut (so the watch panel's crop is refined too), and `_refinePeek` on
+cross-band peek sweeps, so a peek never resets the primary average. The scope
+probe sees raw sweeps. The step is one setting, `ScopeRefineLevel` (index into
+`ScopeRefine.Weights` = 1, .75, .6, .5, .4, .3; default 3), re-read on the slow
+poll, served by `ScopeRefineController` at `/api/sdr/refine` (same route and
+shape as YWC's; `sdrId` accepted and ignored). Every page that draws the
+spectrum must carry the control from core `js/radio-panel/spectrum-refine.js`;
+`RefineEveryViewTests` fails otherwise. Design note:
+[core/docs/design/spectrum-refine.md](core/docs/design/spectrum-refine.md).
 
 ### Settings
 

@@ -7,7 +7,7 @@
     if (Model.DecodeOnly) ViewData["RttyTunerDecodeOnly"] = true;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="iwc">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -151,5 +151,6 @@
         setInterval(heartbeat, 5000);
         conn.start().then(heartbeat).catch(err => console.error('[rtty-tuner-popout]', err));
     </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
 </html>

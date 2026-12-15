@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO.Ports;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,25 +31,69 @@ namespace Icom_Web_Control.Services.Civ
         private readonly ILogger<CivBusService> _logger;
         private readonly CivFrameBuffer _buffer = new();
         private readonly object _portLock = new();
-        private readonly SemaphoreSlim _txLock = new(1, 1);
+        private readonly CivBusGate _gate;
 
         private SerialPort? _port;
         private Pending? _pending;
 
+        // The close of a port this bus has let go of, still running if a
+        // driver is slow to give the handle back. See CloseDetachedAsync.
+        private Task _closing = Task.CompletedTask;
+        private string? _closingPortName;
+
+        // An open still running because the driver hasn't answered. See OpenAsync.
+        private Task _opening = Task.CompletedTask;
+        private string? _openingPortName;
+
+        /// <summary>
+        /// How long opening the port may take before the bus gives up on it.
+        /// A healthy open takes milliseconds. See <see cref="OpenAsync"/>.
+        /// </summary>
+        internal const int OpenTimeoutMs = 3000;
+
+        /// <summary>
+        /// How long a close may take before the bus stops waiting for it.
+        /// See <see cref="CloseDetachedAsync"/>.
+        /// </summary>
+        internal const int CloseTimeoutMs = 2000;
+
+        /// <summary>
+        /// How long a write may take before the bus decides the driver has
+        /// stopped taking data. The port's own WriteTimeout is 500 ms, so a
+        /// driver that honours it throws long before this. See
+        /// <see cref="WriteWithinAsync"/>.
+        /// </summary>
+        internal const int WriteStuckMs = 2000;
+        // The last bytes received, so a connect that gets no answer can log what did come
+        // back: nothing, only our echo, or something else (IWC #128).
+        private const int RecentCapacity = 96;
+        private readonly Queue<byte> _recent = new();
+
         public CivBusService(ILogger<CivBusService> logger)
         {
             _logger = logger;
+            _gate = new CivBusGate(logger);
             _buffer.FrameReceived += OnFrameReceived;
+        }
+
+        public string RecentReceivedHex()
+        {
+            lock (_recent)
+                return _recent.Count == 0 ? "nothing" : BitConverter.ToString(_recent.ToArray()).Replace('-', ' ');
         }
 
         public bool IsOpen
         {
-            get { lock (_portLock) { return _port?.IsOpen ?? false; } }
+            // No lock: this is asked by every transaction, from the poll loop,
+            // every browser request and every rigctld client. Waiting on the
+            // port lock here let one stuck serial call hold up all of them
+            // (D#51, see WriteWithinAsync).
+            get { return Volatile.Read(ref _port)?.IsOpen ?? false; }
         }
 
         public string? PortName
         {
-            get { lock (_portLock) { return _port?.IsOpen == true ? _port.PortName : null; } }
+            get { var port = Volatile.Read(ref _port); return port?.IsOpen == true ? port.PortName : null; }
         }
 
         // Only the CW Paddle's key line calls this, and only once the operator
@@ -56,6 +101,9 @@ namespace Icom_Web_Control.Services.Civ
         // port starts with DTR low again.
         public void SetDtr(bool on)
         {
+            // Not proven safe off Windows: the lines haven't been measured there yet.
+            if (on && !OperatingSystem.IsWindows())
+                throw new InvalidOperationException("Keying by DTR isn't available on this system yet.");
             lock (_portLock)
             {
                 if (_port?.IsOpen != true) throw new InvalidOperationException("The CI-V port is not open.");
@@ -65,77 +113,214 @@ namespace Icom_Web_Control.Services.Civ
 
         public event EventHandler<CivFrame>? UnsolicitedFrame;
 
-        public Task<bool> OpenAsync(string portName, int baudRate)
+        /// <inheritdoc/>
+        public ConnectFailure LastOpenFailure { get; private set; }
+
+        // The last failure logged as a warning. The connect loop tries every few
+        // seconds, so the same failure on the same port is logged once, then at
+        // Debug, rather than filling the log while another program holds the port.
+        private string? _lastWarnedFailure;
+
+        private void NoteOpenFailure(string portName, ConnectFailure failure, Exception? ex, string message, params object?[] args)
         {
-            lock (_portLock)
+            LastOpenFailure = failure;
+            var key = $"{portName}|{failure}";
+            if (key == _lastWarnedFailure)
             {
-                try
-                {
-                    if (_port?.IsOpen == true)
-                    {
-                        if (string.Equals(_port.PortName, portName, StringComparison.OrdinalIgnoreCase)
-                            && _port.BaudRate == baudRate)
-                        {
-                            return Task.FromResult(true);
-                        }
-                        CloseInternal();
-                    }
-
-                    var available = SerialPort.GetPortNames();
-                    if (Array.IndexOf(available, portName) < 0)
-                    {
-                        _logger.LogWarning("CI-V port {Port} not present. Available: {Ports}",
-                            portName, string.Join(", ", available));
-                        return Task.FromResult(false);
-                    }
-
-                    _port = new SerialPort
-                    {
-                        PortName = portName,
-                        BaudRate = baudRate,
-                        DataBits = 8,
-                        Parity = Parity.None,
-                        StopBits = StopBits.One,
-                        Handshake = Handshake.None,
-                        ReadTimeout = 500,
-                        WriteTimeout = 500,
-                        DtrEnable = false,
-                        RtsEnable = false,
-                    };
-
-                    _buffer.Clear();
-                    _port.DataReceived += OnDataReceived;
-                    _port.Open();
-
-                    _logger.LogInformation("✓ CI-V port {Port} open at {Baud} 8N1", portName, baudRate);
-                    return Task.FromResult(true);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to open CI-V port {Port}", portName);
-                    CloseInternal();
-                    return Task.FromResult(false);
-                }
+                _logger.LogDebug(message, args);
+                return;
             }
+            _lastWarnedFailure = key;
+            if (ex != null) _logger.LogWarning(ex, message, args);
+            else _logger.LogWarning(message, args);
         }
 
-        public Task CloseAsync()
+        public async Task<bool> OpenAsync(string portName, int baudRate)
         {
+            // Already open on another port or speed: let that go first, outside
+            // the lock (see CloseDetachedAsync).
+            SerialPort? previous = null;
             lock (_portLock)
             {
-                CloseInternal();
+                if (_port?.IsOpen == true)
+                {
+                    if (string.Equals(_port.PortName, portName, StringComparison.OrdinalIgnoreCase)
+                        && _port.BaudRate == baudRate)
+                    {
+                        return true;
+                    }
+                    previous = Detach();
+                }
             }
-            return Task.CompletedTask;
-        }
+            if (previous != null)
+                await CloseDetachedAsync(previous);
 
-        private void CloseInternal()
-        {
-            if (_port == null) return;
+            // A close of this same port that hasn't finished still holds its
+            // handle, so opening it now would only fail. Try again next time.
+            if (!_closing.IsCompleted
+                && string.Equals(_closingPortName, portName, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogDebug("CI-V port {Port} is still closing; not reopening it yet", portName);
+                return false;
+            }
+
+            // An open of this port that never came back still has the driver's
+            // attention; don't pile another on top of it.
+            if (!_opening.IsCompleted
+                && string.Equals(_openingPortName, portName, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogDebug("CI-V port {Port} is still opening from an earlier try; not trying again yet", portName);
+                return false;
+            }
+
+            var available = SerialPort.GetPortNames();
+            if (!RadioWebControl.Core.Services.SerialPortPaths.IsPresent(portName, available))
+            {
+                NoteOpenFailure(portName, ConnectFailure.PortMissing, null,
+                    "CI-V port {Port} not present. Available: {Ports}", portName, string.Join(", ", available));
+                return false;
+            }
+
+            var port = new SerialPort
+            {
+                PortName = portName,
+                BaudRate = baudRate,
+                DataBits = 8,
+                Parity = Parity.None,
+                StopBits = StopBits.One,
+                Handshake = Handshake.None,
+                ReadTimeout = 500,
+                WriteTimeout = 500,
+                DtrEnable = false,
+                RtsEnable = false,
+            };
+
+            // The open runs on its own thread, with no lock held and a time
+            // limit (D#51). It used to run inside the port lock, which the
+            // reader, SetDtr and every close also take, so a USB driver that
+            // never answered the open would have held all of them, and a pool
+            // thread, for good. An open that doesn't come back in time is left
+            // to finish on its own thread, and the port is let go when it does.
+            var opening = RunOnOwnThread(port.Open);
+            _openingPortName = portName;
+            _opening = opening;
+            bool finished;
             try
             {
-                _port.DataReceived -= OnDataReceived;
-                if (_port.IsOpen)
-                    _port.Close();
+                finished = await FinishesWithinAsync(opening, OpenTimeoutMs);
+                if (finished) await opening;   // rethrows a failed open
+            }
+            catch (Exception ex)
+            {
+                var failure = ConnectFailureText.Classify(ex);
+                if (failure == ConnectFailure.PortInUse)
+                    NoteOpenFailure(portName, failure, null,
+                        "CI-V port {Port} is in use by another program ({Reason}). Trying again every few seconds", portName, ex.Message);
+                else
+                    NoteOpenFailure(portName, failure, ex, "Failed to open CI-V port {Port}", portName);
+                CloseQuietly(port);
+                return false;
+            }
+            if (!finished)
+            {
+                NoteOpenFailure(portName, ConnectFailure.Other, null,
+                    "CI-V port {Port} didn't open within {Ms} ms: the USB serial driver isn't answering. Trying again later",
+                    portName, OpenTimeoutMs);
+                _ = opening.ContinueWith(t => { _ = t.Exception; CloseQuietly(port); }, TaskScheduler.Default);
+                return false;
+            }
+
+            SerialPort? extra = null;
+            lock (_portLock)
+            {
+                if (_port != null)
+                {
+                    extra = port;   // another open got there first: keep that one
+                }
+                else
+                {
+                    lock (_recent) _recent.Clear();
+                    _buffer.Clear();
+                    _port = port;
+                    _gate.Reset();
+                }
+            }
+            if (extra == null) StartReader(port, portName);
+            if (extra != null)
+            {
+                await CloseDetachedAsync(extra);
+                return IsOpen;
+            }
+
+            LastOpenFailure = ConnectFailure.None;
+            _lastWarnedFailure = null;
+            _logger.LogInformation("✓ CI-V port {Port} open at {Baud} 8N1", portName, baudRate);
+            return true;
+        }
+
+        public async Task CloseAsync()
+        {
+            SerialPort? port;
+            lock (_portLock)
+            {
+                port = Detach();
+            }
+            if (port != null)
+                await CloseDetachedAsync(port);
+        }
+
+        /// <summary>
+        /// Lets go of the port: from here on nothing reads from it, writes to it
+        /// or waits on it. Called under <see cref="_portLock"/>; the port itself
+        /// is closed afterwards, outside the lock, by
+        /// <see cref="CloseDetachedAsync"/>.
+        /// </summary>
+        private SerialPort? Detach()
+        {
+            var port = _port;
+            if (port == null) return null;
+            _port = null;   // its reader thread sees this and stops
+            _pending?.Tcs.TrySetResult(null);
+            _pending = null;
+            return port;
+        }
+
+        /// <summary>
+        /// Closes a port the bus has already let go of, without ever holding up
+        /// the caller for more than <see cref="CloseTimeoutMs"/>.
+        ///
+        /// <para><b>Why (IWC #128, D#51).</b> The close used to run inside
+        /// <see cref="_portLock"/>, which the reader also took then, and
+        /// <c>SerialPort.Close</c> can wait on the serial event thread, or on a
+        /// USB driver that has stopped answering. When the radio went quiet and
+        /// the poll loop dropped the link, that close never came back. The loop
+        /// stopped there: no reconnect attempt ever logged, 0% CPU, and every exit
+        /// forced after 10 s. The close now runs with no lock held, on a worker,
+        /// and the loop moves on after the timeout whether or not it has finished.
+        /// A close still running keeps the port's handle, so
+        /// <see cref="OpenAsync"/> won't try that port again until it ends.</para>
+        /// </summary>
+        private async Task CloseDetachedAsync(SerialPort port)
+        {
+            string name;
+            try { name = port.PortName; } catch { name = "?"; }
+
+            var closing = RunOnOwnThread(() => CloseQuietly(port));
+            _closingPortName = name;
+            _closing = closing;
+
+            if (!await FinishesWithinAsync(closing, CloseTimeoutMs))
+                _logger.LogWarning(
+                    "CI-V port {Port} didn't close within {Ms} ms; carrying on and leaving it to finish in the background",
+                    name, CloseTimeoutMs);
+        }
+
+        private void CloseQuietly(SerialPort port)
+        {
+            try
+            {
+                if (port.IsOpen)
+                    port.Close();
             }
             catch (Exception ex)
             {
@@ -143,34 +328,111 @@ namespace Icom_Web_Control.Services.Civ
             }
             finally
             {
-                _port.Dispose();
-                _port = null;
-                _pending?.Tcs.TrySetResult(null);
-                _pending = null;
+                try { port.Dispose(); } catch { /* already reported above */ }
             }
         }
 
-        private void OnDataReceived(object sender, SerialDataReceivedEventArgs e)
+        /// <summary>
+        /// Writes to the port, giving up after <see cref="WriteStuckMs"/>. Returns
+        /// whether the write finished; a write that fails throws as before.
+        ///
+        /// <para><b>Why (D#51).</b> The write used to run inside the port lock,
+        /// which <see cref="IsOpen"/>, the reader and every transaction also
+        /// took. A USB serial driver that stops taking data and ignores the
+        /// port's WriteTimeout left that write, and the lock, held for good.
+        /// Every browser request and rigctld command that touched the radio then
+        /// waited on the lock with a thread each, until the thread pool ran dry:
+        /// the page froze, the browsers timed out, and only pulling the USB
+        /// cable (which makes the write fail) brought IWC back. Now the write
+        /// holds no lock, and one that has not finished in time lets go of the
+        /// port. The radio shows as disconnected and IWC keeps answering; the
+        /// poll loop reconnects once the stuck port has let go of its handle.</para>
+        /// </summary>
+        private async Task<bool> WriteWithinAsync(SerialPort port, byte[] bytes)
         {
-            try
+            if (await WriteFinishesWithinAsync(() => port.Write(bytes, 0, bytes.Length), WriteStuckMs))
+                return true;
+
+            string name;
+            try { name = port.PortName; } catch { name = "?"; }
+            _logger.LogWarning(
+                "CI-V write to {Port} didn't finish within {Ms} ms: the USB serial driver has stopped taking data. Letting go of the port so IWC keeps answering; it reconnects when the port comes back",
+                name, WriteStuckMs);
+
+            SerialPort? stuck;
+            lock (_portLock)
             {
-                byte[] chunk;
-                lock (_portLock)
+                stuck = ReferenceEquals(_port, port) ? Detach() : null;
+            }
+            if (stuck != null)
+                _ = CloseDetachedAsync(stuck);
+            return false;
+        }
+
+        /// <summary>
+        /// Runs <paramref name="write"/> on a worker and waits at most
+        /// <paramref name="timeoutMs"/> for it. True if it finished; an exception
+        /// it threw comes back out. A write still running after the timeout is
+        /// left to finish (or fail) on its own, its error observed.
+        /// </summary>
+        internal static async Task<bool> WriteFinishesWithinAsync(Action write, int timeoutMs)
+        {
+            var work = Task.Run(write);
+            if (await FinishesWithinAsync(work, timeoutMs))
+            {
+                await work; // rethrows a failed write to the caller
+                return true;
+            }
+            _ = work.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            return false;
+        }
+
+        /// <summary>
+        /// Runs a serial call that a stuck USB driver can hold forever (open,
+        /// close) on a thread of its own, not the thread pool's. A call that
+        /// never comes back then costs one idle thread, never a pool thread
+        /// that the web pages, rigctld and the poll loop need (D#51).
+        /// </summary>
+        internal static Task RunOnOwnThread(Action call)
+            => Task.Factory.StartNew(call, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        /// <summary>Whether <paramref name="work"/> ends within <paramref name="timeoutMs"/>.</summary>
+        internal static async Task<bool> FinishesWithinAsync(Task work, int timeoutMs)
+        {
+            var winner = await Task.WhenAny(work, Task.Delay(timeoutMs));
+            return winner == work;
+        }
+
+        /// <summary>
+        /// Starts the port's reader on a thread of its own, so incoming bytes
+        /// never put work on the thread pool (see <see cref="CivPortReader"/>, D#51).
+        /// </summary>
+        private void StartReader(SerialPort port, string portName)
+        {
+            var thread = new Thread(() => CivPortReader.Run(
+                port.Read,
+                () => ReferenceEquals(Volatile.Read(ref _port), port),
+                Deliver,
+                ex => _logger.LogDebug(ex, "Error handling CI-V bytes"),
+                ex => _logger.LogDebug(ex, "CI-V reader on {Port} stopped", portName)))
+            {
+                IsBackground = true,
+                Name = "IWC CI-V reader " + portName,
+            };
+            thread.Start();
+        }
+
+        private void Deliver(byte[] chunk)
+        {
+            lock (_recent)
+            {
+                foreach (var b in chunk)
                 {
-                    if (_port?.IsOpen != true) return;
-                    int n = _port.BytesToRead;
-                    if (n <= 0) return;
-                    chunk = new byte[n];
-                    int read = _port.Read(chunk, 0, n);
-                    if (read < n)
-                        chunk = chunk[..read];
+                    _recent.Enqueue(b);
+                    if (_recent.Count > RecentCapacity) _recent.Dequeue();
                 }
-                _buffer.Append(chunk);
             }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "Error reading CI-V bytes");
-            }
+            _buffer.Append(chunk);
         }
 
         private void OnFrameReceived(object? sender, CivFrame frame)
@@ -226,25 +488,29 @@ namespace Icom_Web_Control.Services.Civ
         {
             if (!IsOpen) return null;
 
-            await _txLock.WaitAsync(cancellationToken);
+            // The poll loop waits for the bus; the browser and rigctld give up
+            // after 1.5 s, or straight away while the radio isn't answering (D#51).
+            if (!await _gate.EnterAsync(mayBeSkipped: true, cancellationToken)) return null;
             try
             {
                 var tcs = new TaskCompletionSource<CivFrame?>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _pending = new Pending { ExpectedCmd = expectedCmd, Tcs = tcs };
 
-                lock (_portLock)
-                {
-                    if (_port?.IsOpen != true) return null;
-                    _port.Write(frame, 0, frame.Length);
-                }
+                var port = Volatile.Read(ref _port);
+                if (port?.IsOpen != true) return null;
+                if (!await WriteWithinAsync(port, frame)) return null;
 
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var completed = await Task.WhenAny(tcs.Task, Task.Delay(timeoutMs, timeoutCts.Token));
                 timeoutCts.Cancel(); // stop the delay task if the reply won
 
                 if (completed == tcs.Task)
+                {
+                    _gate.Answered();
                     return await tcs.Task;
+                }
 
+                if (!cancellationToken.IsCancellationRequested) _gate.TimedOut();
                 return null; // timed out
             }
             catch (OperationCanceledException)
@@ -265,7 +531,7 @@ namespace Icom_Web_Control.Services.Civ
             finally
             {
                 _pending = null;
-                _txLock.Release();
+                _gate.Release();
             }
         }
 
@@ -273,14 +539,13 @@ namespace Icom_Web_Control.Services.Civ
         {
             if (!IsOpen) return;
 
-            await _txLock.WaitAsync(cancellationToken);
+            // Never skipped: the power-on wake-up is for a radio that isn't answering.
+            if (!await _gate.EnterAsync(mayBeSkipped: false, cancellationToken)) return;
             try
             {
-                lock (_portLock)
-                {
-                    if (_port?.IsOpen != true) return;
-                    _port.Write(bytes, 0, bytes.Length);
-                }
+                var port = Volatile.Read(ref _port);
+                if (port?.IsOpen != true) return;
+                await WriteWithinAsync(port, bytes);
             }
             catch (OperationCanceledException)
             {
@@ -292,17 +557,20 @@ namespace Icom_Web_Control.Services.Civ
             }
             finally
             {
-                _txLock.Release();
+                _gate.Release();
             }
         }
 
         public void Dispose()
         {
+            SerialPort? port;
             lock (_portLock)
             {
-                CloseInternal();
+                port = Detach();
             }
-            _txLock.Dispose();
+            if (port != null)
+                CloseDetachedAsync(port).GetAwaiter().GetResult();
+            _gate.Dispose();
         }
 
         private sealed class Pending

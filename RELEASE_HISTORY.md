@@ -12,6 +12,732 @@ a different and much older format.
 
 ---
 
+### v1.7.1 (2026-12-15)
+
+> **A full release.** Download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.7.1 pre-releases, whose notes are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/main/RELEASE_HISTORY.md). Like v1.7.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.
+
+**The headlines: your logger follows the radio with no COM port splitter, IWC turns your rotator, a setup wizard gets you started, the Radio panel works with a screen reader, and transmit turns itself off if the page goes away.**
+
+**Check this after you update.** IWC now takes WSJT-X packets and rigctld connections from this PC only. If WSJT-X or your logger runs on another PC, tick **WSJT-X runs on another PC** in **Settings > Application Setup** and restart IWC, and tick **Allow WSJT-X and loggers on another PC** in **Settings > Programs & Spots**. If you chose an address in **Network Interface**, set it again: it was ignored before, it works now, and this version resets it once to all networks.
+
+**Safety and security** ([manual](https://mm5agm.co.uk/Icom_Web_Control/))
+
+- If you key the radio from a web page and the page closes, the browser crashes or the network drops, IWC drops back to receive within about 10 seconds. After 10 minutes keyed it drops back however it was keyed.
+- You can set a password for IWC's web pages. It is off until you set one, and the PC running IWC never asks.
+- The command lines IWC starts for other programs can be changed only from the PC running IWC.
+
+**Loggers, with no COM port splitter**
+
+- **[Ham Radio Deluxe Logbook](https://mm5agm.co.uk/Icom_Web_Control/how-to/hrd-logbook.html)** shows the frequency and mode, and a spot clicked in it tunes the radio.
+- **[N3FJP Amateur Contact Log](https://mm5agm.co.uk/Icom_Web_Control/how-to/n3fjp.html)** follows the radio, gets the call of a spot you click in IWC, and logs your WSJT-X QSOs.
+- **[DXKeeper and SpotCollector](https://mm5agm.co.uk/Icom_Web_Control/how-to/dxlab.html)** follow the radio, with IWC standing in for DXLab Commander, and a clicked spot fills in DXKeeper's Capture window.
+- **[Log4OM](https://mm5agm.co.uk/Icom_Web_Control/how-to/log4om.html)** gets the call when you click a spot.
+- **Logger buttons** open N1MM Logger+, DXLab, HRD Logbook or N3FJP from IWC, and show whether each is running.
+- All of them are off until you turn them on. The HRD, N3FJP and DXLab links carry frequency and mode only, so nothing those programs send can make the radio transmit. They came from Yaesu Web Control, where Rick W2JAZ suggested and tested them. If you use one with an Icom, please say on GitHub how it goes.
+
+**New pages**
+
+- **[Rotator](https://mm5agm.co.uk/Icom_Web_Control/how-to/rotator.html):** turns the beam through a Yaesu GS-232A/B controller, or a box that copies one. Type a bearing or a callsign, or click a station on the Spot Map. It turns only when you ask.
+- **[Propagation](https://mm5agm.co.uk/Icom_Web_Control/reference/propagation.html)** and **[Callsign Lookup](https://mm5agm.co.uk/Icom_Web_Control/reference/callsign-lookup.html):** both open as panels on the Spot Map.
+- **[QSO Recorder](https://mm5agm.co.uk/Icom_Web_Control/reference/qso-recorder.html):** records what the radio receives to .wav files on this PC.
+- **[Voice Keyer](https://mm5agm.co.uk/Icom_Web_Control/how-to/voice-keyer.html):** one page for messages kept on this computer and messages kept in the radio. It now finds the Icom's own sound device, even with another radio on the desk.
+
+**Getting started**
+
+- A **setup wizard** asks for the radio, port, baud rate and band plan one at a time, tests the connection, then offers tick boxes for FT8, DX spots, a logger, CW, voice control and the rotator. It is the first tab in **Settings**, and Settings itself is now split into tabs.
+- A new **[user manual](https://mm5agm.co.uk/Icom_Web_Control/)** with a search box and numbered pictures of the main screens. **User Manual** in IWC opens it from your own PC, with no internet needed.
+- When the radio isn't connected, IWC says why, and connects as soon as the port is free.
+
+**Accessibility**
+
+- **[Screen readers](https://mm5agm.co.uk/Icom_Web_Control/how-to/screen-readers.html)** now work on the Radio panel and the RTTY Contest page as well as Classic, and the dial and knobs work from the keyboard.
+- **[Voice Setup](https://mm5agm.co.uk/Icom_Web_Control/how-to/voice-control.html)** tests each voice word with your own voice, on tiles as big as you need. Every mode can be said, and 2 m and 70 cm on radios that have them.
+
+**Radio page**
+
+- **TX**, **ATU** and **TUNE** keys. TUNE transmits, so it takes two presses.
+- Changing to CW or RTTY opens that window, and changing away closes it. One press of a lit window key closes everything it opened.
+- More spot callsigns, in rows, so they no longer cover each other. The scope draws correctly in Fixed and Scroll mode.
+
+**Spots and WSJT-X**
+
+- Clicking a spot sets the mode the spot gives, and Region 2 has the US CW segments.
+- You can chase CW or SSB with WSJT-X still open: the radio no longer jumps back to FT8 or to a data mode.
+- IWC stays open while WSJT-X or a logger is connected, as Paul VK2AHB found it didn't.
+- WSJT-X built on Hamlib 4.7 no longer stalls for 20 seconds on a mode change.
+- The DX cluster can log in to clusters that need a password.
+
+**Your radio**
+
+- **Save radio menu to file** saves the front panel settings on the IC-7300, IC-7100 and IC-9700 as well as the IC-7300MK2. The menu itself is still saved only on the IC-7300MK2.
+- On an original IC-7300 with no scope, IWC says when the radio's **CI-V USB Port** setting is the reason.
+
+**Other changes**
+
+- Saved backups are listed in Settings with **Import this one** beside each.
+- On Mac, Linux and Raspberry Pi, Settings accepts `/dev` serial ports.
+- The CW Paddle port list is no longer empty, SWR past the end of the meter shows **▲**, and closing IWC no longer shows "A task was canceled".
+
+---
+
+### v1.7.1-pre23 (2026-12-11)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+DXKeeper and SpotCollector follow the radio, a clicked spot fills in DXKeeper and N3FJP, and buttons that open your logger. Everything in v1.7.1-pre22 is included. *All ported from Yaesu Web Control.*
+
+- **DXKeeper and SpotCollector follow the radio.** They get the radio's frequency and mode from DXLab Commander, which needs the radio's CI-V port, and IWC already has it. IWC can now stand in for Commander, so DXKeeper's Capture window fills in the frequency and mode, and clicking a spot in SpotCollector tunes the radio. Off unless you turn on **Stand in for DXLab Commander** in **Settings, DXLab**. Don't start the real Commander at the same time: untick it in the DXLab Launcher. Windows only. Frequency and mode only: anything DXLab sends that would transmit is refused and written to the log. Tested here with DXKeeper 18.7.7, SpotCollector 10.4.3 and an IC-7300. See [Use DXLab](https://mm5agm.co.uk/Icom_Web_Control/how-to/dxlab/) in the manual.
+- **A clicked spot goes into DXKeeper's Capture window**, with the callsign, frequency and mode, the way SpotCollector does it. Untick **Send a clicked spot's call to DXKeeper** if you don't want it.
+- **A clicked spot's call goes into N3FJP's Call box**, and N3FJP looks it up. IWC never presses Enter in N3FJP, so nothing gets logged by mistake. Untick **Send a clicked spot's call to N3FJP** in **Settings, N3FJP Amateur Contact Log** if you don't want it.
+- **Open your logger from IWC.** In **Application Setup**, **Logger Buttons** has a box each for **N1MM Logger+**, **DXLab**, **HRD Logbook** and **N3FJP ACL**. Tick **Show** and the logger gets a button at the top of Home and a lamp key in the top row of the Radio page. A button is green when the logger is running, red when it isn't, and grey when IWC can't find it at the command line given. All four are off until you tick them.
+
+If you use DXLab or N3FJP, please say on GitHub how it goes, and send the log if something doesn't work.
+
+---
+
+### v1.7.1-pre22 (2026-12-11)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+Two fixes found in Yaesu Web Control by Rick W2JAZ, which IWC had too. Everything in v1.7.1-pre21 is included.
+
+- **N3FJP Amateur Contact Log now shows the frequency and mode.** IWC was telling ACL about the radio in a way ACL only acts on when its own rig interface is on. Beside IWC that interface is off, because IWC holds the radio's port. IWC now asks ACL whether it has a rig interface. If it hasn't, IWC sets ACL's band, mode and frequency boxes directly. IWC never presses Enter in ACL, so nothing gets logged by mistake. The log says which way IWC is talking to ACL.
+- **Spot callsigns on the Radio page.** The Radio page kept only the 40 newest spots from all bands, so on a busy cluster a spot on your band could drop off within minutes while the Classic page still showed it. The Radio page now keeps 500, as Classic does. Spots close together used to be drawn over each other; now each callsign goes in the first row where it fits, with up to 8 rows on a tall spectrum. The spectrum pop-out works the same way.
+
+If you use N3FJP, please say on GitHub whether the band, mode and frequency now follow the radio.
+
+---
+
+### v1.7.1-pre21 (2026-12-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+Ham Radio Deluxe Logbook and N3FJP Amateur Contact Log, for testing. Everything in v1.7.1-pre20 is included.
+
+- **Ham Radio Deluxe Logbook.** HRD Logbook gets the radio from HRD Rig Control, which needs the radio's CI-V port, and IWC already has it. IWC can now answer on Rig Control's port (7809) instead, so Logbook shows the frequency and mode and a clicked spot tunes the radio. Off unless you tick it in **Settings, Ham Radio Deluxe Logbook**, or on the setup wizard's logging page. Frequency and mode only: the port never transmits and presses no buttons. Anything else HRD asks for is written to the log. See [Use Ham Radio Deluxe Logbook](https://mm5agm.co.uk/Icom_Web_Control/how-to/hrd-logbook/) in the manual. *Ported from Yaesu Web Control.*
+- **N3FJP Amateur Contact Log.** IWC connects to ACL's TCP API (port 1100) and tells it VFO A's frequency and mode, so ACL shows them without its own rig interface. A spot click or a frequency typed in ACL tunes the radio. Each QSO you log in WSJT-X goes into ACL's log too; untick **Send WSJT-X QSOs to N3FJP** if JTAlert or GridTracker already logs them. Off unless you tick **Connect to N3FJP** in **Settings, N3FJP Amateur Contact Log**, or on the setup wizard's logging page. Nothing from ACL can transmit. See [Use N3FJP Amateur Contact Log](https://mm5agm.co.uk/Icom_Web_Control/how-to/n3fjp/) in the manual. *Ported from Yaesu Web Control.*
+- **Keyboard shortcuts:** with the **?** shortcut list open, the TX key still reaches the page, so it can always switch transmit off.
+
+If you use HRD Logbook or N3FJP, please say on GitHub how it goes, and send the log if something doesn't work.
+
+---
+
+### v1.7.1-pre20 (2026-12-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+Screen readers on the Radio panel and the RTTY Contest page. Everything in v1.7.1-pre19 is included.
+
+- **Screen readers on the Radio panel.** The Radio panel now works with a screen reader such as NVDA, JAWS or Narrator, as the Classic page already does. Each VFO is read as one item, for example "MAIN, 14.075 megahertz, upper sideband", and the S meter is read too. The dial, clarifier and turnable knobs work from the keyboard: the arrow keys move one step, Page Up and Page Down move ten, and Shift turns the outer ring of a double knob. Keys, band buttons and mode buttons say whether they are on. The screen reader tells you when the frequency changes (once the dial stops), when the mode changes, when the radio goes into transmit and back to receive (not in CW, as on the Classic page), when you select the other receiver, when split goes on or off, and when you tune out of band. *Shared with Yaesu Web Control.*
+- **Screen readers on the RTTY Contest page.** The main page reads out the frequency, the mode, transmit, and changes of receiver tab, and its tabs and band keys say whether they are on. Parts you open in their own windows stay quiet, so you don't hear everything twice.
+- **Frequency keypad.** The on-screen frequency keypad gains a **.** key (the digits typed before it are megahertz) and a **000** key that zeroes the last three digits, as in Yaesu Web Control.
+
+If you use a screen reader, please say on GitHub what works and what doesn't.
+
+---
+
+### v1.7.1-pre19 (2026-12-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+A TX key on the Radio page. Everything in v1.7.1-pre18 is included.
+
+- **TX key on the Radio page.** The Radio page now has a **TX** key, the same as the TX button on the Classic page: press it to transmit, press it again to go back to receive. It glows red while the radio transmits, whatever keyed it. In FM or AM it sends a steady carrier, for tuning an amplifier or an external tuner into a dummy load. In CW the radio goes into transmit but waits for your key, so no power comes out. Like every other way of keying from a web page, IWC drops back to receive if the page closes or loses its connection for 8 seconds, and after 10 minutes. It isn't there on a radio IWC is still testing. Tested on a dummy load with the IC-7300MK2. *Ported from Yaesu Web Control.*
+- **Quieter log.** Each WSJT-X packet is no longer written to the log as a warning, so the log file stays small while WSJT-X runs.
+
+---
+
+### v1.7.1-pre18 (2026-12-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+Safety and security. Everything in v1.7.1-pre17 is included.
+
+- **Transmit turns itself off.** If you key the radio from a web page and the page closes, the browser crashes or the network drops, IWC drops back to receive within about 10 seconds. A normal TX click stays keyed while the page is open, up to 10 minutes. After 10 minutes keyed, IWC drops back to receive however it was keyed, voice commands included. *Ported from Yaesu Web Control.*
+- **WSJT-X packets from this PC only.** IWC now ignores WSJT-X packets sent from other computers on your network. If WSJT-X runs on a different PC, tick **WSJT-X runs on another PC** in Settings → Application Setup → WSJT-X UDP Settings, then restart IWC. *Ported from Yaesu Web Control.*
+- **Only this PC can change what IWC runs.** The command lines IWC starts for other programs can now be changed only from a browser on the PC running IWC. *Ported from Yaesu Web Control.*
+- **The user manual starts with "Your safety comes first"**: a short box on the first page listing what IWC does to keep you and your radio safe.
+
+---
+
+### v1.7.1-pre17 (2026-12-09)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **DX cluster password.** Settings → DX Cluster has a **Password** box, for clusters that ask for one after your callsign. Leave it blank if yours doesn't. IWC sends it after the callsign, and **Test cluster connection** sends it too. Once saved, the box stays empty and shows **Saved**: leave it blank to keep the password, type a new one to replace it, or tick **Clear saved password**. It is kept in its own file, never in settings exports, backups or logs. Cluster logins aren't encrypted, so don't reuse a password from anywhere else. *Ported from Yaesu Web Control.*
+
+---
+
+### v1.7.1-pre16 (2026-12-09)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **A new user manual.** The manual is now a small website in four parts: Getting started, How-to, Reference and Explanation, with a **Search** box on every page. **User Manual** in IWC opens it from your own PC, so it works with no internet. The same manual is online at [mm5agm.co.uk/Icom_Web_Control](https://mm5agm.co.uk/Icom_Web_Control/). Old links to the manual still go to the right section. The Radio panel, the Classic page and the Experimental UI each have a picture with numbered labels, and a list saying what every number does. *Ported from Yaesu Web Control.*
+- **Web page password (optional).** In Settings → Network → Web Server, under Network Interface, you can now set a password for IWC's web pages. It is off until you set one. With a password set, each phone, tablet or other PC signs in once and stays signed in. The PC running IWC never asks. Scripts and other programs can use an API key instead. *Ported from Yaesu Web Control.*
+- **Network Interface now works.** Settings → Network → Web Server → **Network Interface** was saved but ignored, so IWC always listened on every network. It now does what it says: **localhost** means this PC only. If the address you chose isn't on the PC any more, IWC uses localhost for that run and notes it in the log. To make sure nobody is locked out by a value saved long ago, this version resets a saved address to the default (all networks) once.
+- **rigctld now listens to this PC only.** WSJT-X, loggers and other programs on the same PC work as before. If yours run on a different PC, tick **Allow WSJT-X and loggers on another PC** in Settings → Programs & Spots → WSJT-X and loggers (rigctld). *Ported from Yaesu Web Control.*
+- **CW Paddle:** the key-port list was always empty. It now lists your COM ports again.
+- **SWR off scale:** when the SWR is past the end of the meter, the reading shows **▲**, and screen readers say "off scale".
+- **Setup wizard:** the WSJT-X and logger pages say plainly that IWC doesn't install those programs; you install them yourself. *Ported from Yaesu Web Control.*
+- **SECURITY.md** says how to report a security problem privately.
+
+---
+
+### v1.7.1-pre15 (2026-12-09)
+
+> **Testers urgently needed.** If you have an **IC-7300** (the original), an **IC-7100** or an **IC-9700**, please try this one. Press **Save radio menu to file** in Settings → Radio Menu, then load that file back, and tell us on [GitHub Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) whether everything read and loaded. It has only been tried on an IC-7300MK2.
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Front panel save on every Icom.** Settings → Radio Menu → **Save radio menu to file** now works on the IC-7300, IC-7100 and IC-9700 as well as the IC-7300MK2. On those three it saves the front panel settings: RF GAIN, SQL, AGC, PREAMP, ATT, NB, NR, the notches, RF POWER, MIC GAIN, COMP, MONITOR, VOX GAIN, KEY SPEED, CW PITCH, BK-IN and so on. Load puts them back. The reminder to save, and the check when you close IWC, now work on those radios too. Each radio gets its own PREAMP and ATT settings from its CI-V manual (12 dB ATT on the IC-7100; 10 dB ATT and the external preamp on the IC-9700). The menu itself is still saved only on the IC-7300MK2. Saving only reads the radio; nothing that transmits is ever sent. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre15/USER_MANUAL.md#radio-menu))
+
+---
+
+### v1.7.1-pre14 (2026-12-09)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Import this one.** Settings → Backup & Restore now lists the backups in the `Backups` folder, newest first, with the date and size, and an **Import this one** key beside each. No more hunting for the folder in a file picker. **Import from another file…** is still there for a zip kept somewhere else. *Ported from Yaesu Web Control.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre14/USER_MANUAL.md#66-backup--restore))
+- **Says why the radio isn't connected.** If another program (WSJT-X, a logger, HRD) has the radio's COM port, IWC now says plainly that the port *is in use by another program*, instead of "may be in use". A port that isn't there and a radio that isn't answering get their own messages too. IWC keeps trying every 3 seconds and connects as soon as the port is free, and the message now shows on the **Radio** page as well as the main page. Each reason goes in the log once, not every 3 seconds. *Ported from Yaesu Web Control.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre14/USER_MANUAL.md#142-common-problems))
+
+---
+
+### v1.7.1-pre13 (2026-12-08)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Chase CW and SSB with WSJT-X open.** Tuning away from FT8 (a spot click, a band button, the knob) no longer jumps back: IWC copies WSJT-X's frequency to the radio only when you change it in WSJT-X. And WSJT-X no longer turns the radio to a data mode behind you: when the radio is more than 5 kHz from where WSJT-X last tuned it, IWC keeps your mode, and the log says so. No need to close WSJT-X or set its Mode to None. *Ported from Yaesu Web Control, where Rick W2JAZ reported it.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre13/USER_MANUAL.md#91-wsjt-x))
+- **Rotator problems in the log.** The log now says when the rotator controller stops answering or its COM port can't be opened, and when it comes back. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre13/USER_MANUAL.md#911-rotator))
+
+---
+
+### v1.7.1-pre12 (2026-12-08)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **WSJT-X with Hamlib 4.7: no more 20-second stall.** WSJT-X built on Hamlib 4.7 asks rigctld (port 4532) about the radio's lock around each mode change. IWC now answers at once, where WSJT-X used to wait 20 seconds. IWC also tells rigctld programs that it can set the data modes (PKTUSB, PKTLSB, PKTFM), and it answers `chk_vfo` the way Hamlib's own rigctld does. Nothing new transmits. *Ported from krisfail's fix for Yaesu Web Control.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre12/USER_MANUAL.md#91-wsjt-x))
+
+**Fix:** closing Icom Web Control could show "Startup Error: A task was canceled". The voice keyer now always releases the radio on close, and a problem while closing is only logged.
+
+---
+
+### v1.7.1-pre11 (2026-12-08)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Stays open for WSJT-X.** IWC no longer closes itself 30 seconds after the last browser tab goes while WSJT-X, JS8Call, Log4OM or another program is connected through rigctld (port 4532). It closes about 30 seconds after the last of them disconnects. *As Paul VK2AHB found, when WSJT-X lost the radio in the middle of a WSPR session.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre11/USER_MANUAL.md#4-starting-the-application))
+- **Radio panel: one press closes a group.** On the Radio panel, a key under the meter stays lit while anything it opened is showing, torn-off parts included. Press it then and they all close together; press it again and they all come back as you left them. A window opened in a browser window of its own with **⇱** stays open. *As Rick W2JAZ asked for Yaesu Web Control.* ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre11/USER_MANUAL.md#520-radio-panel))
+
+---
+
+### v1.7.1-pre10 (2026-12-07)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Setup wizard: old errors clear.** An error from pressing **Next** (a DX cluster or logger page that couldn't be saved, say) now goes as soon as you change a field, the callsign or the grid square, instead of staying under choices that have put it right. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre10/USER_MANUAL.md#31-setup-wizard))
+
+---
+
+### v1.7.1-pre9 (2026-12-07)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Setup wizard: About you and tick boxes.** After the band plan, **About you** asks your callsign and grid square, both optional. The DX cluster logs in with the callsign; the Spot Map, Callsign Lookup and Rotator pages use the grid square. Then **What else do you want to use?** has tick boxes for FT8 with WSJT-X, DX spots, a logging program (Log4OM, N1MM Logger+), CW, voice control and the rotator. Each ticked one gets a short page: DX spots and the logger save their settings there; the others explain what to do and link to the right page and manual section. Tick nothing and the wizard finishes as before. Nothing in the wizard transmits or turns the rotator. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre9/USER_MANUAL.md#31-setup-wizard))
+
+---
+
+### v1.7.1-pre8 (2026-12-07)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **The setup wizard is easy to find.** A green **Setup wizard** tab is the first thing in the tab row on **Settings**, and the tray icon has a **Setup wizard** item. When IWC can't reach the radio (no port chosen, the wrong port, or a port error), the message over the page offers **Run the setup wizard** beside **Open Settings**. The wizard asks for the radio, port, baud rate and band plan one at a time and tests the connection. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre8/USER_MANUAL.md#31-setup-wizard))
+
+---
+
+### v1.7.1-pre7 (2026-12-07)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **DX spot click: the right mode.** A spot that says its mode (CW, SSB, FT8, RTTY and so on, in the mode column or the comment) now sets that mode when you click it, in the DX Spots list and the DX Spots window. SSB means LSB below 10 MHz (USB on 60 m) and USB above. With no mode in the spot, the band plan picks it as before, and Region 2 now has CW on the US CW-only segments: 7.100-7.125, 14.099-14.150, 21.149-21.200 and 28.190-28.300 MHz. The Radio and Spectrum pop-out windows now use your band plan region too. Reported by Rick W2JAZ. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre7/USER_MANUAL.md#517-dx-spots-list))
+
+---
+
+### v1.7.1-pre6 (2026-12-06)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Log4OM: click a spot, and its call goes into Log4OM.** Switch on **Send a clicked spot's call to Log4OM** in **Settings, Programs, Log4OM** (off by default; `127.0.0.1`, port `2241`), and tick **Enable remote control** in Log4OM (Connections, Remote Control tab). Clicking a spot in DX Spots, on the spectrum or waterfall, or a callsign in the CW Reader tunes the radio and puts the call in Log4OM's callsign box. Log4OM already follows the frequency and mode through rigctld. Asked for by Rick W2JAZ. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre6/USER_MANUAL.md#93-log4om))
+- **Rotator: turn the beam when I call a station.** A new tick box in **Settings, Rotator**, off by default. When it's ticked, calling a station from the Spot Map turns the beam to its short-path heading. A single click never turns it. The rotator has now been tested on a real one: Rick W2JAZ's Yaesu G-800DXA. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre6/USER_MANUAL.md#911-rotator))
+- **Radio view: ATU and TUNE keys.** **ATU** puts the tuner in line or through; it doesn't transmit. **TUNE** transmits a carrier, so it takes two presses: the first lights it red with AGAIN for 4 seconds. Asked for on Discussion #51. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre6/USER_MANUAL.md#520-radio-panel))
+- **Radio view: the scope in Fixed and Scroll mode** now shows the radio's range where it is (caption SCOPE FIX), instead of centring on the dial and drawing past the fixed edge as a flat line.
+
+---
+
+### v1.7.1-pre5 (2026-12-05)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Voice Keyer: one page, two places to keep messages.** The PC Voice Keyer and the radio's Voice Keyer are now one **Voice Keyer** page. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre5/USER_MANUAL.md#22-voice-keyer))
+  - A switch at the top, **Messages kept in**, chooses **This computer** or **The radio (T1–T8)**. It opens on This computer and remembers your choice.
+  - **This computer:** messages recorded in IWC and kept as .wav files on the shack PC. IWC keys the radio and plays them over its USB audio.
+  - **The radio:** the messages in the radio's own Voice TX memories, played from the radio.
+  - Open it with **Voice Keyer** in the Classic top bar, or **Menu → Voice → Voice Keyer** in the other views. The old PC Voice Keyer address opens the new page.
+- **Voice Keyer: plays to the Icom's own sound device.** **Play to (the radio)** now finds the sound device inside the Icom by its USB connection. Before, it picked the first USB AUDIO CODEC it saw, which on a desk with a Yaesu as well could be the Yaesu's sound card, so the Icom transmitted with no sound.
+- **Rotator in Settings.** The rotator's COM port and baud rate move to a new **Rotator** tab in Settings. In the Menu, Rotator moves to Setup. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre5/USER_MANUAL.md#911-rotator))
+- **Settings in tabs.** Settings is split into tabs, like YWC: Overview, Radio, Spectrum, Programs & Spots, CW & RTTY, Voice & Accessibility, Rotator, Network, Backup and All settings.
+- **Spot Map: Propagation and Lookup panels.** Propagation and Callsign Lookup open in panels over the Spot Map that you can drag, resize or pop out to their own window. They leave the Menu and the Classic nav bar. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre5/USER_MANUAL.md#96-spot-map-psk-reporter))
+  - Right-click a station on the map, in the list or in Best DX to look it up.
+  - The waiting notice says why spots can take a few minutes, and Propagation shows its figures in a table.
+  - Keys and clicks in the Colours box and the panels no longer reach the map, and Colours always lists all six colours.
+
+---
+
+### v1.7.1-pre4 (2026-12-03)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Rotator control (testers wanted).** A new **Rotator** page shows where the beam points and turns it, through a Yaesu GS-232A/B rotator controller on a COM port, or a box that copies one (ERC and others). ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#911-rotator))
+  - Choose the controller's COM port under **Setup**. Saving only reads the heading: **the rotator turns only when you press a Turn button**. STOP, or Esc, stops it at once.
+  - Type a bearing or a callsign; short path and long path buttons for a callsign.
+  - Once it is set up, the Callsign Lookup page gets **Turn rotator** buttons, each DX spot gets a compass button, and on the **Spot Map** a click on a station, or on any empty part of the map, gives **Turn rotator** and **Long path** buttons for that heading.
+  - The Spot Map's hover text now shows the beam heading to each station, short and long path, with or without a rotator, and a click no longer has to be exactly on the dot.
+  - It has been tested with a simulated controller, not yet with a real rotator. Please report how it goes on your rotator.
+- **Propagation page.** Solar and band-condition figures from N0NBH's free feed at hamqsl.com, each with a few words on what it means. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#98-propagation))
+- **Callsign Lookup page.** Type a callsign for its country, distance and beam heading, with no account needed. With a QRZ or HamQTH login it adds the name, grid and QTH. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#99-callsign-lookup))
+- **QSO Recorder.** Records what the radio receives to .wav files on this PC. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#910-qso-recorder))
+- **Setup wizard.** The first time IWC starts on a computer it opens a wizard that asks one question at a time: radio, port, baud rate, a connection test (nothing is transmitted) and band plan. Run it again from the link at the top of **Settings → Radio Connection**. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#31-setup-wizard))
+- **N1MM Logger+: a clicked call stays on top.** When you click a call in the CW Reader, other spots close by no longer push it off N1MM's band map while the radio stays on that frequency. The Settings help now says **Edit Favorites**. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#97-n1mm-logger-click-a-call-and-n1mm-has-it))
+- **Voice Setup link.** Right-click the Radio panel's **VOICE** key for the command list, with a link to Voice Setup at the top. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#178-voice-setup-test-your-words))
+- **Mac, Linux and Pi: Settings accepts /dev serial ports.** Saving Settings no longer refuses `/dev/cu.*` and `/dev/ttyUSB*` ports. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/v1.7.1-pre4/USER_MANUAL.md#24-mac-linux-and-pi-the-usb-lines))
+
+---
+
+### v1.7.1-pre3 (2026-12-03)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Radio page: the mode opens the CW and RTTY windows.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#520-radio-panel))
+  - Changing to CW or CW-R opens the CW window; changing to RTTY or RTTY-R opens the RTTY window.
+  - Changing to any other mode closes that window again, so pressing USB while the RTTY window is open closes it and changes the mode.
+  - It follows the radio's own mode, so the radio's mode key and voice control do the same.
+- **Front panel reminder in plain words.** The reminder when you exit now says *Squelch changed from 47% to 31%* rather than *SQL*, and the same for every setting: *Automatic gain control*, *Noise blanker*, *Speech compressor*, *Break-in* and so on. Saved files are unchanged. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#radio-menu))
+- **Radio page: the SCOPE light says it's a light.** Its hover text now says it shows whether the band scope is running, and that the scope's on / off switch is on the Classic page.
+
+---
+
+### v1.7.1-pre2 (2026-12-02)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Voice Setup: test every voice word with your own voice.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#178-voice-setup-test-your-words))
+  - A new page, opened from **Settings → Voice Control → Open Voice Setup**. Every word voice control listens for is a big tile: tap it, say the word, and it goes green if IWC heard it, or red with what it heard instead.
+  - **Test this page** goes through a page of tiles by itself, for switch and eye-gaze users. **Grid size** makes the tiles as big as you need. **Hear tries** plays back what the speech engine heard. **Not for me** takes out words you'll never say, so they can't be misheard.
+  - Nothing is sent to the radio from this page.
+- **Teach Windows your voice.** Settings and the manual now say how to run the Windows speech training. It takes about 15 minutes and makes a big difference, numbers in particular. ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#172-enabling-voice-control), step 7)
+- **Voice words.**
+  - Every mode in the mode list can be said: "mode ritty", "mode data lower", "mode c w lower" and so on. WFM ("wide f m") and DV ("d v") on the radios that have them.
+  - "two metres" and "seventy centimetres" on the IC-7100 and IC-9700. On a radio without them, IWC says the band isn't on this radio.
+  - Only whole MHz in the amateur bands can be said, so "fourteen" can no longer be heard as "forty". Say "zero", not "oh", after the point.
+  - A voice pack saved by an older version gets the new words when IWC loads it. Your own words are kept.
+- The voice phrase editor no longer warns about "off" being in more than one command.
+
+---
+
+### v1.7.1-pre1 (2026-12-02)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.0. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+- **Original IC-7300: IWC checks the CI-V USB Port setting.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#157-i-have-the-original-ic-7300-not-the-mkii--what-do-i-need-to-set-differently))
+  - Each time it connects to an original IC-7300, IWC reads the radio's **CI-V USB Port** setting. It only reads it: the radio doesn't let it be changed over CI-V.
+  - If the radio won't send the band scope and the setting is **Link to [REMOTE]**, the spectrum panel now says exactly that, instead of a list of things to check: set **Unlink from [REMOTE]** first, then **CI-V USB Baud Rate** to 115200, then 115200 in Settings.
+  - It can't help when the baud rates don't match at all, because then the radio doesn't answer anything.
+  - The MkII and the other radios aren't affected.
+- **Voice control: 2 m and 70 cm, and MHz digit by digit.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#17-voice-control))
+  - On radios that have them, such as the IC-9700, you can now say frequencies from 144 to 148 MHz and 430 to 450 MHz: "one four four", "one forty four" or "one hundred and forty four".
+  - Whole megahertz can be said digit by digit on any band: "tune to one four point zero seven four" works as well as "tune to fourteen point zero seven four".
+  - A voice pack saved by an older version gets the new words when IWC loads it. Your own words are kept.
+
+---
+
+### v1.7.0 (2026-12-01)
+
+> **A full release.** Download `Icom_Web_Control_Setup.exe` below and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.7.0 pre-releases, whose notes are below this entry. Like v1.6.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.
+
+**The headline is the IC-9700, a Spot Map for a second monitor, and N1MM Logger+.**
+
+- **IC-9700.** IWC controls the Main band, with the 2 m and 70 cm segments, and an owner has confirmed receive and transmit. User Manual, [§15.10](USER_MANUAL.md#1510-i-have-an-ic-9700-what-works-and-what-should-i-avoid).
+- **IC-7100** *(still being tested)*. It sends no band scope, so the spectrum panels stay empty. User Manual, [§15.9](USER_MANUAL.md#159-i-have-an-ic-7100-what-works-and-what-should-i-avoid).
+- **Spot Map.** Who hears you and who you hear, live from PSK Reporter, on a world map with a list, made for a second monitor. The grey line, a UTC clock, **Best DX** and a **Bands** panel. Stations you decode appear within seconds, straight from WSJT-X, coloured for what they are doing, and a double-click calls one. State borders and grid squares as you zoom in. Lines follow the great circle, and **Path** picks the **Short** or **Long** way round, as asked for by Paul. User Manual, [§9.6](USER_MANUAL.md#96-spot-map-psk-reporter).
+- **N1MM Logger+.** Click a call in the CW Reader and it goes to N1MM's band map as a spot (port 7373). Thanks to Rick W2JAZ. User Manual, [§9.7](USER_MANUAL.md#97-n1mm-logger-click-a-call-and-n1mm-has-it).
+- **Transmit alerts.** A large red box on every page when the SWR, or the ALC in the data modes, goes over your limit, whichever program is transmitting. IWC only reads the meters. User Manual, [§6.9](USER_MANUAL.md#69-transmit-alerts-high-swr-high-alc).
+- **The radio menu file saves the front panel too**, with a reminder to save when it changes. User Manual, [§6.6](USER_MANUAL.md#66-backup--restore).
+- **Out of band** now uses your own IARU region, not always Region 1.
+- **Radio panel and pages.** MOD IN on the Radio panel, a JS8Call launch button, a search box and an unsaved-changes bar in Settings, and a Diagnostics panel showing how busy the PC and IWC are. A new installation opens on Settings, so you choose the radio and its port first.
+- **Spectrum.** Refine settles the noise floor, the **Sharp** look is the default (Classic is still there), the passband shading follows Twin PBT, and RTTY Contest has **SPOTS** and **WF BRIGHT**.
+- **Mac, Linux and Raspberry Pi** *(test builds)*. A Mac app and a Docker image, radio control only. Off Windows, IWC won't open the radio port until you confirm the radio's USB lines are off. User Manual, [§2.2 to §2.4](USER_MANUAL.md#22-mac-test-build).
+- **Safety.** Voice commands that transmit need "confirm", and "key transmitter" is no longer a phrase. A voice dry run stays dry when you let go. IWC keeps sending "stop transmitting" until the radio answers.
+- **Fewer freezes and better reconnecting.** Several freezes are fixed: with the radio on, while the scope streams, and with a stuck USB driver. IWC reconnects by itself after losing the radio, no request queue builds up while the radio isn't answering, and the log says when the PC was busy or asleep. Faster start on a busy PC.
+- **rigctld and loggers.** Log4OM shows the frequency, one-letter commands and `dump_state` match Hamlib, IWC explains why fldigi won't connect, and tuning from JS8Call or WSJT-X no longer drops out.
+- **Fixed:** the version number and release date shown in IWC; launch buttons keep their names; span lists no longer show spans the radio refused.
+
+---
+
+### v1.7.0-pre35 (2026-11-29)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **N1MM Logger+: click a call in the CW Reader, and N1MM has it.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#97-n1mm-logger-click-a-call-and-n1mm-has-it))
+  - Turn it on in **Settings → N1MM Logger+**. In N1MM's **Telnet** window, **Clusters** tab, **Edit List**, add `127.0.0.1:7373`, as for CW Skimmer, and click **Connect**.
+  - Click a callsign in the CW Reader and it goes to N1MM as a spot on the radio's frequency and mode, into N1MM's band map. Double-click it there and N1MM puts it in the callsign box.
+  - N1MM's Telnet window holds one connection, so the spot feed passes on the DX cluster's spots too (a tick box turns that off).
+  - The calls are only clickable while the feed is on, and the feed never touches the radio.
+  - The same feature as Yaesu Web Control v2.5.6-pre53. Thanks to Rick W2JAZ, who found it missing in CQ WW CW.
+
+---
+
+### v1.7.0-pre34 (2026-11-28)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Spot Map: stations you decode appear within seconds.** ([manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#96-spot-map-psk-reporter))
+  - IWC takes every decode straight from WSJT-X (or WS, JTDX) over the UDP link, so a station you decode lands on the map a second or two after the period ends. Before, "I heard" waited for PSK Reporter, minutes later.
+  - The top bar shows **WSJT-X decodes:** and a count.
+- **Spot Map: what each station is doing.** A station you decoded is coloured by its last message for 2 minutes: yellow **CQ**, white **Calling you**, grey **In QSO**, turquoise **73 sent**. The list shows a tag too, so nothing depends on colour alone.
+  - **Colours** at the top changes the colour of any kind of spot. **Standard colours** puts them back.
+- **Spot Map: double-click a station to call it.** Double-click a station you decoded, on the map or in the list, and WSJT-X answers it, exactly as a double-click on its decode in WSJT-X would. WSJT-X may then transmit. A single click opens a popup with a **Call** button.
+  - WSJT-X needs **File → Settings → Reporting → Accept UDP requests** ticked. Plain WSJT-X only answers stations calling CQ or QRZ this way.
+- **Spot Map: states, provinces and grid squares.** Zoom in and state and province borders appear, with their abbreviations, then their names. **Grid** at the top shows the Maidenhead grid: FN, then FN31, then FN31pr as you zoom in.
+- **Spot Map fixes.** ([#198](https://github.com/mm5agm/Icom_Web_Control/pull/198))
+  - On a wide window, **World** now shows the whole world, south included.
+  - With no spots in the last 24 hours, a **No spots yet** notice says so, instead of an empty world.
+  - The Spot Map link opens **one** Spot Map window: clicking it again goes back to that window instead of opening another.
+- Changes from v1.7.0-pre1 to pre33 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre33-2026-11-28).
+
+### v1.7.0-pre33 (2026-11-28)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Spot Map: one whole world.** ([#196](https://github.com/mm5agm/Icom_Web_Control/pull/196), [manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#96-spot-map-psk-reporter))
+  - The map opens with exactly **one world across the window**, centred on you, and keeps it fitted when you resize the window or the right-hand side.
+  - The mouse wheel and the **+** and **−** buttons zoom in **small steps**, so you can get the view just right.
+  - Pan or zoom, and the page **opens on that view** next time.
+  - **World** at the top brings back the whole world.
+- Changes from v1.7.0-pre1 to pre32 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre32-2026-11-28).
+
+### v1.7.0-pre32 (2026-11-28)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Spot Map: clock, grey line and Best DX.** ([#194](https://github.com/mm5agm/Icom_Web_Control/pull/194), [manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#96-spot-map-psk-reporter))
+  - A **UTC clock** in the top bar.
+  - **The grey line:** the night side of the Earth is shaded on the map, with a thin yellow line where the sun is rising or setting, and a sun where it is overhead. It moves with the time. **Grey line** at the top hides or shows it.
+  - **Best DX** at the top of the right-hand side: your furthest station each way, the one that heard you and the one you heard, with band, time and distance. It follows **Last** and a band picked in the band panel. Click one to go to it on the map. **Best DX** at the top hides or shows it.
+- Changes from v1.7.0-pre1 to pre31 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre31-2026-11-28).
+
+### v1.7.0-pre31 (2026-11-28)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Spot Map: band panel.** A panel above the spot list shows, for each band, how many stations **heard you** (orange bar) and how many **you heard** (blue bar), over the **Last** time you picked. The busiest band stands out at a glance. ([#192](https://github.com/mm5agm/Icom_Web_Control/pull/192), [manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#96-spot-map-psk-reporter))
+  - A station heard on two bands counts on both, so the bands can add up to more than the totals at the top.
+  - **Click a band** to show only that band on the map, in the list and in the totals. Click it again, or **All bands**, to see every band.
+  - **Bands** at the top hides or shows the panel, and is remembered like **List**. Drag the bar beside the map to resize the right-hand side.
+- Changes from v1.7.0-pre1 to pre30 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre30-2026-11-27).
+
+### v1.7.0-pre30 (2026-11-27)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **The radio menu file now saves the front panel too.** **Save radio menu to file** (Settings, IC-7300MK2) also saves every front panel setting IWC can read except the volume (AF GAIN) and the frequency. That's 27 settings:
+  - receive: RF GAIN, SQL, AGC, PREAMP, ATT, IP+, NB, NR, the notches, TWIN PEAK;
+  - transmit: RF POWER, MIC GAIN, COMP, MONITOR, VOX GAIN, ANTI VOX;
+  - CW: KEY SPEED, CW PITCH, BK-IN, BK-IN DELAY.
+
+  AGC is saved for the mode you are in, and PREAMP, ATT and IP+ for the band you are on. A save never changes mode or band. After a save the page says how many front panel settings were saved, and names any the radio didn't answer. See [Radio Menu](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#radio-menu) in the manual. ([#188](https://github.com/mm5agm/Icom_Web_Control/pull/188), [#189](https://github.com/mm5agm/Icom_Web_Control/pull/189), [#190](https://github.com/mm5agm/Icom_Web_Control/pull/190))
+- **Loading a file.** Front panel settings are listed with the rest. Receive settings start ticked. Transmit and CW settings are marked TX and start unticked. AGC, PREAMP, ATT and IP+ load only when the radio is on the mode or band they were saved for. Files from an older IWC still load as before.
+- **Reminder to save.** When IWC starts, a banner asks you to save if:
+  - there is no saved file yet;
+  - the newest file is 30 days old;
+  - a front panel setting differs from it, for example *MONITOR LEVEL changed from 50% to 40%*.
+
+  **Save now** saves straight away. The tray's **Exit** offers to save first if a setting changed while IWC was running.
+- Changes from v1.7.0-pre1 to pre29 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre29-2026-11-27).
+
+---
+
+### v1.7.0-pre29 (2026-11-27)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Tune from JS8Call or WSJT-X no longer drops out straight away.** When a program keyed the radio through rigctld, IWC could answer its next "are you transmitting?" with a reading taken a split second before the key-up. The program took that as "not keyed" and released about 0.15 seconds later, so the Tune button went red with no power out. For a second after a program keys or releases the radio, IWC now ignores readings that disagree with what was asked. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51), [#186](https://github.com/mm5agm/Icom_Web_Control/pull/186))
+- **IWC keeps trying to take the radio off transmit.** If the radio doesn't answer "stop transmitting", IWC now keeps sending it until the radio answers, and sends it first when the connection comes back. Before, it tried once and gave up, and rigctld's three-minute safety timer was stopped as well. Now the timer keeps running until the radio is back on receive. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51), [#186](https://github.com/mm5agm/Icom_Web_Control/pull/186))
+- **New: Spot Map.** Who hears you and who you hear, on a world map and in a list, live from PSK Reporter. Made for a second monitor. Open it from **Menu → Receive → Spot Map**. See [Spot Map](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#96-spot-map-psk-reporter) in the manual. ([#185](https://github.com/mm5agm/Icom_Web_Control/pull/185))
+- Changes from v1.7.0-pre1 to pre28 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre28-2026-11-25).
+
+---
+
+### v1.7.0-pre28 (2026-11-25)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **IWC no longer freezes while the radio is on.** Each time the radio sent something, Windows set aside a worker thread to hand it to IWC, and those threads took turns, one at a time. When the radio sent faster than they could finish, they piled up. Over a few hours more than a thousand could be waiting, so web pages, the poll loop and rigctld clients such as JS8Call had no threads left, and IWC froze with the PC idle. Turning the radio off cleared it. IWC now reads the radio on one thread of its own, which never queues. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51), [#183](https://github.com/mm5agm/Icom_Web_Control/pull/183))
+- Changes from v1.7.0-pre1 to pre27 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre27-2026-11-24).
+
+---
+
+### v1.7.0-pre27 (2026-11-24)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **IWC starts faster on a busy PC.** IWC read its settings file from disk every time any part of it needed a setting, about twice a second and more while pages loaded, one read at a time. Some parts waited for the read to finish. On a PC already at full load those reads queued up, and IWC could take minutes to start and to open pages. IWC now keeps the settings in memory and reads the file again only when it changes. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51))
+- Changes from v1.7.0-pre1 to pre26 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre26-2026-11-24).
+
+---
+
+### v1.7.0-pre26 (2026-11-24)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **IWC no longer freezes while the scope is streaming.** Each burst of data from the radio started its own little job to read it. When several jobs started together, all but the first found nothing left to read and sat waiting half a second for bytes that never came. With the band scope sending fast, those waiting jobs piled up until IWC had none free for anything else: the spectrum and the controls stopped until the radio went quiet. Now only one job reads the radio at a time, and the others leave straight away. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51))
+- Changes from v1.7.0-pre1 to pre25 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre25-2026-11-23).
+
+### v1.7.0-pre25 (2026-11-23)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **A launch button can't lose its name.** On Application Setup, an empty Button Name box shows the default name in grey, so it looked filled in, and saving it gave a Home button with no text: a thin red line. An empty name now means the default (WSJT-X, JTAlert, Log4OM, GridTracker, Fldigi, JS8Call), and settings already saved that way are mended when IWC starts. (Found in YWC: [YWC #420](https://github.com/mm5agm/Yaesu_Web_Control/issues/420))
+- **The release date is the day the build was made.** About and Diagnostics showed a date set by hand (2026-11-05) on every pre-release since then.
+- Changes from v1.7.0-pre1 to pre24 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre24-2026-11-23).
+
+### v1.7.0-pre24 (2026-11-23)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **PC and IWC load on the Diagnostics page.** A new panel under Band scope delivery shows how busy the PC is, IWC's own share, and how long IWC's work waits for its turn to run, every 2 seconds. Underneath is a list of every freeze, busy spell and sleep since IWC started, the same lines pre23 added to the log. **If IWC froze or went slow, click Copy to clipboard and paste it into the GitHub issue or discussion**, so there's no need to find the log. See [Diagnostics](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#11-diagnostics) in the user manual. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51))
+- **A stuck USB serial driver can't freeze IWC.** Opening the radio's COM port used to hold IWC's lock on the port for as long as Windows took, with no time limit, and a driver that didn't answer could also tie up threads IWC needs for everything else. Now opening and closing the port each run on a thread of their own, and if the port hasn't opened within 3 seconds IWC gives up, says so in the log ("the USB serial driver isn't answering") and tries again later. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51))
+- Changes from v1.7.0-pre1 to pre23 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre23-2026-11-23).
+
+### v1.7.0-pre23 (2026-11-23)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **The log says why IWC froze.** In one log the Radio page froze for 17 minutes with no radio or USB errors at all: IWC itself wasn't getting time to run. IWC now checks every second, from a thread of its own, how long its work has to wait. When the wait passes 2 seconds the log says "thread pool is starved", with how busy the whole PC was, how much of that was IWC, and how many jobs were waiting. It says "running again" when it recovers, with how long it lasted. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51))
+- **The log says when the PC was busy or asleep.** "The PC has been busy" when the whole PC has been over 90% for 10 seconds, and "calm again" when it drops. "IWC didn't run at all for N s" when the PC was asleep or paused.
+- **The poll-loop watchdog runs on its own thread.** It used to stop reporting when IWC was starved, which is when it was needed. Its "Poll loop has made no progress" line now also gives the thread-pool figures.
+- Nothing else changes; this release only adds log lines. Changes from v1.7.0-pre1 to pre22 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre22-2026-11-22).
+
+### v1.7.0-pre22 (2026-11-22)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **High SWR alert.** When the SWR stays over your limit for 0.4 s while the radio is transmitting, a large red box appears at the top centre of every IWC page, pop-out windows included, with the reading in big numbers. It pulses while the reading is over the limit. After the transmission it stays, showing the peak and the time, until you click **Dismiss** or five minutes pass. Dismissing closes it in every tab. See [Transmit alerts](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#69-transmit-alerts-high-swr-high-alc) in the user manual. ([YWC Discussion #257](https://github.com/mm5agm/Yaesu_Web_Control/discussions/257))
+- **High ALC alert.** The same box for ALC, but only in the DATA modes (USB-D, LSB-D, FM-D, AM-D), where the audio comes from the PC and too much of it makes a wide signal. Not in RTTY, SSB or CW.
+- It works when N1MM, WSJT-X or any other program keys the radio, because IWC reads the meters itself. It only reads; it never transmits or changes the power. The log has a line when an alert starts and when it ends.
+- **Settings → Transmit alerts** switches each alert on or off and sets the limits: SWR 2.5 : 1 and ALC 50% to start with. The same alert as Yaesu Web Control v2.5.6-pre20.
+- Changes from v1.7.0-pre1 to pre21 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre21-2026-11-22).
+
+### v1.7.0-pre21 (2026-11-22)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Pages keep loading when the radio half-answers.** IWC talks to the radio one request at a time. When the radio was slow or answered only some requests, each one could hold the line for up to half a second, so requests from the browser and from rigctld programs queued behind each other. A browser opens only a few connections to one address, so a long enough queue left pages that wouldn't load at all. Now a request from the browser or rigctld waits at most 1.5 seconds for its turn. If it can't get one, it's treated as a radio that didn't answer. Only IWC's own radio poll still waits as long as it takes. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51))
+- **No queue while the radio isn't answering.** When the radio's last 4 requests went unanswered and it has sent nothing for 2 seconds, requests from the browser and rigctld get "no reply" straight away, without queueing. IWC's radio poll keeps asking, and the first answer lets everything through again. Switching the radio on from the page still works, because that request is always sent. The log says "The radio hasn't answered" when this starts and "answering again" when it ends.
+- **The log shows the queue.** When a request waits a second or more for the radio, or gives up, the log says "Slow bus" with how many were waiting and the longest wait, at most once every 10 seconds. This shows whether a slow page was waiting for the radio.
+- Changes from v1.7.0-pre1 to pre20 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre20-2026-11-22).
+
+### v1.7.0-pre20 (2026-11-22)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Log4OM shows the radio's frequency.** Log4OM's CAT Status stayed OFFLINE with IWC's rigctld, so it never showed the radio's frequency. Log4OM asks in Hamlib's extended format: `;V ?` once, then `+\get_vfo_info` for VFO A and VFO B every 0.6 s. IWC answered all of them with an error, so Log4OM stopped asking. IWC now answers the extended format exactly as Hamlib's own rigctld does, and takes the VFO off the front of commands when the program uses VFO mode, as Log4OM does. Log4OM shows the frequency and mode and can tune VFO A. A command aimed at VFO B is refused rather than applied to A. The same fix as Yaesu Web Control v2.5.6-pre19. See [Log4OM](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#93-log4om) in the user manual. ([#18](https://github.com/mm5agm/Icom_Web_Control/issues/18))
+- **rigctld's one-letter commands match Hamlib.** Some of IWC's one-letter rigctld commands meant something different from Hamlib's: `x`, `z`, `r` and `c` were split, split frequency, RIT and XIT here, and `s`, `S`, `i`, `I`, `j` and `J` were missing. Programs using Hamlib's NET rigctl send the Hamlib letters, so split and RIT commands from them failed. They now mean what they mean in Hamlib.
+- Changes from v1.7.0-pre1 to pre19 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre19-2026-11-21).
+
+### v1.7.0-pre19 (2026-11-21)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **IWC no longer freezes until you pull the USB cable.** On some PCs IWC could lock up, often just after changing the View: the page stopped answering, the radio stopped updating, and only unplugging the radio's USB cable brought it back. If the USB serial driver stopped taking data, one write to the radio held a lock that every page request and rigctld command waited on. Those waits used up all of IWC's worker threads. Now nothing waits on that lock, and a write the driver hasn't finished after 2 seconds is abandoned. IWC then shows the radio as disconnected and keeps answering, and the log says "CI-V write to COMx didn't finish". Found from Paul VK2AHB's logs.
+- **The log says where the radio poll got stuck.** "Poll loop has made no progress" now names the step: reading the meters, the RX controls, the scope stream and so on, not just "polling".
+- Changes from v1.7.0-pre1 to pre18 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre18-2026-11-20).
+
+### v1.7.0-pre18 (2026-11-20)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Segments on 2 m and 70 cm.** On the IC-9700 the Segment drop-down now works on 2 m and 70 cm. It offers CW, FT8, SSB and FM at your region's calling frequencies. Before, it showed "--" on those bands. Japan has CW and FM only for now. See [Band and Segment Selection](USER_MANUAL.md#59-band-and-segment-selection).
+- **Linux and Docker: `/dev/serial/by-id` ports work.** IWC turned a `/dev/serial/by-id/...` CI-V port away as "not present", because Linux's port list only has `ttyUSB` names. In Docker, with only the by-id path passed in, the list was empty. IWC now accepts any by-id path that exists, and the Settings port list shows them. Not yet tried on a real Linux radio.
+- Changes from v1.7.0-pre1 to pre17 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre17-2026-11-20).
+
+### v1.7.0-pre17 (2026-11-20)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **IWC says why fldigi won't connect.** If fldigi, or any program that uses Hamlib, has the radio's own model (IC-7300 and so on) as its Rig with `localhost:4532` as the device, it sends raw CI-V to IWC's rigctld port, gets no answer and hangs up after about 4 seconds with "not responding". IWC's log now says so and names the fix: choose **NET rigctl** as the Rig. Found from Paul VK2AHB's log. See "fldigi (or another program) says not responding" in section 14 of the [user manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#14-troubleshooting).
+- **rigctld follows Hamlib's layout exactly.** IWC's answer to Hamlib's `dump_state` was missing the ITU region line, so Hamlib read the radio's first receive range as the region and left it out of the radio's list. Programs connected anyway; now Hamlib sees the radio's full receive range. A command that arrives split across two network packets is now put back together instead of being misread.
+- **IWC no longer exits while a browser is still open.** With **Automatically exit when no browser is connected** on, IWC shut down 30 seconds after the last browser connection ended. That included a browser that was still open but went quiet for a while, for example while the PC stalled over a USB dropout. Now only a tab that is really closed starts the countdown. You can still quit at any time from the tray icon: right-click it and choose **Exit Icom Web Control**.
+- Changes from v1.7.0-pre1 to pre16 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre16-2026-11-19).
+
+### v1.7.0-pre16 (2026-11-19)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **The version number is right again.** v1.7.0-pre13, pre14 and pre15 all called themselves "pre12" on the About page, in the tray and in the log, and the update notice kept offering pre15 to people who already had it. The version now comes from the release itself, so it can't fall behind. Found by Paul VK2AHB.
+- Nothing else has changed since pre15. Changes from v1.7.0-pre1 to pre15 still need testing: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre15-2026-11-19).
+
+### v1.7.0-pre15 (2026-11-19)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **The passband shading follows Twin PBT.** On the Radio panel, the pop-out spectrum and the RTTY Contest page, the shaded passband now moves with the radio's Twin PBT. Turn both knobs the same way and it slides; turn them opposite ways and it narrows to the part you still hear. It follows the radio's own knobs as well as IWC's, within a couple of seconds, and the Radio panel's TWIN PBT knob now follows the radio's knobs too. Tested on an IC-7300MK2. See Twin PBT in section 5.7 of the [user manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#57-receiver-controls).
+- **RTTY Auto says when it ticks Rev.** When **Auto** finds a station sending with mark and space swapped and ticks **Rev**, it now says so in a sentence of its own, and suggests checking the Rev setting in your sending program if it's your own signal. When it unticks Rev, it says the station is sending the normal way round. Asked for by Bruce VK2RT in YWC.
+- Changes from v1.7.0-pre1 to pre14 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre14-2026-11-19).
+
+### v1.7.0-pre14 (2026-11-19)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **IWC now reconnects by itself after it loses the radio (#128).** When the radio stopped answering, IWC dropped the link and then got stuck closing the serial port. It never tried to reconnect, sat at 0% CPU with the display frozen, and took 10 seconds to exit. Now the port is closed in the background, and IWC tries to reconnect every 3 seconds until the radio answers again. The log says "Link dropped; trying to reconnect". If IWC ever stops making progress for 20 seconds, the log now says so and names the step it is stuck on. Tested by unplugging an IC-7300MK2's USB cable while IWC was running: IWC picked the radio up again a second after the cable went back in.
+- Changes from v1.7.0-pre1 to pre13 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre13-2026-11-18).
+
+### v1.7.0-pre13 (2026-11-18)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Spectrum: a Sharp look.** Pick how the spectrum is drawn. **Sharp**, now the default, draws it the way the audio waterfall does: a thin line with no smoothing, and a black, blue, yellow, red and white waterfall whose colours cover the same levels as the trace. On the Classic page it is **Look** beside Bright, for each VFO. On the Radio panel it is **Look** in each spectrum's SCOPE panel. The RTTY Contest page has a **SHARP** key on its scope row. **Classic** is the smoothed trace with a shaded area under it, still there to pick. **When to use Classic:** Sharp shows each signal crisply, and strong and medium signals stand out far more. Classic smooths the noise and keeps it nearly black, so the very faintest traces stand out a little better there. If you're hunting a weak DX station that could be in the noise, try Classic. Its smoothed trace is also calmer for watching SSB.
+- Changes from v1.7.0-pre1 to pre12 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre12-2026-11-17).
+
+### v1.7.0-pre12 (2026-11-17)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0
+
+- **Slow starts and "Waiting for data" until the radio was switched off and on (#128).** When IWC connects it tells the radio to send its scope picture to the PC, and it never told the radio to stop. After IWC was closed from Task Manager, the radio carried on sending until it was switched off. On a radio with **CI-V USB Port** set to **Link to [REMOTE]**, which ignores commands that arrive while it is sending, the next start lost most of its questions. Now IWC stops any scope data that is already flowing before it does anything else, and stops it when it closes. It doesn't transmit.
+- **The IC-9700 is no longer marked "under test" (#137).** An owner has confirmed receive and transmit on 2m and 70cm. IWC controls the Main band only. See section 15.10 of the [user manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#1510-i-have-an-ic-9700-what-works-and-what-should-i-avoid).
+- Changes from v1.7.0-pre1 to pre11 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre11-2026-11-16).
+
+### v1.7.0-pre11 (2026-11-16)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build. The Docker image and Mac apps are rebuilt with the same changes.
+
+- **MOD IN on the Radio panel (#144).** Choose where transmit audio comes from without going into the radio's menu. A press reads **DATA OFF MOD** (used in SSB, AM and FM) and **DATA MOD** (used in USB-D and LSB-D) from the radio and lists them; the one in use now says **(IN USE NOW)** and each current choice has a ✓. Pick MIC, USB, ACC, MIC,USB, MIC,ACC or LAN, and IWC sets it and reads it back to check. The source in use shows under the key. On the IC-7300MK2, the original IC-7300 (no LAN choice) and the IC-9700. It doesn't transmit. See section 5.20 of the [user manual](https://github.com/mm5agm/Icom_Web_Control/blob/develop/USER_MANUAL.md#520-radio-panel).
+- Changes from v1.7.0-pre1 to pre10 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre10-2026-11-16).
+
+### v1.7.0-pre10 (2026-11-16)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build. The Docker image and Mac apps are rebuilt with the same changes.
+
+- **Out of band in your own region, not Region 1 (#137).** IWC never read the **Band Plan / IARU Region** setting when deciding which band you're on, so it always used Region 1. Outside Region 1 that showed OOB on frequencies you're allowed: above 146 MHz on 2 m and outside 430–440 MHz on 70 cm in Region 2, or above 3.8 MHz on 80 m. The band buttons and Segment list now follow your region. Found by an IC-9700 owner in Region 2.
+- **pre9 called itself pre8.** The title bar, About page and logs of v1.7.0-pre9 said v1.7.0-pre8, although it was pre9. This one says pre10.
+- Changes from v1.7.0-pre1 to pre9 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre9-2026-11-15).
+
+### v1.7.0-pre9 (2026-11-15)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build. The Docker image and Mac apps are rebuilt with the same changes.
+
+- **IC-9700: transmit is allowed (#137).** An owner has confirmed receive works on a real IC-9700, so IWC now sends it TX, CW text and keyer memories, voice commands that transmit and DTR paddle keying, as it does an IC-7300. Transmit hasn't been tried on a real radio yet: the first time, use a dummy load or an antenna you know is good, start at low power, and check that the radio goes back to receive when you release TX. The IC-7100 still doesn't transmit. [§15.10](USER_MANUAL.md#1510-i-have-an-ic-9700-what-works-and-what-should-i-avoid)
+- **IC-9700: P.AMP is the internal preamp only (#137).** The radio reports both preamps in one value, and IWC was reading it as the IC-7300's P.AMP1 and P.AMP2. Now P.AMP shows and switches the internal preamp, and leaves an external preamp on or off as the radio has it.
+- **A JS8Call button.** In **Application Setup**, a sixth card, **Application 6**, starts JS8Call from the top bar and turns green while it's running. It's off until you tick **Show**. Asked for by Paul VK2AHB. [§9.5](USER_MANUAL.md#95-js8call)
+- **Settings says when changes aren't saved.** Change anything and a yellow bar at the bottom says so, with its own Save button. Leaving the page before saving asks first. [§6](USER_MANUAL.md#6-settings-page)
+- Changes from v1.7.0-pre1 to pre8 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre8-2026-11-14).
+
+### v1.7.0-pre8 (2026-11-14)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build. The Docker image and Mac apps are rebuilt with the same changes.
+
+- **IC-9700 support, under test (#137).** Choose **IC-9700 (under test)** in Settings. It is written from Icom's CI-V reference and has not been tried on a real radio, so please stay on receive. IWC works on the Main band only: when it connects it selects the Main band and the Main scope, and leaves the Sub band and satellite mode to the radio. The band buttons are 2m, 70cm and 23cm, and 23cm is in the band plans. The radio's own memories aren't read or written yet. On the radio, set **CI-V USB Port** to **Unlink from [REMOTE]** and **CI-V Baud Rate** to **115200**. [§15.10](USER_MANUAL.md#1510-i-have-an-ic-9700-what-works-and-what-should-i-avoid)
+- **RTTY Contest has a SPOTS button and WF BRIGHT.** SPOTS, beside DX SPOTS, opens IWC's DX Spots window. WF BRIGHT, in the scope row, brightens the waterfall only, from OFF to +60 dB in 6 dB steps, and is kept for each receiver with REF and RANGE. Both were asked for by Bruce VK2RT for YWC.
+- **A span list no longer shows a span the radio refused.** After you pick a span, the list goes back to the span the radio is actually sending.
+- **The update notice no longer ends with a line about notes "below"** that it doesn't show.
+- Changes from v1.7.0-pre1 to pre7 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v170-pre7-2026-11-12).
+
+### v1.7.0-pre7 (2026-11-12)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build. The Docker image and Mac apps are rebuilt with the same changes.
+
+- **Refine settles the scope's noise floor** so weak signals stand out. Each sweep the radio sends has a rough floor; Refine averages the last few, from **Raw** (as the radio sends them) to **5**. The default, **3**, follows a new signal in about two-thirds of a second, and **5** in about a second. Tuning doesn't smear the trace. On an IC-7300 MkII on 20m FT8, signals stood about half as high again above the floor at 3, and twice as high at 5. It is a slider beside Bright on Classic, and a **REFINE** list beside the span on Radio, its pop-out spectrum and RTTY Contest; all of them share one setting, kept on the server. [§5.4](USER_MANUAL.md#54-spectrum-display)
+- Everything listed for v1.7.0-pre1 to pre6 below still needs testing.
+
+### v1.7.0-pre6 (2026-11-11)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build. The Docker image and Mac apps are rebuilt with the same changes.
+
+- **The log says why a radio isn't found (#128).** When connecting gets no answer, the log now gives the port, the speed, the CI-V address that was asked and the bytes that came back, on the first miss and then about once a minute. Find my radio logs one line for each port and speed it tries. Before this the log showed only "Connecting..." lines.
+- **Find my radio asks more slowly on a port that echoes (#128).** If bytes come back from a port but nothing answers, Find my radio asks again one question at a time. With CI-V USB Echo Back on, an IC-7300MK2 was seen throwing away anything that arrived while it was answering. A port that sends nothing back is skipped as before, so Find my radio takes no longer.
+- Everything listed for v1.7.0-pre1 to pre5 below still needs testing.
+
+### v1.7.0-pre5 (2026-11-10)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build. The Docker image and Mac apps are rebuilt with the same changes.
+
+- **IWC finds radios that ignore the broadcast ID question (#128).** An original IC-7300 was seen answering nothing on the CI-V broadcast address while answering at its own address, 94, so IWC said "No radio answered" although other programs worked on the same COM port. If nothing answers on broadcast, connecting and Find my radio now ask at each model's default address (`B6`, `94`, `88`), and if there's still no identity reply, read the frequency there and take the model from the address that answered. All of these only read from the radio. Not yet tried on a radio that needs it: if you had "No radio answered" before, please try this build and say on #128 how it went.
+- **Settings search finds Dry run,** the box in the Test this pack window that stops voice commands reaching the radio.
+- Everything listed for v1.7.0-pre1 to pre4 below still needs testing.
+
+### v1.7.0-pre4 (2026-11-06)
+
+> **A pre-release, and the first with Linux, Raspberry Pi and Mac builds.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build.
+>
+> **Off Windows these are for testing, and they have not yet been run against a real radio.** Follow [the step-by-step instructions](https://github.com/mm5agm/Icom_Web_Control/blob/develop/docs/pi-docker-testing.md), which start with setting USB SEND and USB Keying to OFF on the radio.
+
+- **Docker image for Linux and Raspberry Pi** (amd64 and arm64): `ghcr.io/mm5agm/icom_web_control:v1.7.0-pre4`, or `:testing` for the newest pre-release. A 64-bit OS is needed on a Pi.
+- **Mac apps** in this release's assets: `macos-arm64` for Apple silicon, `macos-x64` for Intel. They are unsigned. There is no Dock or menu bar icon, and the app quits with its last browser tab.
+- **Radio control only off Windows.** The Voice, CW and RTTY audio pages and Remote Audio are not in these builds, and neither is Find my radio.
+- **Off Windows, IWC opens no radio port until you confirm in Settings that the USB lines are off.** Opening a port there raises DTR and RTS and software can't stop it, so a radio set to key from those lines would transmit. After opening, IWC asks whether the radio is transmitting and reads the items back. If the radio is transmitting, or an item isn't OFF, or an answer doesn't come, it closes the port and says why. The IC-7100's manual lists no such items, so have an antenna or dummy load connected and watch the radio the first time.
+- **Nothing changes on Windows** from this work. The panel doesn't appear there and Find my radio stays.
+- Everything listed for v1.7.0-pre1, pre2 and pre3 below still needs testing.
+
+### v1.7.0-pre3 (2026-11-05)
+
+> **A pre-release, for Windows.** Download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build. Linux, macOS and Docker are not in this build.
+>
+> **What needs testing:** everything listed for v1.7.0-pre1 and pre2 below, and now the voice confirm step. Use the Test this pack window in Settings with Dry run ticked, so nothing reaches the radio.
+
+- **Voice commands that transmit now wait for "confirm".** Testing showed that a score can't keep a wrong word off the air: "transmission" scored 0.92 as "transmit on". So "transmit on", "tune antenna" and any custom macro that keys the radio now ask *"Are you sure?"*, and only go ahead if you say "confirm" within 6 seconds. Any other command, or saying nothing, drops it and the radio stays on receive. Both need a score of 0.85 or better. "Stop transmitting" still works straight away.
+- **"Key transmitter" is no longer a voice phrase,** including in phrases you have already saved. "Transmit on", "start transmitting" and "transmit now" remain.
+- **The test window's Trace is easier to read.** No more "Heard heard", and a refused or unrecognised phrase no longer shows the previous phrase and score beside it.
+
+### v1.7.0-pre2 (2026-11-05)
+
+> **A pre-release, for Windows.** Download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build.
+>
+> **What needs testing:** everything listed for v1.7.0-pre1 below, and now the voice test window:
+>
+> - **IC-7300 and IC-7300 MkII owners:** does everything still work as it did in v1.6.0?
+> - **IC-7100 owners:** choose "IC-7100 (under test)" in Settings. Section 15.9 of the manual has the setup. Try connecting, tuning, band and mode changes, meters and reading memories. **Stay on receive. Don't press transmit, Tune or the CW keys on an IC-7100**, because those commands have never reached a real one.
+> - **Voice control:** in Settings > Voice Control > Test this pack, leave Dry run ticked, hold Hold to speak and say a command. The Trace shows what was heard and how sure the recogniser was. Does "transmit on" need a clear phrase, without the other commands getting harder to use?
+
+**This build fixes the voice test window. Everything else is as v1.7.0-pre1.**
+
+- **Test this pack works.** Hold to speak did nothing, in every earlier version as well, so no phrase could be tried out there.
+- **A dry run stays dry when you let go.** Letting go of the button used to end the dry run straight away, but the recogniser carries on with what it is still hearing. A command finishing just after you let go would have gone to the radio for real. The dead button meant this could not happen until now, and it is fixed before the button came back to life.
+- **If the speech recogniser fails to start, the window says so** in the Trace, rather than claiming to be listening.
+
+---
+
+### v1.7.0-pre1 (2026-11-05)
+
+> **A pre-release, for Windows.** Download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. The Download link at the top of the README still points at v1.6.0, which is the current full release, so you have to come to the releases page for this build.
+>
+> **What needs testing:**
+>
+> - **IC-7300 and IC-7300 MkII owners:** does everything still work as it did in v1.6.0? A lot changed underneath, so please say if anything has got worse.
+> - **IC-7100 owners:** connecting, tuning, band and mode changes, meters and reading memories. **Stay on receive. Don't press transmit, Tune or the CW keys on an IC-7100, and don't use voice commands that transmit.** Those commands have never reached a real IC-7100.
+> - **Voice control:** with Dry run on, do the commands that transmit now need a clear phrase, without getting in the way of the others?
+
+**The headline is the IC-7100, under test.**
+
+- **IC-7100 added to Settings, as "IC-7100 (under test)".** It is written from Icom's manual and has only run against a simulated radio. Nothing has been tried on a real IC-7100, so this build is a first look, not support for that radio. The Settings page lists what to check on the radio, and section 15.9 of the manual explains the rest.
+- **What it does on an IC-7100:** its bands and modes including 2m and 70cm, the controls it has, and power, preamp and attenuator that follow the radio on each band. Controls it lacks are hidden. It reads the radio's memory channels (495 in 5 banks) but can't write them yet.
+- **What it can't do:** the IC-7100 sends no band scope over CI-V, so the Spectrum panels stay empty. RTTY Contest and the other views built around the scope are still offered for now; sorting those out is later work.
+- **Windows only.** This build is for Windows. Linux, macOS and Docker builds are being worked on and are not part of this release.
+
+**Also in this build:**
+
+- **Voice commands that transmit need a much clearer match.** Saying "transmit on", starting a tune, or a macro that keys the radio now needs far more confidence than other commands, so a misheard word is much less likely to put you on the air. If the match isn't clear enough you'll hear "Not transmitting, not heard clearly". Commands that stop transmitting are as easy as before. Dry run follows the same rule. The new level is a first estimate and hasn't been tried on the air, so tell me if it refuses too often.
+- **A search box on the Settings page.** It finds a setting by its name, by words in its help text, or by a word you might try for it, and takes you straight to it. Each setting also has its own link.
+
+---
+
 ### v1.6.0 (2026-11-03)
 
 > **A full release.** Download `Icom_Web_Control_Setup.exe` below and install it over the top — nothing to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.6.0 pre-releases, whose notes are in [RELEASE_HISTORY.md](RELEASE_HISTORY.md). Like v1.5.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.

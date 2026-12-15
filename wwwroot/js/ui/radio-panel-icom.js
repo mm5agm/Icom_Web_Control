@@ -15,12 +15,18 @@
 // operating VFO. Without pseudo-dual it is always sent as 'A', so it is drawn
 // in the selected VFO's pane; with pseudo-dual the server tags each pane.
 //
-// Nothing here transmits. No TUNE and no VOX key: both key the radio, and
-// Classic has them. No WSJT-X / JTAlert / Log4OM launcher links and no
-// accessibility layer: both were Colin's call on 2026-10-13. Classic keeps them.
+// TUNE is the one key here that transmits: it takes two presses, as YWC's
+// Radio view does, and a press while tuning stops it (Paul VK2AHB asked for
+// it on D#51, 2026-12-06). It is left off on a model under test. ATU only
+// puts the tuner in line or through. No VOX key: Classic has it. No WSJT-X / JTAlert / Log4OM launcher links:
+// Colin's call on 2026-10-13, Classic keeps them. The logger buttons are the
+// exception (Rick W2JAZ asked in YWC, Colin agreed 2026-12-10); each is hidden
+// until ticked Show. Screen-reader speech and
+// labels come from core's radio-panel.js and sr-announce.js (Colin, 2026-11-22).
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
-import { alignBins, txMeterFraction, rangeLegends } from '/js/radio-panel/panel-math.js';
+import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
+import { alignBins, txMeterFraction, rangeLegends, pbtShiftHz } from '/js/radio-panel/panel-math.js';
 import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSegments, segmentForHz } from '/js/ui/band-plan.js';
 import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-engine.js';
 import { ICOM_WINDOWS, startIcomWindows } from '/js/ui/radio-panel-icom-windows.js';
@@ -45,6 +51,10 @@ const STEP_KEY = 'iwc.radioPanel.stepHz';
 // The scope's spans, full width; the radio takes the ± half-width.
 const SPANS_HZ = [5e3, 10e3, 20e3, 50e3, 100e3, 200e3, 500e3, 1e6];
 const SPOT_MAX_AGE_MS = 30 * 60 * 1000;
+// Spots kept for the spectrum, newest first, all bands: 40 lost a spot on the
+// band in view within minutes on a busy cluster (Rick W2JAZ, 2026-12-11).
+// Classic keeps 500 too.
+const SPOTS_KEPT = 500;
 const WSJTX_POLL_MS = 3000;
 // Opening the CW or RTTY window puts the radio in that mode, as on YWC.
 const WINDOW_MODE = { cw: { mode: 'CW-U', is: /^CW/ }, rtty: { mode: 'RTTY-L', is: /^RTTY/ } };
@@ -65,27 +75,42 @@ function post(url, body) {
 // The IC-7300's filter widths per mode, from ic7300-if-width.js (loaded by
 // the page before this module), so there is one table.
 const widthsForMode = mode => window.IfWidth?.widthsForMode?.(mode) ?? null;
-const VOICE_TITLE = 'Voice control: hold while you speak a command, release when you have finished. Right-click a mic button on Classic for the list of commands';
+const VOICE_TITLE = 'Voice control: hold while you speak a command, release when you have finished. Right-click for the list of commands and Voice Setup';
 // Cross-band watch only: same-band watch reads the one sweep and never retunes.
 const XWATCH_TITLE = 'Cross-band watch: a press lists Off and how often to peek. On, the watch VFO on another band is refreshed by briefly retuning the receiver, which dips your audio. Switch it off for a QSO';
 const XWATCH_SECONDS = [5, 10, 15, 20, 30, 45, 60];
 const XWATCH_OFF_TEXT = 'Cross-band watch is off: X-WATCH switches it on';
+const MODIN_TITLE = 'MOD input: where transmit audio comes from (MIC, USB, ACC...). A press lists DATA OFF MOD, used in the voice modes, and DATA MOD, used in USB-D and LSB-D. Choosing one does not transmit';
 const widthLabel = hz => (hz < 1000 ? hz + ' Hz' : (hz / 1000).toFixed(hz % 1000 ? (hz % 100 ? 2 : 1) : 1) + ' kHz');
 
 /**
  * @param {HTMLElement} root
- * @param {object} cfg  { conn, model, maxPowerW, maxHz, bandPlan, pseudoDual, autoModeChangeOnTune, voice, views, menu }
+ * @param {object} cfg  { conn, model, maxPowerW, maxHz, bandPlan, pseudoDual, autoModeChangeOnTune, voice, hasModInput, views, menu }
  */
 export function startIcomRadioPanel(root, cfg) {
     const model = cfg.model;
     const maxPowerW = num(cfg.maxPowerW) || 100;
+    const txRanges = cfg.txRanges ?? [];
+    const attDb = num(cfg.attDb) || 20;
+    // The most power on the band the selected VFO is on.
+    function wattsHere() {
+        const hz = r.freq[r.sel];
+        return txRanges.find(t => hz >= t.LoHz && hz <= t.HiHz)?.MaxWatts ?? maxPowerW;
+    }
+    // Some bands on some radios have one preamp rather than two.
+    function onePreampHere() {
+        return num(cfg.onePreampFromHz) > 0 && r.freq[r.sel] >= num(cfg.onePreampFromHz);
+    }
     const maxHz = num(cfg.maxHz) || 74_800_000;
     const pseudoDual = !!cfg.pseudoDual;
     // band-plan.js reads this to decide whether a spectrum click may change mode.
     if (cfg.autoModeChangeOnTune === false) globalThis.iwcAutoModeChangeOnTune = false;
+    // ...and this for the region: Region 2 keeps the US CW-only slices in CW.
+    if (cfg.bandPlan) globalThis.bandPlan = cfg.bandPlan;
     const edges = () => BAND_EDGES[cfg.bandPlan] || BAND_EDGES.Region1;
     // 4 m only where the region has it.
-    const bands = BANDS.filter(b => b !== '4m' || edges().some(e => e.name === '4m'));
+    const bands = (cfg.bands ?? BANDS).filter(b => b !== '4m' || edges().some(e => e.name === '4m'));
+    const modes = [...MODES, ...(cfg.extraModes ?? [])];
 
     let win = null;             // the windows; those restored from last time report during mount
     const windowShown = {};     // group -> panels of it shown on the board
@@ -98,7 +123,7 @@ export function startIcomRadioPanel(root, cfg) {
         menu: cfg.menu ?? [],
         lamps: [
             { id: 'cat', label: 'CI-V', click: true, title: "The radio's CI-V link: click to disconnect or connect, as Classic's Connect key" },
-            { id: 'sdr', label: 'SCOPE', title: "The radio's own band scope" },
+            { id: 'sdr', label: 'SCOPE', title: "Light, not a switch: green while the radio's band scope is sending, amber while it starts, red for a fault. The scope is in the middle of the panel; its on / off switch is on the Classic page" },
             { id: 'dx', label: 'DX' },
         ],
         statusChips: [{ id: 'wsjtx', label: 'WSJT-X TX', title: 'Lit while WSJT-X is transmitting through IWC' }],
@@ -106,10 +131,16 @@ export function startIcomRadioPanel(root, cfg) {
             { id: 'mainsub', label: 'VFO A / B', title: 'Select VFO A or VFO B: the keys, knobs and rows act on the selected VFO' },
             { id: 'proc', label: 'COMP', title: 'Speech compressor on / off (transmit audio only)' },
             { id: 'moni', label: 'MONI', title: 'Monitor on / off: hear your own transmit audio. It does not transmit' },
+            { id: 'atu', label: 'ATU', title: 'Antenna tuner in line (ON) or through (THRU). It does not transmit' },
+            ...(cfg.txBlocked ? [] : [{ id: 'tune', label: 'TUNE', title: 'ATU TUNE - transmits a carrier: press twice. Pressed while tuning, it stops' }]),
+            // Classic's TX button: one press keys, the next unkeys. The page loads
+            // tx-keepalive.js, so the server unkeys 8 s after this page goes away.
+            ...(cfg.txBlocked ? [] : [{ id: 'ptt', label: 'TX', title: 'Transmit on / off: press to transmit, press again to return to receive. In FM or AM this sends a steady carrier, for tuning; in CW or SSB nothing goes out until you key or speak. IWC turns transmit off by itself if this page closes or loses its connection for 8 seconds, or after 10 minutes' }]),
             // Classic's mic button, as a key: held while speaking, released to
             // end the command. Only with Settings > Voice Control on.
             ...(cfg.voice ? [{ id: 'voice', label: 'VOICE', hold: true, title: VOICE_TITLE }] : []),
             ...(pseudoDual ? [{ id: 'xwatch', label: 'X-WATCH', title: XWATCH_TITLE }] : []),
+            ...(cfg.hasModInput ? [{ id: 'modin', label: 'MOD IN', title: MODIN_TITLE }] : []),
         ],
         rxGroups: {
             knobs: [
@@ -119,14 +150,14 @@ export function startIcomRadioPanel(root, cfg) {
             ],
             keys: [
                 { id: 'preamp', label: 'P.AMP', title: 'Preamp: each press steps OFF, P.AMP1, P.AMP2' },
-                { id: 'att', label: 'ATT', title: 'Attenuator 20 dB on / off' },
+                { id: 'att', label: 'ATT', title: `Attenuator ${attDb} dB on / off` },
                 { id: 'agc', label: 'AGC', title: 'AGC: each press steps FAST, MID, SLOW' },
                 { id: 'fil', label: 'FILTER', title: 'Filter: each press steps FIL1, FIL2, FIL3' },
                 { id: 'nb', label: 'NB', title: 'Noise blanker on / off' },
                 { id: 'nr', label: 'NR', title: 'Noise reduction on / off; the NOTCH / NR outer ring sets its level' },
                 { id: 'anf', label: 'AN', title: 'Auto notch on / off' },
                 { id: 'notch', label: 'MN', title: 'Manual notch on / off; the NOTCH / NR knob sets its position. Each press while on steps its width' },
-                { id: 'apf', label: 'APF', title: 'CW audio peak filter: each press steps OFF, WIDE, MID, NAR' },
+                ...(cfg.hasApf === false ? [] : [{ id: 'apf', label: 'APF', title: 'CW audio peak filter: each press steps OFF, WIDE, MID, NAR' }]),
             ],
         },
         sharedKnobs: [
@@ -161,11 +192,11 @@ export function startIcomRadioPanel(root, cfg) {
         // CLR zeroes the offset and leaves RIT / ΔTX as they are.
         clarKeys: [
             { id: 'rxclar', label: 'RIT', title: 'RIT on / off: offsets the receive frequency' },
-            { id: 'txclar', label: 'ΔTX', title: 'ΔTX on / off: offsets the transmit frequency' },
+            ...(cfg.hasDeltaTx === false ? [] : [{ id: 'txclar', label: 'ΔTX', title: 'ΔTX on / off: offsets the transmit frequency' }]),
             { id: 'clrclar', label: 'CLR', title: 'Clear the RIT / ΔTX offset to zero' },
         ],
-        bands: bands.map(b => ({ id: b, label: b.replace('m', '') })),
-        modes: MODES.map(m => ({ id: m, label: MODE_LABEL[m] ?? m })),
+        bands: bands.map(b => ({ id: b, label: b.endsWith('cm') ? b : b.replace('m', '') })),
+        modes: modes.map(m => ({ id: m, label: MODE_LABEL[m] ?? m })),
         spectrumPanes: [{ id: 'A', tab: 'VFO-A', name: 'VFO-A · SCOPE' }, { id: 'B', tab: 'VFO-B', name: 'VFO-B · SCOPE' }],
         spectrumSpans: SPANS_HZ.map(hz => ({ hz })),
         frequencyEntry: true,
@@ -195,6 +226,8 @@ export function startIcomRadioPanel(root, cfg) {
         defaultSize: { width: 1100, height: 700 },
         onChange: open => { specAway = open; panel.setSpectrumAway(open); },
     }).start();
+    // REFINE beside SPAN: how much the scope is averaged (spectrum-refine.js).
+    for (const id of ['A', 'B']) addRefineTo(panel.spectrumTools(id), id, 'rp-select rp-spec-span', '.rp-spec-hold');
 
     // ---- the slice of radio state the panel derives things from ----------
     const r = {
@@ -207,7 +240,7 @@ export function startIcomRadioPanel(root, cfg) {
         xwatch: false, xwatchSec: 15,
         forcedView: null,      // { was, now }: the spectrum tab collapseWatch chose, and the one it replaced
         mic: null, procl: null, power: null, mon: null, speed: null, pitch: null,
-        tx: false, txMeterRaw: {}, sel: 'A', split: 0, proc: false, moni: false, catOn: false,
+        tx: false, txMeterRaw: {}, sel: 'A', split: 0, proc: false, moni: false, atu: false, atuTuning: false, catOn: false,
     };
     let stepHz = (() => { try { return num(localStorage.getItem(STEP_KEY)); } catch { return 0; } })();
     if (!STEPS_HZ.includes(stepHz)) stepHz = 100;
@@ -216,7 +249,7 @@ export function startIcomRadioPanel(root, cfg) {
     const spots = new Map();       // callsign -> { call, hz, at }
 
     win = startIcomWindows(panel.windows, {
-        maxPowerW, maxHz, post,
+        maxPowerW, maxHz, post, wattsHere,
         selected: () => r.sel,
         freq: vfo => r.freq[vfo] ?? 0,
     });
@@ -237,6 +270,20 @@ export function startIcomRadioPanel(root, cfg) {
         if (!want.is.test(r.mode[v])) post(`/api/cat/mode/${v.toLowerCase()}`, { mode: want.mode });
     }
 
+    // And the other way: the selected VFO changing into CW or RTTY (CW-R and
+    // RTTY-R too), from a mode key, the radio or a voice command, opens that
+    // window, and changing out of it closes the window. Torn-off pieces and
+    // windows of their own are left as they are. The first mode read as the
+    // page loads, and a change of selected VFO, open and close nothing.
+    function modeWindows(vfo, was, now) {
+        if (vfo !== r.sel || !was || was === now || !win) return;
+        for (const [g, want] of Object.entries(WINDOW_MODE)) {
+            const before = want.is.test(was), after = want.is.test(now);
+            if (after && !before) panel.windows.open(g);
+            else if (before && !after && panel.windows.isOpen(g)) panel.windows.close(g);
+        }
+    }
+
     // ---- WSJT-X TX light ----------------------------------------------------
     async function pollWsjtx() {
         let d = null;
@@ -253,6 +300,29 @@ export function startIcomRadioPanel(root, cfg) {
     pollWsjtx();
     setInterval(pollWsjtx, WSJTX_POLL_MS);
 
+    // ---- Radio not connected: port busy, missing or no answer (YWC #460) ------
+    // IWC keeps trying every 3 s in the background; this says why the radio
+    // isn't connected and goes as soon as it connects.
+    const portNote = document.createElement('div');
+    portNote.id = 'rpPortNote';
+    portNote.setAttribute('role', 'status');
+    portNote.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:1000;max-width:min(720px,94vw);'
+        + 'display:none;padding:10px 14px;border-radius:6px;background:#3a2a00;border:1px solid #c89b00;'
+        + 'color:#fff;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    document.body.append(portNote);
+    async function pollPort() {
+        let d = null;
+        try {
+            const res = await fetch('/api/status/init', { cache: 'no-store' });
+            if (res.ok) d = await res.json();
+        } catch { /* the next poll tries again */ }
+        const show = !!d && d.status !== 'complete' && !!d.detail;
+        if (show && portNote.textContent !== d.detail) portNote.textContent = d.detail;
+        portNote.style.display = show ? 'block' : 'none';
+    }
+    pollPort();
+    setInterval(pollPort, 3000);
+
     // Classic's Segment select: the chip names the segment the VFO is in, and
     // picking one sets its mode and then tunes to it.
     function refreshSeg(vfo) {
@@ -266,7 +336,7 @@ export function startIcomRadioPanel(root, cfg) {
         const sg = getSegments(cfg.bandPlan, r.band[vfo])?.[key];
         if (!sg) return;
         const rx = vfo.toLowerCase();
-        if (MODES.includes(sg.mode) && sg.mode !== r.mode[vfo]) await post(`/api/cat/mode/${rx}`, { mode: sg.mode });
+        if (modes.includes(sg.mode) && sg.mode !== r.mode[vfo]) await post(`/api/cat/mode/${rx}`, { mode: sg.mode });
         return post(`/api/cat/frequency/${rx}`, { frequencyHz: sg.freq });
     }
 
@@ -280,6 +350,7 @@ export function startIcomRadioPanel(root, cfg) {
             inner: frac(r.af, 255), outer: frac(r.rf, 255), text: pct(r.af) + ' · ' + pct(r.rf),
             title: `AF ${pct(r.af)} (inner) · RF ${pct(r.rf)} (outer) · SQL ${pct(r.sql)}` + U,
         });
+        refreshEdges();
         panel.setGroupKnob('A', 'pbt', {
             inner: frac(r.pbtIn, 255), outer: frac(r.pbtOut, 255), text: pbtText(r.pbtIn) + ' · ' + pbtText(r.pbtOut),
             title: `PBT inner ${pbtText(r.pbtIn)} · outer ${pbtText(r.pbtOut)} (steps from centre)` + U,
@@ -297,7 +368,7 @@ export function startIcomRadioPanel(root, cfg) {
             title: `Mic gain ${val(r.mic)} (inner) · compressor level ${val(r.procl)} (outer)` + U,
         });
         panel.setGroupKnob('shared', 'powermon', {
-            inner: frac(r.power, maxPowerW), outer: frac(r.mon, 100),
+            inner: frac(r.power, wattsHere()), outer: frac(r.mon, 100),
             text: (r.power == null ? '--' : r.power + ' W') + ' · ' + val(r.mon),
             title: `RF power ${r.power == null ? '--' : r.power + ' W'} (inner) · monitor ${val(r.mon)} (outer)` + U,
         });
@@ -329,8 +400,8 @@ export function startIcomRadioPanel(root, cfg) {
     }
 
     function refreshKeys() {
-        panel.setKey('preamp', { on: r.preamp !== '0', sub: PREAMP[r.preamp] ?? '' }, 'A');
-        panel.setKey('att', { on: on(r.att), sub: on(r.att) ? '20 dB' : 'OFF' }, 'A');
+        panel.setKey('preamp', { on: r.preamp !== '0', sub: onePreampHere() ? (r.preamp !== '0' ? 'P.AMP' : 'OFF') : PREAMP[r.preamp] ?? '' }, 'A');
+        panel.setKey('att', { on: on(r.att), sub: on(r.att) ? `${attDb} dB` : 'OFF' }, 'A');
         panel.setKey('agc', { on: !!r.agc, sub: r.agc }, 'A');
         panel.setKey('fil', { on: !!r.fil[r.sel], sub: filText(r.sel) }, 'A');
         panel.setKey('nb', { on: on(r.nb) }, 'A');
@@ -343,7 +414,15 @@ export function startIcomRadioPanel(root, cfg) {
 
     function refreshWidth(vfo) {
         panel.setWidth(vfo, r.widthHz[vfo]);
+        refreshEdges();
         if (vfo === r.sel) refreshKeys();
+    }
+
+    // The passband box follows Twin PBT on the selected VFO, the one the
+    // knobs act on; the other VFO's box is drawn unshifted.
+    function refreshEdges() {
+        for (const v of ['A', 'B'])
+            panel.setPassbandEdges(v, v === r.sel ? pbtShiftHz(r.pbtIn, r.pbtOut, r.widthHz[v], r.mode[v]) : null);
     }
 
     // The slot and the width it holds, so a press shows which width it chose.
@@ -362,7 +441,7 @@ export function startIcomRadioPanel(root, cfg) {
         if (!boxLive(vfo)) return null;
         switch (kind) {
             case 'mode':
-                return MODES.map(m => ({ id: m, label: MODE_LABEL[m] ?? m, on: m === r.mode[vfo] }));
+                return modes.map(m => ({ id: m, label: MODE_LABEL[m] ?? m, on: m === r.mode[vfo] }));
             case 'width': {
                 const list = widthsForMode(r.mode[vfo]);
                 return list?.map(hz => ({ id: String(hz), label: widthLabel(hz), on: hz === r.widthHz[vfo] })) ?? null;
@@ -387,7 +466,7 @@ export function startIcomRadioPanel(root, cfg) {
     }
 
     // ---- the radio's own memory channels ---------------------------------
-    // Reading all 99 takes a few seconds, so the key says READING meanwhile.
+    // Reading them all takes a few seconds, so the key says READING meanwhile.
     // VFO▸M is two presses: pick a channel from the list, then press VFO▸M
     // again within 4 s. The server re-reads the channel and refuses if it no
     // longer holds what the list showed.
@@ -397,7 +476,10 @@ export function startIcomRadioPanel(root, cfg) {
         panel.setKey(id, { on: lit, sub: text }, 'mem');
         if (text && holdMs) memSays[id] = setTimeout(() => memKeySays(id, ''), holdMs);
     }
-    const chName = ch => 'M' + String(ch).padStart(2, '0');
+    // With banks, channel 100 is the first of bank B: B-01.
+    const chName = ch => (cfg.memoryBanks
+        ? 'ABCDE'[Math.floor((ch - 1) / 99)] + '-' + String((ch - 1) % 99 + 1).padStart(2, '0')
+        : 'M' + String(ch).padStart(2, '0'));
     const chLine = c => (c.isEmpty ? `${chName(c.channel)}  (empty)`
         : `${chName(c.channel)}  ${(c.frequencyHz / 1e6).toFixed(3)} ${c.mode}${c.name ? '  ' + c.name : ''}`);
     let memReading = false;
@@ -407,7 +489,7 @@ export function startIcomRadioPanel(root, cfg) {
         memKeySays(id, 'READING', true, 0);
         try {
             const res = await fetch('/api/memory/radio-channels');
-            if (!res.ok) { memKeySays(id, res.status === 503 ? 'NO RADIO' : 'FAILED'); return null; }
+            if (!res.ok) { memKeySays(id, res.status === 503 ? 'NO RADIO' : res.status === 409 ? 'NOT YET' : 'FAILED'); return null; }
             memKeySays(id, '');
             return (await res.json())?.channels ?? [];
         } catch {
@@ -424,6 +506,46 @@ export function startIcomRadioPanel(root, cfg) {
         if (!kl || kl.hidden || kl.dataset.for !== 'mem:' + id) return false;
         panel.closeKeyList();
         return true;
+    }
+
+    // ---- MOD input: DATA OFF MOD and DATA MOD (IWC #144) ------------------
+    // Two SET-menu items, read when the list opens. The one in use is DATA MOD
+    // when the transmit VFO is in a data mode. The key's second line shows the
+    // source in use.
+    const modIn = { choices: null, dataOff: null, data: null };
+    const txVfo = () => (r.split ? (r.sel === 'A' ? 'B' : 'A') : r.sel);
+    const modInDataNow = () => /^DATA/.test(r.mode[txVfo()]);
+    function showModIn() {
+        if (!cfg.hasModInput || !modIn.choices) return;
+        const v = modInDataNow() ? modIn.data : modIn.dataOff;
+        panel.setKey('modin', { sub: v == null ? '' : modIn.choices[v] });
+    }
+    async function readModIn() {
+        if (!cfg.hasModInput) return false;
+        const res = await fetch('/api/radio/mod-input').catch(() => null);
+        if (!res?.ok) return false;
+        const j = await res.json().catch(() => null);
+        if (!j?.available) return false;
+        Object.assign(modIn, { choices: j.choices, dataOff: j.dataOff, data: j.data });
+        showModIn();
+        return true;
+    }
+    async function modInList() {
+        const kl = root.querySelector('.rp-keylist');
+        if (kl && !kl.hidden && kl.dataset.for === ':modin') return panel.closeKeyList();
+        if (!await readModIn()) return panel.setKey('modin', { sub: 'NO READ' });
+        const inData = modInDataNow();
+        const items = [];
+        for (const [data, name, where] of [[false, 'DATA OFF MOD', 'the voice modes'], [true, 'DATA MOD', 'USB-D and LSB-D']]) {
+            items.push({ group: name + (data === inData ? ' (IN USE NOW)' : '') });
+            const now = data ? modIn.data : modIn.dataOff;
+            modIn.choices.forEach((c, i) => items.push({
+                label: (i === now ? '✓ ' : '') + c, on: i === now,
+                title: `${name}: transmit audio from ${c} in ${where}. It does not transmit`,
+                run: () => post('/api/radio/mod-input', { data, choice: i }).then(readModIn),
+            }));
+        }
+        panel.openKeyList('modin', items);
     }
 
     async function memoryToVfo(rx) {
@@ -450,6 +572,7 @@ export function startIcomRadioPanel(root, cfg) {
         memKeySays('vfotom', '');
     }
     async function vfoToMemory(rx) {
+        if (cfg.canWriteMemories === false) return memKeySays('vfotom', 'NOT YET');
         if (vfoToMemArm) {
             const { c, rx: armedRx } = vfoToMemArm;
             vfoToMemDisarm();
@@ -508,7 +631,7 @@ export function startIcomRadioPanel(root, cfg) {
             case 'band':
                 return post(`/api/cat/band/${rx}`, { band: id });
             case 'mode':
-                return MODES.includes(id) ? post(`/api/cat/mode/${rx}`, { mode: id }) : undefined;
+                return modes.includes(id) ? post(`/api/cat/mode/${rx}`, { mode: id }) : undefined;
             case 'step':
                 if (id === 'cycle') {
                     stepHz = STEPS_HZ[(STEPS_HZ.indexOf(stepHz) + 1) % STEPS_HZ.length];
@@ -534,7 +657,7 @@ export function startIcomRadioPanel(root, cfg) {
                             run: () => post('/api/radio/crossband-watch', { enabled: true, intervalSeconds: sec }),
                         })),
                     ]);
-                    case 'preamp': return post(`/api/cat/ipo/${rx}`, { code: PREAMP_NEXT[r.preamp] ?? '0' });
+                    case 'preamp': return post(`/api/cat/ipo/${rx}`, { code: onePreampHere() ? (r.preamp === '0' ? '1' : '0') : PREAMP_NEXT[r.preamp] ?? '0' });
                     case 'att': return post(`/api/cat/attenuator/${rx}`, { code: on(r.att) ? '00' : '20' });
                     case 'agc': return post(`/api/cat/agc/${rx}`, { code: AGC_NEXT[r.agcCode] ?? '2' });
                     case 'fil': {
@@ -553,6 +676,10 @@ export function startIcomRadioPanel(root, cfg) {
                     case 'apf': return post(`/api/cat/apf/${rx}`, { width: (r.apf + 1) % 4 });
                     case 'proc': return post('/api/cat/proc', { enabled: !r.proc });
                     case 'moni': return post('/api/cat/monitoron', { on: !r.moni });
+                    case 'atu': return post('/api/cat/atu', { enabled: !r.atu });
+                    case 'tune': return tunePress();
+                    case 'ptt': return post('/api/cat/tx', { transmit: !r.tx });
+                    case 'modin': return modInList();
                 }
                 return;
             case 'lamp':
@@ -580,6 +707,30 @@ export function startIcomRadioPanel(root, cfg) {
                 if (id === 'mtovfo') return memoryToVfo(rx);
                 if (id === 'vfotom') return vfoToMemory(rx);
         }
+    }
+
+    // ---- ATU and TUNE ----------------------------------------------------
+    // The IC-7300 reports a tune in progress (CI-V 1C 01 02), so the key shows
+    // the radio's own state. The first press only arms it for 4 s; the second
+    // sends the tune. While tuning, a press stops it.
+    let tuneArmed = false, tuneArmTimer = null;
+    function disarmTune() { tuneArmed = false; clearTimeout(tuneArmTimer); }
+    function refreshAtu() {
+        panel.setKey('atu', { on: r.atu, sub: r.atu ? 'ON' : 'THRU' });
+        panel.setKey('tune', { tx: tuneArmed || r.atuTuning, sub: r.atuTuning ? 'STOP' : tuneArmed ? 'AGAIN' : '' });
+    }
+    function tunePress() {
+        if (r.atuTuning) return post('/api/cat/atu/tune');
+        if (!tuneArmed) {
+            tuneArmed = true;
+            clearTimeout(tuneArmTimer);
+            tuneArmTimer = setTimeout(() => { tuneArmed = false; refreshAtu(); }, 4000);
+            refreshAtu();
+            return;
+        }
+        disarmTune();
+        refreshAtu();
+        return post('/api/cat/atu/tune');
     }
 
     // ---- the turned knobs ----------------------------------------------
@@ -641,7 +792,7 @@ export function startIcomRadioPanel(root, cfg) {
                 return turn('procl', r.procl, 10, 0, 100, x => { r.procl = x; refreshSharedKnobs(); },
                     x => post('/api/cat/proclevel', { value: x }));
             case 'powermon:inner':
-                return turn('power', r.power, 1, 5, maxPowerW, x => { r.power = x; refreshSharedKnobs(); },
+                return turn('power', r.power, 1, 5, wattsHere(), x => { r.power = x; refreshSharedKnobs(); },
                     x => post(`/api/cat/power/${r.sel.toLowerCase()}`, { Watts: x }));
             case 'powermon:outer':
                 return turn('mon', r.mon, 1, 0, 100, x => { r.mon = x; refreshSharedKnobs(); },
@@ -658,8 +809,9 @@ export function startIcomRadioPanel(root, cfg) {
         }
     }
 
-    // Twin PBT is read on request rather than carried by the hub: at start,
-    // and when the mode (and with it the radio's passband) changes.
+    // Twin PBT is read at start and when the mode (and with it the radio's
+    // passband) changes, so the knobs show it at once; the hub's PbtInner
+    // and PbtOuter keep it up to date between, the radio's own knobs too.
     let pbtTimer = 0;
     function readPbt() {
         clearTimeout(pbtTimer);
@@ -766,11 +918,11 @@ export function startIcomRadioPanel(root, cfg) {
         panel.setKey('txclar', { on: r.txClar });
     }
 
-    // The IC-7300's own meter scales: 100 W, Id to 25 A, Vd 10-16 V.
+    // The radio's meter scales: PO as a percent of the band's most power, Id to 25 A, Vd 10-16 V.
     function refreshTxMeters() {
         const raw = r.txMeterRaw;
         const clamp = x => Math.max(0, Math.min(1, x));
-        panel.setTxMeter('PO', clamp(calibrateNumeric('PWR', num(raw.PO)) / maxPowerW));
+        panel.setTxMeter('PO', clamp(calibrateNumeric('PWR', num(raw.PO)) / 100));
         panel.setTxMeter('SWR', txMeterFraction('SWR', calibrateNumeric('SWR', num(raw.SWR))));
         panel.setTxMeter('ALC', clamp(calibrateNumeric('ALC', num(raw.ALC)) / 100));
         panel.setTxMeter('COMP', txMeterFraction('COMP', Math.max(0, Math.min(20, calibrateNumeric('Compression', num(raw.COMP))))));
@@ -779,23 +931,25 @@ export function startIcomRadioPanel(root, cfg) {
 
     // ---- the scope ---------------------------------------------------------
     const scopeState = { A: '', B: '' };
+    let noScope = false;   // the radio has none, so both panes say that
     const SCOPE_MSG = {
         streaming: null, connecting: 'Scope starting…', unconfigured: 'Scope switched off',
         disconnected: 'Radio not connected', blocked: 'The radio is not sending scope data',
         outofrange: 'This VFO is outside the scope span',
+        noscope: 'This radio has no spectrum scope',
     };
     const WAITING_TEXT = 'Waiting for data';
     function refreshScopeLamp() {
         const sts = Object.values(scopeState);
         panel.setLamp('sdr', sts.includes('streaming') ? 'on' : sts.includes('connecting') ? 'warn'
-            : sts.every(x => x === '' || x === 'unconfigured') ? 'off' : 'bad');
+            : sts.every(x => x === '' || x === 'unconfigured' || x === 'noscope') ? 'off' : 'bad');
     }
     // Without pseudo-dual the server tags everything 'A' and the sweep is
     // centred on the selected VFO, so it goes to the selected VFO's pane, and
     // the other pane says why it is empty.
     const paneFor = id => (pseudoDual ? id : r.sel);
     function showIdlePane() {
-        if (pseudoDual) return;
+        if (pseudoDual || noScope) return;
         const other = r.sel === 'A' ? 'B' : 'A';
         panel.clearSpectrum(other);
         panel.setSpectrumSource({ label: 'SCOPE', status: 'The scope follows the selected VFO (pseudo-dual is off in Settings)' }, other);
@@ -807,7 +961,7 @@ export function startIcomRadioPanel(root, cfg) {
     // sweep, so it stays.
     const watchVfo = () => (r.sel === 'A' ? 'B' : 'A');
     const crossBand = () => pseudoDual && !!r.band.A && !!r.band.B && r.band.A !== r.band.B;
-    const watchCollapsed = () => crossBand() && !r.xwatch;
+    const watchCollapsed = () => crossBand() && !r.xwatch && !noScope;
     // The VFO you are not hearing is refreshed only by the peeks, on one band
     // or two, one waterfall row each: its pane shows the trace alone.
     const watchPeeked = () => (pseudoDual ? watchVfo() : null);
@@ -835,6 +989,13 @@ export function startIcomRadioPanel(root, cfg) {
         const pane = paneFor(id);
         scopeState[pseudoDual ? id : 'A'] = st;
         refreshScopeLamp();
+        const hadNoScope = noScope;
+        noScope = st === 'noscope';
+        if (noScope) {
+            for (const v of ['A', 'B']) panel.setSpectrumSource({ label: 'SCOPE', status: SCOPE_MSG.noscope }, v);
+            return;
+        }
+        if (hadNoScope) showIdlePane();
         // Out of the sweep with X-WATCH on, the next peek fills it.
         const text = watchCollapsed() && pane === watchVfo() ? XWATCH_OFF_TEXT
             : st === 'outofrange' && r.xwatch ? WAITING_TEXT
@@ -853,7 +1014,7 @@ export function startIcomRadioPanel(root, cfg) {
     function publishSpots() {
         const cutoff = Date.now() - SPOT_MAX_AGE_MS;
         for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, 40));
+        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT));
     }
     setInterval(publishSpots, 60_000);
 
@@ -870,13 +1031,13 @@ export function startIcomRadioPanel(root, cfg) {
             // arrive after it.
             for (const id of ['A', 'B']) if (scopeState[id] === 'outofrange') scopeStatus(id, 'outofrange');
         },
-        IsConnected: v => { r.catOn = on(v); panel.setLamp('cat', r.catOn ? 'on' : 'bad'); if (r.catOn) readPbt(); },
+        IsConnected: v => { r.catOn = on(v); panel.setLamp('cat', r.catOn ? 'on' : 'bad'); if (r.catOn) { readPbt(); readModIn(); } },
         FrequencyA: v => { if (wheelHolds('A')) return; r.freq.A = num(v); panel.setFrequency('A', r.freq.A); checkBand('A'); refreshSeg('A'); },
         FrequencyB: v => { if (wheelHolds('B')) return; r.freq.B = num(v); panel.setFrequency('B', r.freq.B); checkBand('B'); refreshSeg('B'); },
         BandA: v => { if (v !== r.band.A) { r.band.A = v; panel.clearSpectrum('A'); } panel.setBand(r.band[r.sel]); refreshSeg('A'); collapseWatch(); },
         BandB: v => { if (v !== r.band.B) { r.band.B = v; panel.clearSpectrum('B'); } panel.setBand(r.band[r.sel]); refreshSeg('B'); collapseWatch(); },
-        ModeA: v => { const m = String(v ?? ''); if (m !== r.mode.A && r.sel === 'A') readPbt(); r.mode.A = m; panel.setMode('A', MODE_LABEL[m] ?? m); refreshWidth('A'); },
-        ModeB: v => { const m = String(v ?? ''); if (m !== r.mode.B && r.sel === 'B') readPbt(); r.mode.B = m; panel.setMode('B', MODE_LABEL[m] ?? m); refreshWidth('B'); },
+        ModeA: v => { const m = String(v ?? ''), was = r.mode.A; if (m !== was && r.sel === 'A') readPbt(); r.mode.A = m; panel.setMode('A', MODE_LABEL[m] ?? m); refreshWidth('A'); showModIn(); modeWindows('A', was, m); },
+        ModeB: v => { const m = String(v ?? ''), was = r.mode.B; if (m !== was && r.sel === 'B') readPbt(); r.mode.B = m; panel.setMode('B', MODE_LABEL[m] ?? m); refreshWidth('B'); showModIn(); modeWindows('B', was, m); },
         IfWidthA: v => { r.widthHz.A = v === '' || v == null ? null : num(v); refreshWidth('A'); },
         IfWidthB: v => { r.widthHz.B = v === '' || v == null ? null : num(v); refreshWidth('B'); },
         SelectedFilterA: v => { r.fil.A = String(v ?? ''); refreshKeys(); },
@@ -887,6 +1048,7 @@ export function startIcomRadioPanel(root, cfg) {
             panel.setSelected(r.sel);
             panel.setBand(r.band[r.sel]);
             refreshFlags();
+            showModIn();
             refreshClar();
             showIdlePane();
             collapseWatch();
@@ -902,16 +1064,20 @@ export function startIcomRadioPanel(root, cfg) {
         ManualNotchFreqA: v => { r.notchPos = num(v); refreshRxKnobs(); },
         ManualNotchWidthA: v => { r.notchWidth = num(v); refreshKeys(); refreshRxKnobs(); },
         ApfWidthA: v => { r.apf = num(v); refreshFlags(); },
-        SplitMode: v => { r.split = num(v); panel.setSplit(r.split !== 0); panel.setKey('split', { on: r.split !== 0 }); },
+        SplitMode: v => { r.split = num(v); panel.setSplit(r.split !== 0); panel.setKey('split', { on: r.split !== 0 }); showModIn(); },
         RxClarOn: v => { r.rxClar = on(v); refreshClar(); },
         TxClarOn: v => { r.txClar = on(v); refreshClar(); },
         ClarifierOffsetA: v => { r.clarHz.A = num(v); refreshClar(); },
         ClarifierOffsetB: v => { r.clarHz.B = num(v); refreshClar(); },
-        IsTransmitting: v => { r.tx = on(v); panel.setTx(r.tx); },
+        IsTransmitting: v => { r.tx = on(v); panel.setTx(r.tx); panel.setKey('ptt', { tx: r.tx }); },
         ProcEnabled: v => { r.proc = on(v); panel.setKey('proc', { on: r.proc }); refreshSharedKnobs(); },
         MonitorOn: v => { r.moni = on(v); panel.setKey('moni', { on: r.moni }); },
+        AtuEnabled: v => { r.atu = on(v); refreshAtu(); },
+        AtuTuning: v => { r.atuTuning = on(v); if (r.atuTuning) disarmTune(); refreshAtu(); },
         AfGainA: v => { r.af = num(v); refreshRxKnobs(); },
         RfGainA: v => { r.rf = num(v); refreshRxKnobs(); },
+        PbtInner: v => { r.pbtIn = knobFrom('pbtin', num(v)); refreshRxKnobs(); },
+        PbtOuter: v => { r.pbtOut = knobFrom('pbtout', num(v)); refreshRxKnobs(); },
         SquelchA: v => { r.sql = num(v); refreshRxKnobs(); },
         CwPitch: v => { r.pitch = num(v); refreshSharedKnobs(); },
         CwSpeed: v => { r.speed = num(v); refreshSharedKnobs(); },
@@ -948,11 +1114,21 @@ export function startIcomRadioPanel(root, cfg) {
             const span = num(v.spanHz);
             const key = pseudoDual ? id : 'A';
             if (scopeState[key] !== 'streaming') { scopeState[key] = 'streaming'; refreshScopeLamp(); }
-            panel.setSpectrumSource({ label: 'SCOPE', spanHz: span, status: null }, pane);
-            // RF-ordered already; shift so the pane's dial sits in the middle.
+            // CENT: the dial sits in the middle. FIX and the SCROLL modes: the
+            // radio shows a range of its own, so it is drawn where it is and
+            // the dial line moves across it, as on the radio's screen. Shifting
+            // it to centre the dial left part of the pane flat (Paul VK2AHB,
+            // D#51: the trace stopped at 14.100, the top of 20 m's fixed range).
+            const mode = String(v.mode ?? 'CENT');
+            const fixed = mode !== 'CENT' && mode !== '?';
+            panel.setSpectrumSource({ label: fixed ? 'SCOPE ' + mode : 'SCOPE', spanHz: span, status: null }, pane);
             let bins = v.bins;
             const dial = r.freq[pane];
-            if (dial > 0 && num(v.centreHz) > 0) bins = alignBins(bins, num(v.centreHz) - dial, span);
+            const centre = num(v.centreHz);
+            if (dial > 0 && centre > 0) {
+                if (fixed) panel.setViewOffset(pane, centre - dial);
+                else { panel.setViewOffset(pane, 0); bins = alignBins(bins, centre - dial, span); }
+            }
             if (!specAway) panel.pushSpectrum(bins, pane);
         },
         DxSpot: addSpot,
@@ -975,6 +1151,16 @@ export function startIcomRadioPanel(root, cfg) {
         win.onRadioState(msg);
     });
     if (cfg.voice) {
+        // Right-click the VOICE key for the command list, with its Voice Setup
+        // link, as on Classic's mic buttons (voice-control.js draws it). Not
+        // while the key is held: a long touch is a hold, and the browser can
+        // raise a context menu for it.
+        const voiceKey = [...root.querySelectorAll('.rp-key')]
+            .find(b => b.children[1]?.textContent === 'VOICE');
+        voiceKey?.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            if (!voiceKey.classList.contains('held')) window.iwcVoice?.help();
+        });
         conn.on('VoiceStatusUpdate', showVoice);
         fetch('/api/voice/status').then(x => (x.ok ? x.json() : null)).then(s => { if (s) showVoice(s); }).catch(() => {});
     }
@@ -990,6 +1176,7 @@ export function startIcomRadioPanel(root, cfg) {
         return { A: on && (v === 'A' || v === 'both'), B: on && (v === 'B' || v === 'both') };
     });
 
+    addLoggerKeys(root, cfg.loggers ?? []);
     return panel;
 
     // The VOICE key follows the recogniser, as Classic's mic button does: lit
@@ -1004,8 +1191,32 @@ export function startIcomRadioPanel(root, cfg) {
             case 'Heard':
             case 'Executing':    panel.setKey('voice', { on: true, sub: short, title }); break;
             case 'Unrecognised': panel.setKey('voice', { sub: '???', title }); break;
+            case 'ConfirmNeeded': panel.setKey('voice', { on: true, sub: 'CONFIRM?', title: 'Say confirm to go ahead' }); break;
             case 'Error':        panel.setKey('voice', { tx: true, sub: 'ERROR', title }); break;
             case 'Idle':         panel.setKey('voice', { sub: '', title }); break;
         }
+    }
+}
+
+// Logger buttons (Rick W2JAZ's idea in YWC, 2026-12-10): one lamp key per
+// logger ticked Show in Application Setup > Logger Buttons, beside the lamps.
+// /js/apps/logger-apps.js (loaded by the page) colours the lamp and opens
+// the logger: green running, red not running, dark not set up.
+const LOGGER_SHORT = { n1mm: 'N1MM', dxlab: 'DXLab', hrdlog: 'HRD', aclog: 'N3FJP' };
+function addLoggerKeys(root, loggers) {
+    const lamps = root.querySelector('.rp-lamps');
+    if (!lamps) return;
+    for (const { id, name } of loggers) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rp-lampkey';
+        b.dataset.loggerApp = id;
+        b.dataset.loggerName = name;
+        b.title = `Open ${name}`;
+        b.setAttribute('aria-label', `Open ${name}`);
+        const dot = document.createElement('span');
+        dot.className = 'rp-lamp';
+        b.append(dot, document.createTextNode(LOGGER_SHORT[id] ?? name));
+        lamps.append(b);
     }
 }

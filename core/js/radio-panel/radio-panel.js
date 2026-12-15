@@ -10,8 +10,14 @@
 // `onAction` - so the panel can be put on screen read-only, and every write
 // path is the adapter's, where the radio's own commands live.
 //
-// No accessibility layer by design (Colin, 2026-10-13): this page starts from
-// scratch; Classic keeps the screen-reader and voice work.
+// Screen readers (Colin, 2026-11-22, superseding "no accessibility layer"
+// of 2026-10-13): ../ui/sr-announce.js speaks frequency (once the dial
+// stops), mode, TX/RX, the selected receiver, split and out of band through
+// hidden live regions (the TX warning banner is its own role="alert"); each VFO box is a labelled group; LED,
+// band and mode keys say pressed or not; the meter is labelled with its
+// reading; the main dial, the clarifier and the turnable knobs are sliders a
+// keyboard can turn (arrows, Page Up / Page Down; Shift for a knob's outer
+// ring). The spectrum and meter drawings are hidden from screen readers.
 
 import { appVersion } from './app-version.js';
 import { dropKey } from './drop-key.js';
@@ -22,10 +28,14 @@ import { spectrumSettingsPanel, tidySpectrumSettings } from './spectrum-settings
 import {
     formatFrequency, sMeterFraction, sMeterText, meterGeometry, LOWER_SCALES,
     passbandPercent, passbandCentrePercent, dialPercent, axisLabels, spanText, widthText, knobAngle,
+    layoutSpotLabels, spotLabelRows,
 } from './panel-math.js';
 import { mountPanelWindows } from './panel-windows.js';
 import { freqDigits, wheelDigits } from './freq-digits.js';
 import { turnable } from './turnable.js';
+import { PopoutHost } from '../popout/popout.js';
+import { sendCallToLogger } from '../loggers/logger-callsign.js';
+import { liveRegion, announceInto, createRadioAnnouncer, describeVfo, spokenFrequency } from '../ui/sr-announce.js';
 
 const DESIGN_WIDTH = 1600;
 const SIZES = ['fit', '50', '67', '75', '90', '100', '110', '125', '150'];
@@ -156,6 +166,10 @@ function knob2Svg(size) {
  *   spectrumTuneTo(hz, paneId)             optional: the Hz a spectrum click at hz will put
  *                                          the dial on, when the app tunes somewhere else
  *                                          (an RTTY mark offset); the readout shows it
+ *   audioUrl                               optional: the app's audio waterfall page (the
+ *                                          radio's receive audio). With it each spectrum has
+ *                                          an AUDIO key that opens it in a window of its own,
+ *                                          told its name by ?window=radio-audio
  *   frequencyEntry (bool)                  show an ENT chip in each VFO box
  *   clock (bool)                           a UTC clock in the top bar, from the PC's clock
  *   fullscreenKey (bool)                   bare F goes full screen (not while typing)
@@ -205,6 +219,60 @@ export function mountRadioPanel(root, opts = {}) {
     const scaler = h('div', 'rp-scale');
     const panel = h('div', 'rp-panel');
     sizer.append(scaler); scaler.append(panel); root.append(sizer);
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-label', [opts.brandName, opts.model, 'radio panel'].filter(Boolean).join(' '));
+    const srPolite = liveRegion(root), srUrgent = liveRegion(root, { assertive: true });
+    const vfoNames = dual ? { A: 'MAIN', B: 'SUB' } : { A: 'VFO A', B: 'VFO B' };
+    const sr = createRadioAnnouncer({
+        say: t => announceInto(srPolite, t),
+        urgent: t => announceInto(srUrgent, t),
+        names: vfoNames,
+    });
+    // Arrow keys and Page Up / Page Down on a slider the panel draws itself:
+    // step(dir, big, shift) does the turning.
+    const keyTurn = (el, { label, step }) => {
+        el.tabIndex = 0;
+        el.setAttribute('role', 'slider');
+        el.setAttribute('aria-label', label);
+        el.setAttribute('aria-valuemin', '0');
+        el.setAttribute('aria-valuemax', '100');
+        el.setAttribute('aria-valuenow', '50');
+        el.addEventListener('keydown', e => {
+            const dir = { ArrowUp: 1, ArrowRight: 1, PageUp: 1, ArrowDown: -1, ArrowLeft: -1, PageDown: -1 }[e.key];
+            if (!dir || e.ctrlKey || e.metaKey || e.altKey) return;
+            e.preventDefault();
+            const n = e.key.startsWith('Page') ? 10 : 1;
+            for (let i = 0; i < n; i++) step(dir, e.shiftKey);
+        });
+    };
+
+    // AUDIO beside SCOPE: the app's audio waterfall in one window, shared by
+    // every pane's key, each lit while it is open (Bruce VK2RT, 2026-11-20).
+    const audioKeys = [];
+    const audioHost = opts.audioUrl ? new PopoutHost({
+        name: 'radio-audio',
+        url: opts.audioUrl + (opts.audioUrl.includes('?') ? '&' : '?') + 'window=radio-audio',
+        defaultSize: { width: 1000, height: 600 },
+        onChange: o => {
+            for (const k of audioKeys) {
+                k.classList.toggle('on', o);
+                k.title = o ? 'The audio waterfall is in its window: click to close it'
+                    : "Open the radio's receive audio in a waterfall window: click a signal there to tune to it";
+            }
+        },
+    }).start() : null;
+    const audioKey = () => {
+        const k = h('button', 'rp-wkey rp-spec-audio', 'AUDIO');
+        k.type = 'button';
+        k.title = "Open the radio's receive audio in a waterfall window: click a signal there to tune to it";
+        k.addEventListener('click', () => {
+            if (audioHost.isOpen) { audioHost.recall(); return; }
+            if (!audioHost.open())
+                k.title = 'The browser blocked the window: allow pop-ups for this address, then click again';
+        });
+        audioKeys.push(k);
+        return k;
+    };
 
     const button = (cls, kind, id, inert = false) => {
         const b = h('button', cls);
@@ -326,6 +394,9 @@ export function mountRadioPanel(root, opts = {}) {
     const meterWell = h('div', 'rp-meter-well');
     const meterSvg = s('svg', { width: 276, height: 160, viewBox: '0 0 250 145', class: 'rp-meter' });
     meterWell.append(meterSvg);
+    meterSvg.setAttribute('aria-hidden', 'true');
+    meterWell.setAttribute('role', 'img');
+    meterWell.setAttribute('aria-label', 'Meter');
     const meterBtns = h('div', 'rp-meter-btns');
     const meterBtnEls = {};
     const meterList = opts.meters ?? METERS;
@@ -387,6 +458,9 @@ export function mountRadioPanel(root, opts = {}) {
     chipsA.flags.style.display = 'contents';
     mainChips.append(chipsA.mode, chipsA.width, chipsA.agc, ...extraKinds.map(k => chipsA[k]), chipsA.flags);
     main.append(mainHead, mainFreq, mainChips);
+    // The digits are for the eye and the wheel; the box's label says it all.
+    mainFreq.setAttribute('aria-hidden', 'true');
+    main.setAttribute('role', 'group');
 
     const sub = h('div', 'rp-subvfo');
     const subHead = h('div', 'rp-vfo-head');
@@ -399,6 +473,8 @@ export function mountRadioPanel(root, opts = {}) {
     const subFreq = h('div', 'rp-subfreq');
     const subBig = h('span', 'big', '-.---'), subSmall = h('span', 'small', '.---');
     subFreq.append(subBig, subSmall);
+    subFreq.setAttribute('aria-hidden', 'true');
+    sub.setAttribute('role', 'group');
     const subChips = h('div', 'rp-chips');
     const chipsB = { mode: chip('dim'), width: chip('dim'), agc: chip('dim'), ...extraChips('dim'), flags: h('span') };
     chipsB.flags.style.display = 'contents';
@@ -505,7 +581,8 @@ export function mountRadioPanel(root, opts = {}) {
                 spanSel.append(o);
             }
             spanSel.value = '';
-            spanSel.addEventListener('change', () => act('span', spanSel.value, d.id));
+            // Let go of focus once picked, so the next state puts back a refused span.
+            spanSel.addEventListener('change', () => { const hz = spanSel.value; spanSel.blur(); act('span', hz, d.id); });
             tools.append(spanSel);
         }
         const holdKey = h('button', 'rp-wkey rp-spec-hold', 'HOLD');
@@ -515,6 +592,7 @@ export function mountRadioPanel(root, opts = {}) {
         setKey.type = 'button';
         setKey.title = 'Range, waterfall speed and brightness, smoothing, passband';
         tools.append(holdKey, setKey);
+        if (audioHost) tools.append(audioKey());
         wf.append(tools);
         const sets = specSettings(d.id);
         box.append(spec, axis, wf, sets.el);
@@ -566,6 +644,8 @@ export function mountRadioPanel(root, opts = {}) {
                         return;
                     }
                     act('spectrum', String(at.hz), d.id);
+                    // On a DX spot: its call goes to the logger too (Log4OM, when switched on).
+                    if (at.spot?.call) sendCallToLogger(at.spot.call);
                 });
                 // The wheel tunes that pane's VFO one step a notch, as the dial does.
                 el.addEventListener('wheel', e => {
@@ -615,7 +695,7 @@ export function mountRadioPanel(root, opts = {}) {
         const pinRead = h('div', 'rp-pin-read');
         spec.append(pinRead);
         sdrView.append(box);
-        panes[d.id] = { box, spec, pb, pbMid, cursor, spots: spotsEl, marks: marksEl, label, empty, oob, spanSel, holdKey, sets, axis, wf, name: d.name ?? '', text: '',
+        panes[d.id] = { box, spec, pb, pbMid, cursor, spots: spotsEl, marks: marksEl, label, empty, oob, spanSel, holdKey, sets, axis, wf, tools, name: d.name ?? '', text: '',
             pinHz: null, pinLines, pinRead, reread: xReread };
         drawPin(panes[d.id], 0, 0);
     }
@@ -773,6 +853,14 @@ export function mountRadioPanel(root, opts = {}) {
             },
             onStep: (vfo, dir) => act('dial', dir > 0 ? 'up' : 'down', vfo),
         });
+    let dialSlider = null;
+    if (act) {
+        dialSlider = dial;
+        keyTurn(dial, {
+            label: 'Main dial',
+            step: dir => act('dial', dir > 0 ? 'up' : 'down', dualDial ? st.sel : undefined),
+        });
+    }
     const stepRow = h('div', 'rp-step');
     const down = button('rp-key', 'step', 'down'); down.append(h('span', 'big', '−'));
     const stepKey = button('rp-key', 'step', 'cycle'); const stepTxt = h('span', 'rp-sub', '');
@@ -832,6 +920,7 @@ export function mountRadioPanel(root, opts = {}) {
     if (act && opts.clarTurn) {
         turnable(clarKnob.svg, { onStep: (_, dir) => act('knob', 'clar', undefined, dir) });
         clarKnob.svg.append(s('title', {}, 'Clarifier offset: mouse wheel or drag to turn'));
+        keyTurn(clarKnob.svg, { label: 'Clarifier offset', step: dir => act('knob', 'clar', undefined, dir) });
     }
     // A single dial tunes whichever VFO is selected: say which, in that VFO's
     // display colour. A dual dial's tags say it instead.
@@ -861,7 +950,10 @@ export function mountRadioPanel(root, opts = {}) {
         wrap.append(h('span', 'rp-legend', k.label), kn.svg, val);
         if (k.title) wrap.title = k.title;
         knobs.append(wrap);
-        knobEls[k.id] = { wrap, g: kn.g, val };
+        kn.svg.setAttribute('aria-hidden', 'true');
+        wrap.setAttribute('role', 'img');
+        wrap.setAttribute('aria-label', k.label);
+        knobEls[k.id] = { wrap, g: kn.g, val, label: k.label };
     }
 
     // Or the bottom row as receiver groups: MAIN | SHARED | SUB.
@@ -876,6 +968,16 @@ export function mountRadioPanel(root, opts = {}) {
         wrap.append(h('span', 'rp-legend', k.label), kn.svg, val);
         if (k.title) wrap.title = k.title;
         row.append(wrap);
+        kn.svg.setAttribute('aria-hidden', 'true');
+        if (act && k.turn)
+            keyTurn(wrap, {
+                label: k.label + (k.title ? '. ' + k.title.split('. Mouse')[0] : '') + '. Arrows turn the inner knob, Shift and arrows the outer',
+                step: (dir, shift) => act('knob', k.id + ':' + (shift ? 'outer' : 'inner'), vfo, dir),
+            });
+        else {
+            wrap.setAttribute('role', 'img');
+            wrap.setAttribute('aria-label', k.label);
+        }
         if (act && k.turn)
             turnable(kn.svg, {
                 partAt: (x, y) => {
@@ -951,17 +1053,21 @@ export function mountRadioPanel(root, opts = {}) {
 
     // ---- state ---------------------------------------------------------
     const st = {
-        freq: { A: 0, B: 0 }, view: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthHz: { A: null, B: null }, dataCentreHz: 0,
+        freq: { A: 0, B: 0 }, view: { A: 0, B: 0 }, mode: { A: '', B: '' }, widthHz: { A: null, B: null }, dataCentreHz: 0, edges: { A: null, B: null },
         s: { A: 0, B: 0 }, tx: false, meter: store.get(prefix + 'meter', 'PO'),
         txMeters: {}, spanHz: { A: 0, B: 0 }, theme: null, spots: [], marks: { edges: [], ticks: [] }, sel: 'A',
         specView: specViews[0],
     };
     if (!meterList.includes(st.meter)) st.meter = 'PO';
 
-    for (const pn of Object.values(panes)) { pn.view = new SpectrumView(pn.spec, pn.wf); pn.sets.apply(); }
+    for (const pn of Object.values(panes)) {
+        pn.view = new SpectrumView(pn.spec, pn.wf); pn.sets.apply();
+        for (const c of [...pn.spec.querySelectorAll('canvas'), ...pn.wf.querySelectorAll('canvas')]) c.setAttribute('aria-hidden', 'true');
+    }
 
     // ---- meter ---------------------------------------------------------
     let needle;
+    let meterSaid = '';
     function drawMeterFace() {
         const g = meterGeometry(0, meterScales[st.meter] ?? LOWER_SCALES.PO);
         meterSvg.textContent = '';
@@ -986,6 +1092,10 @@ export function mountRadioPanel(root, opts = {}) {
         const n = meterGeometry(frac).needle;
         needle.setAttribute('x1', n.x1); needle.setAttribute('y1', n.y1);
         needle.setAttribute('x2', n.x2); needle.setAttribute('y2', n.y2);
+        const said = st.tx || liveMeters.has(st.meter)
+            ? `${st.meter} meter ${Math.round(frac * 100)} percent`
+            : `S meter ${sMeterText(st.s[st.sel])}`;
+        if (said !== meterSaid) { meterSaid = said; meterWell.setAttribute('aria-label', said); }
     }
     function chooseMeter(m) { st.meter = m; store.set(prefix + 'meter', m); drawMeterFace(); }
 
@@ -1001,7 +1111,7 @@ export function mountRadioPanel(root, opts = {}) {
         const pn = panes[vfo];
         if (!pn) return;
         const span = st.spanHz[vfo], f = centreOf(vfo);
-        const pct = pn.sets.get().passband && passbandPercent(st.mode[vfo], st.widthHz[vfo], span, st.dataCentreHz, st.view[vfo]);
+        const pct = pn.sets.get().passband && passbandPercent(st.mode[vfo], st.widthHz[vfo], span, st.dataCentreHz, st.view[vfo], st.edges[vfo]);
         if (pct) { pn.pb.style.display = 'block'; pn.pb.style.left = pct.left + '%'; pn.pb.style.width = pct.width + '%'; }
         else pn.pb.style.display = 'none';
         const mid = pn.sets.get().passband ? passbandCentrePercent(st.mode[vfo], span, st.dataCentreHz, st.view[vfo]) : null;
@@ -1016,13 +1126,11 @@ export function mountRadioPanel(root, opts = {}) {
         drawPin(pn, f, span);
         pn.spots.textContent = '';
         if (span > 0 && f > 0) {
-            let row = 0;
-            for (const sp of st.spots) {
-                const pos = 50 + (sp.hz - f) / span * 100;
-                if (pos < 2 || pos > 98) continue;
+            const rows = spotLabelRows(pn.spec.clientHeight);
+            for (const { sp, pos, row } of layoutSpotLabels(st.spots, s => 50 + (s.hz - f) / span * 100, pn.spec.clientWidth, rows)) {
                 const el = h('div', 'rp-spot', sp.call);
                 el.style.left = pos + '%';
-                el.style.top = (30 + (row++ % 4) * 28) + 'px';
+                el.style.top = (30 + row * 28) + 'px';
                 pn.spots.append(el);
             }
         }
@@ -1104,10 +1212,25 @@ export function mountRadioPanel(root, opts = {}) {
     // than its id (IWC's DATA-U key is labelled USB-D), so either one lights it.
     function markModeKeys() {
         const m = st.mode[st.sel];
-        for (const [id, el] of Object.entries(modeEls)) el.classList.toggle('on', !!m && (id === m || el.textContent === m));
+        for (const [id, el] of Object.entries(modeEls)) {
+            const on = !!m && (id === m || el.textContent === m);
+            el.classList.toggle('on', on);
+            el.setAttribute('aria-pressed', String(on));
+        }
+    }
+
+    function labelVfo(vfo) {
+        const box = vfo === 'A' ? main : sub;
+        box.setAttribute('aria-label', describeVfo({
+            name: vfoNames[vfo], hz: st.freq[vfo], mode: st.mode[vfo],
+            selected: st.sel === vfo, tx: st.tx && st.sel === vfo,
+        }));
+        if (dialSlider) dialSlider.setAttribute('aria-valuetext',
+            `tunes ${vfoNames[st.sel]}, ${spokenFrequency(st.freq[st.sel]) || 'no frequency yet'}`);
     }
 
     function setVfoText(vfo) {
+        labelVfo(vfo);
         const f = formatFrequency(st.freq[vfo]);
         if (!st.freq[vfo]) {
             if (vfo === 'A') { mainBig.textContent = '-.---'; mainSmall.textContent = '.---'; }
@@ -1233,11 +1356,15 @@ export function mountRadioPanel(root, opts = {}) {
     // ---- API -----------------------------------------------------------
     const flagsFor = vfo => (vfo === 'A' ? chipsA : chipsB);
     return {
-        setModel(name) { model.textContent = name ?? ''; },
+        setModel(name) {
+            model.textContent = name ?? '';
+            panel.setAttribute('aria-label', [opts.brandName, name, 'radio panel'].filter(Boolean).join(' '));
+        },
         setFrequency(vfo, hz) {
             st.freq[vfo] = Number(hz) || 0;
             setVfoText(vfo);
             drawOverlays(vfo);
+            sr.frequency(vfo, st.freq[vfo]);
         },
         /**
          * How far that VFO's pane centre sits from its dial, in Hz: 0 (the
@@ -1254,6 +1381,8 @@ export function mountRadioPanel(root, opts = {}) {
             flagsFor(vfo).mode.textContent = st.mode[vfo];
             if (vfo === st.sel) markModeKeys();
             drawOverlays(vfo);
+            labelVfo(vfo);
+            sr.mode(vfo, st.mode[vfo]);
         },
         // `hz` null means the mode has no settable width (AM/FM): no chip, no passband.
         setWidth(vfo, hz) {
@@ -1265,6 +1394,11 @@ export function mountRadioPanel(root, opts = {}) {
         setDataShift(hz) {
             st.dataCentreHz = Number(hz) || 0;
             drawOverlays();
+        },
+        /** An Icom's Twin PBT shift of the passband's edges for a VFO (pbtShiftHz); null for none. */
+        setPassbandEdges(vfo, edges) {
+            st.edges[vfo] = edges ?? null;
+            drawOverlays(vfo);
         },
         setAgc(vfo, text) { flagsFor(vfo).agc.textContent = text ? 'AGC ' + text : ''; },
         // A vfoChips chip's text; empty hides it.
@@ -1301,6 +1435,8 @@ export function mountRadioPanel(root, opts = {}) {
             rxtx.textContent = st.tx ? 'TX' : 'RX';
             if (st.tx) { st.s.A = 0; st.s.B = 0; sFill.style.width = '0%'; sTxt.textContent = 'S0'; }
             drawNeedle();
+            labelVfo(st.sel);
+            sr.tx(st.tx, st.mode[st.sel]);
         },
         // 'A' | 'B': outlines that VFO, tags it SELECTED, and points the
         // needle and mode keys at it. The adapter decides what it means for
@@ -1334,10 +1470,17 @@ export function mountRadioPanel(root, opts = {}) {
             if (opts.clarKeys?.length || dualDial) clarName.textContent = 'Clarifier · ' + selName;
             markModeKeys();
             drawNeedle();
+            labelVfo('A'); labelVfo('B');
+            sr.selected(st.sel);
         },
         selected() { return st.sel; },
-        setSplit(on) { splitChip.classList.toggle('hidden', !on); },
-        setBand(id) { for (const [b, el] of Object.entries(bandEls)) el.classList.toggle('on', b === id); },
+        setSplit(on) { splitChip.classList.toggle('hidden', !on); sr.split(!!on); },
+        setBand(id) {
+            for (const [b, el] of Object.entries(bandEls)) {
+                el.classList.toggle('on', b === id);
+                el.setAttribute('aria-pressed', String(b === id));
+            }
+        },
         // `vfo` names a receiver group's key ('A' or 'B'; on a single-receiver
         // radio the one group is 'A').
         // Opens a list under key `id` (vfo as setKey's: 'mem' for a Memory
@@ -1389,6 +1532,7 @@ export function mountRadioPanel(root, opts = {}) {
             const k = keyEls[vfo ? vfo + ':' + id : id];
             if (!k) return;
             if (title !== undefined) k.b.title = title ?? '';
+            k.b.setAttribute('aria-pressed', String(!!(on || tx)));
             if (!k.led) { k.b.classList.toggle('on', on || tx); return; }
             k.led.className = 'rp-led' + (tx ? ' tx' : on ? ' on' : '');
             if (k.sub && sub !== undefined) k.sub.textContent = sub ?? '';
@@ -1447,13 +1591,15 @@ export function mountRadioPanel(root, opts = {}) {
             if (spanHz != null && Number(spanHz) !== st.spanHz[vfo]) {
                 st.spanHz[vfo] = Number(spanHz) || 0;
                 drawOverlays(vfo);
-                // The nearest listed span: a cropped span arrives a few Hz off.
-                if (pn.spanSel && st.spanHz[vfo] > 0 && document.activeElement !== pn.spanSel) {
-                    let best = null;
-                    for (const sp of opts.spectrumSpans)
-                        if (!best || Math.abs(Math.log(sp.hz / st.spanHz[vfo])) < Math.abs(Math.log(best.hz / st.spanHz[vfo]))) best = sp;
-                    pn.spanSel.value = String(best.hz);
-                }
+            }
+            // The nearest listed span: a cropped span arrives a few Hz off.
+            // Checked on every report, not just a change, so a span the
+            // server refused doesn't stay showing in the list.
+            if (spanHz != null && pn.spanSel && st.spanHz[vfo] > 0 && document.activeElement !== pn.spanSel) {
+                let best = null;
+                for (const sp of opts.spectrumSpans)
+                    if (!best || Math.abs(Math.log(sp.hz / st.spanHz[vfo])) < Math.abs(Math.log(best.hz / st.spanHz[vfo]))) best = sp;
+                if (pn.spanSel.value !== String(best.hz)) pn.spanSel.value = String(best.hz);
             }
             if (label !== undefined) pn.text = label ?? '';
             paneLabel(vfo);
@@ -1472,6 +1618,7 @@ export function mountRadioPanel(root, opts = {}) {
             c.title = text ?? '';
             const pn = panes[vfo];
             if (pn) { pn.oob.classList.toggle('on', !!text); pn.oob.title = text ?? ''; }
+            sr.outOfBand(vfo, text ?? null);
         },
         /** The spectrum is in its own window (true) or back on the board. */
         setSpectrumAway(away) {
@@ -1487,6 +1634,17 @@ export function mountRadioPanel(root, opts = {}) {
         setSpots(list) { st.spots = list ?? []; drawOverlays(); },
         // Band edges in Hz, and band-plan marks as { hz, label }, drawn on every pane.
         setBandMarks({ edges, ticks } = {}) { st.marks = { edges: edges ?? [], ticks: ticks ?? [] }; drawOverlays(); },
+        // A pane's tool strip (SPAN, HOLD, SCOPE), for the adapter to add
+        // its own keys to, e.g. REFINE from spectrum-refine.js.
+        spectrumTools(vfo = 'A') { return panes[vfo]?.tools ?? null; },
+        /** The pane's name at the start of its label, e.g. 'MAIN · ACC SCOPE'
+         *  once the server says the pane shows the radio's own scope. */
+        setSpectrumName(vfo, name) {
+            const pn = panes[vfo];
+            if (!pn) return;
+            pn.name = name ?? '';
+            paneLabel(vfo);
+        },
         spectrumView() { return st.specView; },
         setSpectrumView: id => setSpecView(id),
         setTheme,

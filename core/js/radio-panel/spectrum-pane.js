@@ -15,7 +15,8 @@
 // pointer naming the frequency a click would send.
 
 import { SpectrumView } from './spectrum-view.js';
-import { axisLabels, dialPercent, formatFrequency, holdView, passbandCentrePercent, passbandPercent, spanText, spectrumHzAt } from './panel-math.js';
+import { axisLabels, dialPercent, formatFrequency, holdView, layoutSpotLabels, passbandCentrePercent, passbandPercent, spanText, spectrumHzAt, spotLabelRows } from './panel-math.js';
+import { sendCallToLogger } from '../loggers/logger-callsign.js';
 
 function h(tag, cls, text) {
     const el = document.createElement(tag);
@@ -130,7 +131,10 @@ export class SpectrumPane {
             el.addEventListener('pointerleave', () => { lastX = null; over = null; hide(); });
             el.addEventListener('click', e => {
                 const a = at(el, lastX != null && Math.abs(lastX - e.clientX) < 1 ? lastX : e.clientX);
-                if (a) onTune(a.hz);
+                if (!a) return;
+                onTune(a.hz);
+                // On a DX spot: its call goes to the logger too (Log4OM, when switched on).
+                if (a.spot?.call) sendCallToLogger(a.spot.call);
             });
         }
     }
@@ -260,14 +264,17 @@ export class SpectrumPane {
         this._held = holdView(this._held, this._st.hz, wantedHz, this._st.spanHz);
         return this._held.viewHz;
     }
-    /** dataCentreHz: where the radio centres its DATA filter from the dial; see passbandHz. */
-    setPassband(mode, widthHz, dataCentreHz) {
+    /** dataCentreHz: where the radio centres its DATA filter from the dial; edges: an Icom's Twin PBT shift (pbtShiftHz). See passbandHz. */
+    setPassband(mode, widthHz, dataCentreHz, edges) {
         this._st.mode = mode ?? ''; this._st.widthHz = widthHz ?? null; this._st.dataCentreHz = dataCentreHz ?? 0;
+        this._st.edges = edges ?? null;
         this._draw();
     }
     setSpan(hz) {
         const s = Number(hz) || 0;
-        if (s === this._st.spanHz) return;
+        // Same span: only put the list back if it shows another one (a span
+        // the server refused still shows the one picked).
+        if (s === this._st.spanHz) { if (this._spanSel && this._spanSel.dataset.hz !== String(s)) this._showSpan(); return; }
         this._st.spanHz = s;
         this._draw();
         this._showSpan();
@@ -281,7 +288,9 @@ export class SpectrumPane {
         const sel = h('select', 'rp-pane-span');
         sel.title = 'Span';
         for (const s of spans) sel.append(new Option('SPAN ' + s.label, String(s.hz)));
-        sel.addEventListener('change', () => onSpan(Number(sel.value)));
+        // Once picked, the list lets go of focus and forgets what it showed,
+        // so the next frame puts it right if the server kept another span.
+        sel.addEventListener('change', () => { delete sel.dataset.hz; sel.blur(); onSpan(Number(sel.value)); });
         wrap.append(sel);
         this._label.after(wrap);
         this._spanSel = sel;
@@ -294,6 +303,7 @@ export class SpectrumPane {
         const sel = this._spanSel;
         if (!sel || document.activeElement === sel) return;
         const n = this._st.spanHz;
+        sel.dataset.hz = String(n);
         sel.querySelector('.rp-span-other')?.remove();
         if (!n) { sel.selectedIndex = -1; return; }
         const o = [...sel.options].find(x => Math.abs(Number(x.value) - n) <= Number(x.value) * 0.02);
@@ -348,7 +358,7 @@ export class SpectrumPane {
 
     _draw() {
         const s = this._st;
-        const pct = s.passband && passbandPercent(s.mode, s.widthHz, s.spanHz, s.dataCentreHz, s.view);
+        const pct = s.passband && passbandPercent(s.mode, s.widthHz, s.spanHz, s.dataCentreHz, s.view, s.edges);
         if (pct) { this._pb.style.display = 'block'; this._pb.style.left = pct.left + '%'; this._pb.style.width = pct.width + '%'; }
         else this._pb.style.display = 'none';
         const mid = s.passband ? passbandCentrePercent(s.mode, s.spanHz, s.dataCentreHz, s.view) : null;
@@ -368,13 +378,12 @@ export class SpectrumPane {
         const s = this._st;
         this._spots.textContent = '';
         if (!s.showSpots || !(s.spanHz > 0) || !(s.hz > 0)) return;
-        let row = 0;
-        for (const sp of s.spots) {
-            const pos = 50 + (sp.hz - s.hz - s.view) / s.spanHz * 100;
-            if (pos < 2 || pos > 98) continue;
+        const box = this._spots.parentElement;
+        const rows = spotLabelRows(box?.clientHeight ?? 0);
+        for (const { sp, pos, row } of layoutSpotLabels(s.spots, p => 50 + (p.hz - s.hz - s.view) / s.spanHz * 100, box?.clientWidth ?? 0, rows)) {
             const el = h('div', 'rp-spot', sp.call);
             el.style.left = pos + '%';
-            el.style.top = (30 + (row++ % 4) * 28) + 'px';
+            el.style.top = (30 + row * 28) + 'px';
             this._spots.append(el);
         }
     }

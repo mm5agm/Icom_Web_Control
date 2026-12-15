@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="iwc" data-gauge-faces="icom">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -76,8 +76,28 @@
                             <partial name="_ViewPickerPartial" model='"nav-link text-dark"' />
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/SpotMap" target="iwc-spot-map" title="Spot Map - who hears you and who you hear, live from PSK Reporter; opens in a new window for a second monitor">
+                                <i class="bi bi-globe-europe-africa" aria-hidden="true"></i> Spot Map
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/Recorder" target="iwc-recorder" title="QSO Recorder - record what the radio receives to .wav files on this computer; opens in a new window">
+                                <i class="bi bi-record-circle" aria-hidden="true"></i> Recorder
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/Rotator" target="iwc-rotator" title="Rotator - beam heading, Turn and Stop for a GS-232 rotator controller; opens in a new window">
+                                <i class="bi bi-compass" aria-hidden="true"></i> Rotator
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/CwPaddle" title="CW Paddle - key the radio from a paddle on a MIDI adapter">
                                 <i class="bi bi-soundwave" aria-hidden="true"></i> CW Paddle
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-page="/VoiceKeyer" target="iwc-voice-keyer" title="Voice Keyer - voice messages kept on this computer or in the radio, transmitted at a click; opens in a new window">
+                                <i class="bi bi-megaphone" aria-hidden="true"></i> Voice Keyer
                             </a>
                         </li>
                         <li class="nav-item">
@@ -149,10 +169,15 @@
     @* Builds every hub connection with a retry policy that never gives up -
        shared with YWC; lives in core/js/hub/. Must load before site.js. *@
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    @* Web TX keep-alive (review 2026-12-10 item 1): watches /api/cat/tx; core js/ui. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script src="~/js/ui/site.js" asp-append-version="true"></script>
     <!-- Update banner — shared with YWC; lives in core/js/update/ and is copied
          into wwwroot by the CopySharedCoreJs target. Independent of site.js. -->
     <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
+    <!-- Asks to save the radio menu when there is none, it is a month old, or a level changed. -->
+    <script src="~/js/ui/radio-menu-reminder.js" asp-append-version="true"
+            data-saving-text="Saving: reading the menu, then the front panel settings (about ten seconds). Nothing on the radio is changed."></script>
     <!-- Puts the clicked movable dialog in front of the others. Shared with YWC,
          from core/js/dialogs/. -->
     <script src="~/js/dialogs/dialog-stack.js" asp-append-version="true"></script>
@@ -171,7 +196,7 @@
         try
         {
             var _iwcSettings = await _iwcSettingsService.GetSettingsAsync();
-            _iwcVoiceEnabled = _iwcSettings.VoiceControlEnabled;
+            _iwcVoiceEnabled = _iwcSettings.VoiceControlEnabled && OperatingSystem.IsWindows();
         }
         catch { /* settings unavailable -> defaults */ }
     }
@@ -181,5 +206,6 @@
     <script src="~/js/ui/voice-control.js" asp-append-version="true"></script>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Scripts", required: false)
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Icom_Web_Control.Hubs;
 using Icom_Web_Control.Models;
 using Icom_Web_Control.Services.Civ;
+using RadioWebControl.Core.Services.Spectrum;
 
 namespace Icom_Web_Control.Services
 {
@@ -56,6 +57,15 @@ namespace Icom_Web_Control.Services
         // reads "in use" and the answer is wrong either way.
         private volatile bool _findInProgress;
 
+        // The poll loop's heartbeat, for the watchdog in ExecuteAsync: when the
+        // loop last started a step, and which step. IWC #128 / D#51: the loop
+        // stopped after dropping the link and nothing in the log said where.
+        private long _loopBeatMs = Environment.TickCount64;
+        private volatile string _loopStage = "starting";
+        private const int LoopStallWarnMs = 20000;
+        // Keeps the watchdog's lines for the Diagnostics page (IWC D#51).
+        private readonly StarvationMonitor? _load;
+
         // PowerOnAtStart is tried once per run, the first time the port opens:
         // after that a radio that stops answering was switched off on purpose.
         private bool _startPowerOnTried;
@@ -71,6 +81,7 @@ namespace Icom_Web_Control.Services
         // The radio's CI-V address. Starts at the IC-7300 MkII default and is
         // replaced with whatever actually answers (reply From byte) on connect.
         private byte _radioAddress = CivProtocol.DefaultRadioAddress;
+        private int _noAnswerCount; // connects in a row with no answer; see ConnectAsync
 
         // Spectrum scope (block 6): reassembles the unsolicited 27 00 waveform
         // stream and counts broadcasts so we can re-assert "streaming" as a
@@ -83,6 +94,18 @@ namespace Icom_Web_Control.Services
         // on record. The panel's Low/High/Gain sliders make the display itself
         // useless as evidence. See ScopeProbe.cs.
         private readonly ScopeProbe _scopeProbe = new();
+
+        // Refine: each sweep averaged with the last few before any page draws
+        // it, so the floor settles and weak signals stand out (ScopeRefine has
+        // the steps and the measurements). Both refiners are used only on the
+        // serial reader thread. The primary one sees the sweeps centred on the
+        // operating VFO, refined before the watch panel's crop is cut from
+        // them; a cross-band peek is another band, so it has its own. The step
+        // is read from settings on the slow poll, like the pseudo-dual flags.
+        // The scope probe and anything else that measures see the raw sweep.
+        private readonly SpectrumRefiner _refinePrimary = new(ScopeRefine.WeightFor(ScopeRefine.DefaultLevel));
+        private readonly SpectrumRefiner _refinePeek = new(ScopeRefine.WeightFor(ScopeRefine.DefaultLevel));
+        private volatile int _refineLevel = ScopeRefine.DefaultLevel;
 
         // TickCount64 of the last completed sweep, written on the serial-reader
         // thread and read by the poll loop to decide whether the scope is live.
@@ -196,6 +219,11 @@ namespace Icom_Web_Control.Services
         // explanation sent alongside the "blocked" status.
         private volatile string? _scopeOutputBlocked;
 
+        // The original IC-7300's CI-V USB Port, read at connect (1A 05 00 74):
+        // CivProtocol.CivUsbPortLink / CivUsbPortUnlink, or -1 when not read
+        // (another model, or no answer). Lets a refused scope name the cause.
+        private volatile int _usbPortSetting = -1;
+
         // Set by RequestScopeStatusAnnounce (a browser just connected) and cleared
         // by the next sweep, which announces regardless of where the periodic
         // counter happens to be. int rather than bool so Interlocked can
@@ -272,6 +300,7 @@ namespace Icom_Web_Control.Services
             // the scope on and the port is open, so it sits below both of those.
             var blocked = _scopeOutputBlocked;
             string status = !_bus.IsOpen      ? "disconnected"
+                          : !HasScope         ? "noscope"
                           : _operatorScopeOff ? "unconfigured"
                           : blocked != null   ? "blocked"
                                               : "connecting";
@@ -352,7 +381,7 @@ namespace Icom_Web_Control.Services
             double? measured = (age is <= ScopeRateStaleSeconds && rate > 0) ? rate : null;
 
             return new ScopeDiagnostics(
-                Enabled: !_operatorScopeOff,
+                Enabled: HasScope && !_operatorScopeOff,
                 SweepsCompleted: _scope.SweepsCompleted,
                 SweepsDiscarded: _scope.SweepsDiscarded,
                 SecondsSinceLastSweep: age,
@@ -360,7 +389,8 @@ namespace Icom_Web_Control.Services
                 // Only meaningful while the operator wants the scope on, matching
                 // the precedence in AnnounceScopeStatus — a stale refusal from
                 // before they switched it off would otherwise outrank "off".
-                BlockedReason: _operatorScopeOff ? null : _scopeOutputBlocked);
+                BlockedReason: _operatorScopeOff ? null : _scopeOutputBlocked,
+                NoScope: !HasScope);
         }
 
         public CivRadioController(
@@ -370,10 +400,12 @@ namespace Icom_Web_Control.Services
             IHubContext<RadioHub> hubContext,
             RadioFinder finder,
             ILogger<CivRadioController> logger,
-            IHostApplicationLifetime? lifetime = null)
+            IHostApplicationLifetime? lifetime = null,
+            StarvationMonitor? load = null)
         {
+            _load = load;
             _state = state;
-            _bus = bus;
+            _bus = new CivFrameGuard(bus, () => ModelId, logger, () => _chosenModel);
             _settings = settings;
             _hubContext = hubContext;
             _finder = finder;
@@ -390,11 +422,44 @@ namespace Icom_Web_Control.Services
         public bool IsConnected => _bus.IsOpen;
         public string? ModelId { get; private set; }
 
+        // The model chosen in Settings, for the frame guard's transmit block: an
+        // under-test radio whose CI-V address was changed isn't recognised from
+        // its ID, so the choice in Settings is honoured as well.
+        private volatile string? _chosenModel;
+
+        /// <summary>
+        /// Off Windows, opening a serial port may raise DTR and RTS, and a radio set
+        /// to use them transmits. So no port opens until the operator has confirmed
+        /// the radio's items are OFF, and each connect checks. Windows opens with both
+        /// lines low. A property so tests can run this on any system.
+        /// </summary>
+        internal bool CheckUsbLines { get; set; } = !OperatingSystem.IsWindows();
+
+        /// <summary>
+        /// How long to listen, once the port opens, for scope data left flowing by
+        /// an earlier session (see <see cref="StopLeftoverScopeStreamAsync"/>). Zero
+        /// skips the check; the tests set it so a connect doesn't wait.
+        /// </summary>
+        internal int LeftoverScopeListenMs { get; set; } = 300;
+
+        // TickCount64 of the last 27 00 frame of any kind, and who sent it. Unlike
+        // _lastSweepTicks this counts part-sweeps too, so a stream the assembler
+        // can't make sense of yet (address unknown, mid-sweep) is still seen.
+        private long _lastScopeFrameTicks;
+        private volatile byte _lastScopeFrameFrom;
+
+        /// <summary>The byte for attenuator on. "20" stays the app's own word for on, whatever the size.</summary>
+        private byte AttenuatorOnCode => RadioProfile.ForModel(ModelId)?.AttenuatorOn ?? CivProtocol.AttOn20dB;
+
+        /// <summary>False once a radio with no spectrum scope has identified itself. Nothing scope-related is sent to it.</summary>
+        private bool HasScope => RadioProfile.ForModel(ModelId)?.HasScope ?? true;
+
         // -- IRadioController ---------------------------------------------------
 
         public async Task<bool> ConnectAsync(CancellationToken cancellationToken = default)
         {
             var settings = await _settings.GetSettingsAsync();
+            _chosenModel = settings.RadioModel;
             var port = settings.SerialPort;
             var baud = settings.BaudRate;
 
@@ -406,7 +471,9 @@ namespace Icom_Web_Control.Services
             if (string.IsNullOrWhiteSpace(port))
             {
                 var present = System.IO.Ports.SerialPort.GetPortNames();
-                if (present.Length == 1)
+                // Off Windows a lone port may be the console or some other device,
+                // so it has to be chosen by hand.
+                if (present.Length == 1 && OperatingSystem.IsWindows())
                 {
                     port = present[0];
                     settings.SerialPort = port;
@@ -420,9 +487,21 @@ namespace Icom_Web_Control.Services
                         : "none";
                     _state.ConnectionStatusText =
                         $"No serial port has been chosen yet. Ports available now: {list}. " +
-                        "Open Settings → Radio & CAT and press Find my radio, or choose the port from the list.";
+                        (OperatingSystem.IsWindows()
+                            ? "Open Settings → Radio & CAT and press Find my radio, or choose the port from the list."
+                            : "Open Settings → Radio & CAT and choose the port from the list.");
                     return false;
                 }
+            }
+
+            if (CheckUsbLines && settings.UsbLinesOffConfirmedFor != settings.UsbLinesKey())
+            {
+                // Also lets go of a port the operator has just moved away from.
+                await _bus.CloseAsync();
+                _state.ConnectionStatusText =
+                    $"IWC hasn't opened {port}. Opening it could make the radio transmit unless its USB lines are switched off. " +
+                    "Open Settings → Radio & CAT and confirm.";
+                return false;
             }
 
             _logger.LogInformation("[CivRadioController] Connecting to {Port} @ {Baud} 8N1…", port, baud);
@@ -433,20 +512,20 @@ namespace Icom_Web_Control.Services
                 // cable in a different USB socket, driver not loaded) — surface
                 // the configured port and the list actually present so the fix
                 // is obvious without digging through logs or Device Manager.
+                // Access denied means another program holds the port (YWC #460), so
+                // say that plainly, not "may be"; the loop keeps trying either way.
                 var available = System.IO.Ports.SerialPort.GetPortNames();
-                if (Array.IndexOf(available, port) < 0)
+                if (!RadioWebControl.Core.Services.SerialPortPaths.IsPresent(port, available))
                 {
                     var list = available.Length > 0
                         ? string.Join(", ", available.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                         : "none";
                     _state.ConnectionStatusText =
-                        $"Serial port {port} not found. Ports available now: {list}. " +
-                        "Check the radio is on and the USB cable is connected, then choose the correct port in Settings → Radio & CAT (or press Find my radio there).";
+                        ConnectFailureText.Describe(ConnectFailure.PortMissing, port) + $" Ports available now: {list}.";
                 }
                 else
                 {
-                    _state.ConnectionStatusText =
-                        $"Serial port {port} is present but could not be opened — it may be in use by another program (e.g. WSJT-X or another CAT app).";
+                    _state.ConnectionStatusText = ConnectFailureText.Describe(_bus.LastOpenFailure, port);
                 }
                 return false;
             }
@@ -460,26 +539,64 @@ namespace Icom_Web_Control.Services
             // link — so a powered-off radio reads as disconnected (steady red)
             // instead of flashing the power button green↔red as each reconnect
             // flags "connected" only to drop on the very next read miss.
+            // Before asking anything: a radio still streaming scope data from an
+            // earlier session can drop most of what we send (IWC #128).
+            await StopLeftoverScopeStreamAsync(cancellationToken);
+
             await IdentifyAsync(cancellationToken); // learn address/model if it answers; best-effort
             bool firstOpen = !_startPowerOnTried;
             _startPowerOnTried = true;
             if (await ReadOperatingFrequencyAsync(cancellationToken) <= 0
-                && !(firstOpen && settings.PowerOnAtStart && await PowerOnAtStartAsync(cancellationToken)))
+                // Not off Windows: the radio would come up with the lines already raised,
+                // and a container restarting on its own could be doing it with nobody there.
+                && !(firstOpen && settings.PowerOnAtStart && !CheckUsbLines && await PowerOnAtStartAsync(cancellationToken)))
             {
+                // Say what came back, on the first miss and about once a minute after,
+                // so a radio left off doesn't fill the log. Before this the log showed
+                // only "Connecting…" lines and nothing about why (IWC #128).
+                if (_noAnswerCount++ % 15 == 0)
+                    _logger.LogWarning("[CivRadioController] No answer on {Port} at {Baud} to a frequency read at CI-V address " +
+                                       "{Addr:X2} (model {Model}). Bytes received: {Bytes}",
+                        port, baud, _radioAddress, ModelId, _bus.RecentReceivedHex());
                 await _bus.CloseAsync();
-                _state.ConnectionStatusText =
-                    $"Serial port {port} opened, but the radio isn't responding — is it powered on?";
+                _state.ConnectionStatusText = ConnectFailureText.RadioNotAnswering(port);
                 return false;
+            }
+
+            if (CheckUsbLines)
+            {
+                var problem = await FindUsbLineProblemAsync(cancellationToken);
+                if (problem != null)
+                {
+                    // Closing drops the lines, so this comes before anything else. The
+                    // confirmation goes too, or the retry would raise them every few seconds.
+                    await _bus.CloseAsync();
+                    settings.UsbLinesOffConfirmedFor = "";
+                    await _settings.SaveSettingsAsync(settings);
+                    _logger.LogWarning("[CivRadioController] Closed {Port}: {Problem}", port, problem);
+                    _state.ConnectionStatusText =
+                        $"IWC closed {port}: {problem} Fix that, then confirm again in Settings → Radio & CAT.";
+                    return false;
+                }
             }
 
             // Link is genuinely up — clear any earlier problem banner.
             _state.ConnectionStatusText = "";
+            _noAnswerCount = 0;
+
+            // A radio with a Sub band (IC-9700): IWC drives Main, so select it,
+            // so the frequency and mode commands and the scope are all Main's.
+            if (RadioProfile.ForModel(ModelId)?.HasSubBand == true)
+                await SelectMainBandAsync(cancellationToken);
 
             // Seed the RX controls so every slider/dropdown shows the radio's
             // real position on first paint rather than a default. All are
             // receiver-wide, so both panels mirror the one value. Best-effort —
             // a miss just leaves the existing default.
             await SeedRxControlsAsync(cancellationToken);
+
+            // Before the scope is turned on, so a refusal can name the cause.
+            await ReadUsbPortSettingAsync(settings, cancellationToken);
 
             // Turn on the CI-V spectrum scope and its waveform-to-controller
             // stream so the radio starts pushing 27 00 frames we reassemble into
@@ -492,6 +609,56 @@ namespace Icom_Web_Control.Services
             AnnounceScopeStatus();
 
             return true;
+        }
+
+        /// <summary>
+        /// Why this radio must not stay connected off Windows, or null if it may. Only
+        /// a clear answer passes: a reply that doesn't come counts against. These only
+        /// read; IWC never changes the items itself.
+        /// </summary>
+        private async Task<string?> FindUsbLineProblemAsync(CancellationToken ct)
+        {
+            // First, because if the lines have keyed the radio this ends it.
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                CivProtocol.CmdTransmit, CivProtocol.SubTxStatus);
+            bool? transmitting = null;
+            for (int i = 0; i < 2 && transmitting == null; i++)
+            {
+                var reply = await TransactAsync(frame, CivProtocol.CmdTransmit, cancellationToken: ct);
+                if (reply != null && reply.Cmd == CivProtocol.CmdTransmit
+                    && reply.Data.Length >= 2 && reply.Data[0] == CivProtocol.SubTxStatus)
+                    transmitting = reply.Data[1] != 0;
+            }
+            if (transmitting == null) return "the radio didn't say whether it was transmitting.";
+            if (transmitting == true) return "the radio was transmitting when IWC connected.";
+
+            // Asked again because a model left from an earlier connect could be out of date.
+            if (!await IdentifyAsync(ct)) return "the radio didn't say which model it is.";
+            var profile = RadioProfile.ForModel(ModelId);
+            if (profile == null) return $"IWC doesn't know which items to check on this radio ({ModelId}).";
+
+            foreach (var (item, name) in profile.UsbLineItems)
+            {
+                var value = await ReadMenuItemAsync(item, ct) ?? await ReadMenuItemAsync(item, ct);
+                if (value == null) return $"IWC couldn't read {name} from the radio.";
+                if (value.Length != 1 || value[0] != 0) return $"{name} isn't OFF on the radio.";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Select the Main band (07 D0) and the Main scope (27 12 00) on a radio
+        /// with a Sub band. Best-effort: a miss is logged, and IWC carries on.
+        /// </summary>
+        private async Task SelectMainBandAsync(CancellationToken ct)
+        {
+            var band = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                CivProtocol.CmdSelectVfo, CivProtocol.SelectMainBand);
+            var reply = await TransactAsync(band, CivProtocol.AckOk, cancellationToken: ct);
+            if (reply == null || reply.Cmd != CivProtocol.AckOk)
+                _logger.LogWarning("[CivRadioController] selecting the Main band was not acknowledged");
+            if (HasScope)
+                await SendScopeSetAsync(CivProtocol.SubScopeMainSub, CivProtocol.ScopeMain, "Main scope", ct);
         }
 
         // -- Spectrum scope (Phase 3 block 6) ----------------------------------
@@ -508,7 +675,7 @@ namespace Icom_Web_Control.Services
         {
             // Respect a manual scope-off from an earlier session — don't switch the
             // scope back on under the operator on reconnect.
-            if (_operatorScopeOff)
+            if (_operatorScopeOff || !HasScope)
                 return;
 
             // Pick up a Fixed choice made in an earlier run before asserting a
@@ -526,6 +693,48 @@ namespace Icom_Web_Control.Services
                 center ? "scope center mode" : "scope fixed mode", ct);
         }
 
+        private const int LeftoverScopeQuietMs = 250;
+        private const int LeftoverScopeTries = 8;
+
+        /// <summary>
+        /// Stop scope data that is already flowing when the port opens. IWC turns
+        /// on the radio's waveform output (27 11 01) when it connects, and the radio
+        /// keeps sending until it is told to stop or switched off. After IWC was
+        /// killed, or closed without a clean stop, the next start found it still
+        /// pouring out. On a radio set to CI-V USB Port = Link to [REMOTE], which
+        /// echoes and drops what arrives while it is sending, most of the start-up
+        /// questions were lost: a start that took minutes, "Waiting for data", and
+        /// everything fine after the radio was switched off and on (IWC #128, an
+        /// original IC-7300). So send 27 11 00 to whoever is streaming, and repeat
+        /// until the stream goes quiet. EnableScopeAsync turns it back on once the
+        /// radio is identified and read. Only a scope setting: nothing transmits.
+        /// </summary>
+        private async Task StopLeftoverScopeStreamAsync(CancellationToken ct)
+        {
+            if (LeftoverScopeListenMs <= 0) return;
+            long opened = Environment.TickCount64;
+            await Task.Delay(LeftoverScopeListenMs, ct);
+            if (Volatile.Read(ref _lastScopeFrameTicks) < opened) return;
+
+            byte from = _lastScopeFrameFrom;
+            _logger.LogWarning("[CivRadioController] Scope data from {Addr:X2} was already flowing when the port opened, " +
+                               "left on by an earlier session. Stopping it before talking to the radio.", from);
+            var off = CivProtocol.BuildFrame(from, CivProtocol.ControllerAddress,
+                CivProtocol.CmdScope, CivProtocol.SubScopeOutput, 0x00);
+            for (int i = 1; i <= LeftoverScopeTries; i++)
+            {
+                await _bus.SendRawAsync(off, ct);
+                await Task.Delay(LeftoverScopeQuietMs * 2, ct);
+                if (Environment.TickCount64 - Volatile.Read(ref _lastScopeFrameTicks) >= LeftoverScopeQuietMs)
+                {
+                    _logger.LogInformation("[CivRadioController] Scope data stopped after {Count} request(s).", i);
+                    return;
+                }
+            }
+            _logger.LogWarning("[CivRadioController] Scope data still flowing after {Count} requests to stop it. " +
+                               "Carrying on; switching the radio off and on stops it.", LeftoverScopeTries);
+        }
+
         /// <summary>
         /// Turn the scope + waveform output on or off (CI-V 27 10 / 27 11). On
         /// re-asserts the scope mode too; off stops the 27 00 stream. Remembers a
@@ -533,6 +742,8 @@ namespace Icom_Web_Control.Services
         /// </summary>
         public async Task SetScopeEnabledAsync(bool enabled, CancellationToken cancellationToken = default)
         {
+            if (!HasScope)
+                return;
             _operatorScopeOff = !enabled;
             if (enabled)
             {
@@ -565,6 +776,9 @@ namespace Icom_Web_Control.Services
         /// </summary>
         public async Task SetScopeModeAsync(bool center, CancellationToken cancellationToken = default)
         {
+            // Before the setting is saved: this choice belongs to a radio with a scope.
+            if (!HasScope)
+                return;
             // Remember a manual Fixed choice so a later reconnect respects it
             // instead of forcing Center (see EnableScopeAsync), and mirror it to
             // settings so a restart does too.
@@ -678,22 +892,63 @@ namespace Icom_Web_Control.Services
             if (result != ScopeSetResult.Refused) return;
 
             var settings = await _settings.GetSettingsAsync();
-            // The restriction is the original IC-7300's alone. Prefer what the radio
-            // told us about itself over the configured model, so a mis-set Radio
-            // Model dropdown cannot produce advice for the wrong rig.
-            bool isOriginal = (ModelId ?? settings.RadioModel ?? string.Empty)
-                .Replace("-", "").Replace(" ", "")
-                .Equals("IC7300", StringComparison.OrdinalIgnoreCase);
-
-            _scopeOutputBlocked = isOriginal && settings.BaudRate < 115200
-                ? $"The IC-7300 only sends scope data at 115200 baud — this connection is {settings.BaudRate}. " +
-                  "On the radio set MENU → SET → Connectors → CI-V → CI-V USB Baud Rate to 115200 " +
-                  "(and CI-V USB Port to \"Unlink from [REMOTE]\"), then set Baud Rate to 115200 in Settings."
-                : "The radio refused the scope waveform-output command (CI-V 27 11). " +
-                  "Check CI-V USB Port is \"Unlink from [REMOTE]\" in the radio's Connectors menu.";
+            _scopeOutputBlocked = ScopeRefusedReason(IsOriginalIc7300(settings), settings.BaudRate, _usbPortSetting);
 
             _logger.LogWarning("[CivRadioController] Scope waveform output refused: {Reason}", _scopeOutputBlocked);
             AnnounceScopeStatus(force: true);
+        }
+
+        /// <summary>
+        /// What to tell the operator when the radio refuses scope waveform output
+        /// (27 11). <paramref name="usbPort"/> is the original IC-7300's CI-V USB
+        /// Port as read at connect (<see cref="CivProtocol.CivUsbPortLink"/>,
+        /// <see cref="CivProtocol.CivUsbPortUnlink"/>, or -1 when not read). When
+        /// the radio has said it is on Link, that is the cause for certain and
+        /// the advice says so, rather than leaving the operator to check.
+        /// </summary>
+        internal static string ScopeRefusedReason(bool isOriginalIc7300, int baud, int usbPort)
+        {
+            if (isOriginalIc7300 && usbPort == CivProtocol.CivUsbPortLink)
+                return "Your IC-7300's CI-V USB Port is set to \"Link to [REMOTE]\", and the radio only sends " +
+                       "scope data over USB when it is unlinked. On the radio, MENU → SET → Connectors → CI-V: " +
+                       "set CI-V USB Port to \"Unlink from [REMOTE]\" first, then CI-V USB Baud Rate to 115200. " +
+                       "Then set Baud Rate to 115200 in Settings so the two match.";
+            if (isOriginalIc7300 && baud < 115200)
+                return $"The IC-7300 only sends scope data at 115200 baud — this connection is {baud}. " +
+                       "On the radio set MENU → SET → Connectors → CI-V → CI-V USB Baud Rate to 115200 " +
+                       "(and CI-V USB Port to \"Unlink from [REMOTE]\"), then set Baud Rate to 115200 in Settings.";
+            return "The radio refused the scope waveform-output command (CI-V 27 11). " +
+                   "Check CI-V USB Port is \"Unlink from [REMOTE]\" in the radio's Connectors menu.";
+        }
+
+        /// <summary>
+        /// The scope's USB restrictions are the original IC-7300's alone. Prefer
+        /// what the radio told us about itself over the configured model, so a
+        /// mis-set Radio Model dropdown cannot produce advice for the wrong rig.
+        /// </summary>
+        private bool IsOriginalIc7300(ApplicationSettings settings)
+            => (ModelId ?? settings.RadioModel ?? string.Empty)
+                .Replace("-", "").Replace(" ", "")
+                .Equals("IC7300", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Read the original IC-7300's CI-V USB Port setting (1A 05 00 74) into
+        /// <see cref="_usbPortSetting"/>, so a refused scope can say exactly why.
+        /// A read only, best-effort: a miss leaves it unknown and the older advice
+        /// stands. Not sent to any other model, whose SET menus number differently.
+        /// </summary>
+        private async Task ReadUsbPortSettingAsync(ApplicationSettings settings, CancellationToken ct)
+        {
+            _usbPortSetting = -1;
+            if (!IsOriginalIc7300(settings)) return;
+            int v = await ReadSetMenuByteAsync(CivProtocol.MenuHiCivUsbPort, CivProtocol.MenuLoCivUsbPort, ct);
+            if (v is not (CivProtocol.CivUsbPortLink or CivProtocol.CivUsbPortUnlink)) return;
+            _usbPortSetting = v;
+            if (v == CivProtocol.CivUsbPortLink)
+                _logger.LogWarning("[CivRadioController] The IC-7300's CI-V USB Port is \"Link to [REMOTE]\". " +
+                                   "It needs \"Unlink from [REMOTE]\" and 115200 baud to send the scope over USB.");
+            else
+                _logger.LogInformation("[CivRadioController] The IC-7300's CI-V USB Port is \"Unlink from [REMOTE]\".");
         }
 
         /// <summary>
@@ -704,6 +959,8 @@ namespace Icom_Web_Control.Services
         /// </summary>
         public async Task SetScopeSpanAsync(int spanHz, CancellationToken cancellationToken = default)
         {
+            if (!HasScope)
+                return;
             // The radio stores the span field as the sent value ÷ 100 (verified
             // on the IC-7300 MkII: sending 250000 yields span field 2500). So to
             // set span field F (the ± half-width in Hz the waveform reports), send
@@ -741,6 +998,11 @@ namespace Icom_Web_Control.Services
         {
             if (frame.Cmd != CivProtocol.CmdScope)
                 return;
+            if (frame.Data.Length > 0 && frame.Data[0] == CivProtocol.SubScopeWaveform)
+            {
+                _lastScopeFrameFrom = frame.From;
+                Volatile.Write(ref _lastScopeFrameTicks, Environment.TickCount64);
+            }
             var sweep = _scope.Add(frame);
             if (sweep == null)
                 return;
@@ -756,6 +1018,10 @@ namespace Icom_Web_Control.Services
             // The stream is alive, so the watchdog's budget is refilled.
             Volatile.Write(ref _reassertsSinceSweep, 0);
             AccumulateSweepRate(sweepTicks);
+
+            double refineWeight = ScopeRefine.WeightFor(_refineLevel);
+            _refinePrimary.Weight = refineWeight;
+            _refinePeek.Weight = refineWeight;
 
             // The radio's live scope mode (tracks front-panel changes), carried on
             // every SpectrumUpdate so the panel can label CENT / FIX etc.
@@ -774,6 +1040,7 @@ namespace Icom_Web_Control.Services
 
             if (!_pseudoDual)
             {
+                sweep = Refine(_refinePrimary, sweep);
                 if (announce)
                     SendHub("SdrStatus", new { sdrId = "A", status = "streaming" });
                 SendHub("SpectrumUpdate", new
@@ -807,6 +1074,7 @@ namespace Icom_Web_Control.Services
                     sweep.CentreHz, sweep.SpanHz, peekHz, onWatchBand ? "panel " + peek : "primary (not on the watch band)");
                 if (onWatchBand)
                 {
+                    sweep = Refine(_refinePeek, sweep);
                     if (announce)
                         SendHub("SdrStatus", new { sdrId = peek, status = "streaming" });
                     SendHub("SpectrumUpdate", new
@@ -833,6 +1101,8 @@ namespace Icom_Web_Control.Services
             string watchId   = active == RadioVfo.A ? "B" : "A";
             long watchHz     = active == RadioVfo.A ? _state.FrequencyB : _state.FrequencyA;
 
+            // Refined before the crop, so the watch panel's slice is refined too.
+            sweep = Refine(_refinePrimary, sweep);
             if (announce)
                 SendHub("SdrStatus", new { sdrId = primaryId, status = "streaming" });
             SendHub("SpectrumUpdate", new
@@ -845,6 +1115,28 @@ namespace Icom_Web_Control.Services
             });
 
             BroadcastWatchCrop(sweep, watchId, watchHz, announce, mode);
+        }
+
+        /// <summary>
+        /// The sweep as a page should draw it: averaged by <paramref name="refiner"/>.
+        /// A sweep the radio flags out of range is passed on
+        /// as it is and the average starts again after it.
+        /// </summary>
+        private static ScopeSweep Refine(SpectrumRefiner refiner, ScopeSweep sweep)
+        {
+            if (sweep.OutOfRange)
+            {
+                refiner.Reset();
+                return sweep;
+            }
+            return new ScopeSweep
+            {
+                BinsDb = refiner.Add(sweep.BinsDb, sweep.CentreHz, sweep.SpanHz),
+                CentreHz = sweep.CentreHz,
+                SpanHz = sweep.SpanHz,
+                OutOfRange = sweep.OutOfRange,
+                Mode = sweep.Mode,
+            };
         }
 
         /// <summary>
@@ -1097,20 +1389,20 @@ namespace Icom_Web_Control.Services
         // control to OFF. The state setters broadcast only on change, so a
         // steady radio produces no SignalR traffic here.
         private int _rxPollIndex;
-        private const int RxControlCount = 18;
-        private const int RxControlsPerLoop = 2;   // ~1.3 s to sweep all 17
+        private const int RxControlCount = 20;
+        private const int RxControlsPerLoop = 2;   // ~1.5 s to sweep all 20
 
         private async Task PollNextRxControlAsync(CancellationToken ct)
         {
             switch (_rxPollIndex % RxControlCount)
             {
                 case 0:  { int v = await ReadFunc16Async(CivProtocol.SubAgc, ct);    if (v >= 0) { _state.AgcA = v.ToString(); _state.AgcB = _state.AgcA; } break; }
-                case 1:  { int v = await ReadFunc16Async(CivProtocol.SubPreamp, ct); if (v >= 0) { _state.IpoA = v.ToString(); _state.IpoB = _state.IpoA; } break; }
+                case 1:  { int v = await GetPreampAsync(ct); if (v >= 0) { _state.IpoA = v.ToString(); _state.IpoB = _state.IpoA; } break; }
                 case 2:  { int v = await ReadFunc16Async(CivProtocol.SubNoiseBlanker, ct);   if (v >= 0) { _state.NbA = v == 1 ? "1" : "0"; _state.NbB = _state.NbA; } break; }
                 case 3:  { int v = await ReadFunc16Async(CivProtocol.SubNoiseReduction, ct); if (v >= 0) { _state.NrA = v == 1 ? "1" : "0"; _state.NrB = _state.NrA; } break; }
                 case 4:  { int v = await ReadFunc16Async(CivProtocol.SubAutoNotch, ct);   if (v >= 0) { _state.AutoNotchA = v == 1 ? "1" : "0"; _state.AutoNotchB = _state.AutoNotchA; } break; }
                 case 5:  { int v = await ReadFunc16Async(CivProtocol.SubManualNotch, ct); if (v >= 0) { _state.ManualNotchA = v == 1 ? "1" : "0"; _state.ManualNotchB = _state.ManualNotchA; } break; }
-                case 6:  { int v = await ReadAttenuatorRawAsync(ct); if (v >= 0) { _state.AttA = v == CivProtocol.AttOn20dB ? "20" : "00"; _state.AttB = _state.AttA; } break; }
+                case 6:  { int v = await ReadAttenuatorRawAsync(ct); if (v >= 0) { _state.AttA = v == AttenuatorOnCode ? "20" : "00"; _state.AttB = _state.AttA; } break; }
                 case 7:  { int v = await GetRfGainAsync(ct);        if (v >= 0) { _state.RfGainA = v;   _state.RfGainB = v; } break; }
                 case 8:  { int v = await GetSquelchAsync(ct);       if (v >= 0) { _state.SquelchA = v;  _state.SquelchB = v; } break; }
                 case 9:  { int v = await GetNrLevelAsync(ct);       if (v >= 0) { _state.NrLevelA = v;  _state.NrLevelB = v; } break; }
@@ -1130,11 +1422,15 @@ namespace Icom_Web_Control.Services
                 // rather than the radio's. Percent maps 1:1 to watts on a 100 W
                 // radio, which is the same assumption CatController's slider
                 // endpoint makes.
-                case 16: { int v = await GetRfPowerPercentAsync(ct); if (v >= 0) _state.Power = v; break; }
+                case 16: { int v = await GetRfPowerPercentAsync(ct); if (v >= 0) _state.Power = RadioProfile.OrDefault(ModelId).WattsFor(_state.ActiveVfo == 1 ? _state.FrequencyB : _state.FrequencyA, v); break; }
                 // CW break-in (16 47): decides whether a keyed message goes to
                 // the antenna or only to the sidetone, so the CW panels show
                 // which. Slow-moving, front-panel changeable - same reasons.
                 case 17: { int v = await GetCwBreakInAsync(ct); if (v >= 0) _state.CwBreakIn = v.ToString(); break; }
+                // Twin PBT (14 07 / 14 08): the spectrum's passband box
+                // follows it, so a turn of the radio's own knobs shows too.
+                case 18: { int v = await GetPbtInnerAsync(ct); if (v >= 0) _state.PbtInner = v; break; }
+                case 19: { int v = await GetPbtOuterAsync(ct); if (v >= 0) _state.PbtOuter = v; break; }
             }
             _rxPollIndex++;
         }
@@ -1444,6 +1740,12 @@ namespace Icom_Web_Control.Services
                 return;
             }
 
+            if (!RadioProfile.OrDefault(ModelId).HasMode(mode))
+            {
+                _logger.LogWarning("[CivRadioController] {Model} has no mode '{Mode}' — ignored", ModelId, mode);
+                return;
+            }
+
             byte sel = SelectorFor(vfo);
 
             // Preserve the VFO's current filter (FIL1/2/3); default FIL1 if it
@@ -1452,6 +1754,7 @@ namespace Icom_Web_Control.Services
             byte filter = 0x01;
             var cur = await ReadVfoModeRawAsync(sel, cancellationToken);
             if (cur.ok && cur.filter is >= 0x01 and <= 0x03) filter = cur.filter;
+            if (target.BaseByte == ModeByteWfm) filter = 0x01;  // WFM is always FIL1 (IC-7100 manual, p. 20-11)
 
             byte dataByte = target.Data ? (byte)0x01 : (byte)0x00;
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
@@ -1489,6 +1792,9 @@ namespace Icom_Web_Control.Services
         private byte SelectorFor(RadioVfo vfo)
             => vfo == ActiveVfo ? CivProtocol.VfoSelected : CivProtocol.VfoUnselected;
 
+        private const byte ModeByteWfm = 0x06;  // receive only
+        private const byte ModeByteDv = 0x17;
+
         // CI-V base-mode byte (+ DATA flag) → the display strings already spoken
         // by RadioStateService, the web mode dropdown, voice, and rigctld. The
         // "-U"/"-L" suffix follows the existing UI vocabulary — CW normal is
@@ -1499,7 +1805,7 @@ namespace Icom_Web_Control.Services
         // the dial - the opposite of Yaesu's CW-U. Anything that needs the
         // physics (CwReaderService.IsLowerSideband) must not read it off the
         // name.
-        private static string NameForMode(byte baseByte, bool data) => baseByte switch
+        internal static string NameForMode(byte baseByte, bool data) => baseByte switch
         {
             0x00 => data ? "DATA-L" : "LSB",
             0x01 => data ? "DATA-U" : "USB",
@@ -1507,13 +1813,16 @@ namespace Icom_Web_Control.Services
             0x03 => "CW-U",
             0x04 => "RTTY-L",
             0x05 => data ? "DATA-FM" : "FM",
+            ModeByteWfm => "WFM",
             0x07 => "CW-L",
             0x08 => "RTTY-U",
+            ModeByteDv => "DV",
             _ => $"?{baseByte:X2}",
         };
 
         // Display string → (base-mode byte, DATA flag). Covers every mode the
-        // IC-7300 exposes over CI-V; Yaesu-only strings (PSK, FM-N, AM-N,
+        // IC-7300 exposes over CI-V, and the IC-7100's WFM and DV, which
+        // RadioProfile.HasMode stops going to any other radio; Yaesu-only strings (PSK, FM-N, AM-N,
         // DATA-FM-N) are intentionally absent and rejected by SetModeAsync.
         private static readonly Dictionary<string, (byte BaseByte, bool Data)> ModeNameToIcom =
             new(StringComparer.OrdinalIgnoreCase)
@@ -1529,6 +1838,8 @@ namespace Icom_Web_Control.Services
                 ["DATA-L"] = (0x00, true),
                 ["DATA-U"] = (0x01, true),
                 ["DATA-FM"] = (0x05, true),
+                ["WFM"] = (ModeByteWfm, false),
+                ["DV"] = (ModeByteDv, false),
             };
 
         // -- Meters (Phase 3 blocks 3–4) ---------------------------------------
@@ -1563,32 +1874,125 @@ namespace Icom_Web_Control.Services
 
         // -- PTT / TX status + TX meters (Phase 3 block 4) ---------------------
 
-        // The poll loop keeps _state.IsTransmitting live (via ReadTransmitAsync),
+        // The poll loop keeps _state.IsTransmitting live (via PollTransmitAsync),
         // so on-demand callers (rigctld, voice) get the cached value cheaply
         // rather than firing another bus transaction at ~7 Hz.
         public Task<bool> GetTransmitAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(_state.IsTransmitting);
 
+        /// <summary>
+        /// How long after an acknowledged PTT command a poll reading that
+        /// disagrees with it is ignored (IWC D#51). A 1C 00 read queued just
+        /// before the command can answer with the old state; written straight
+        /// into the cache it made get_ptt say "RX" while JS8Call's Tune was on,
+        /// and JS8Call then sent set_ptt 0 about 150 ms after set_ptt 3.
+        /// </summary>
+        internal const int PttHoldMs = 1000;
+
+        /// <summary>How many times "PTT off" is sent straight away before the poll loop takes over.</summary>
+        internal const int RxImmediateTries = 3;
+
+        // The last acknowledged PTT command: -1 none, 0 RX, 1 TX; and when (TickCount64).
+        private int _pttCommanded = -1;
+        private long _pttCommandedAt;
+        // "PTT off" was asked for but the radio never acknowledged it (IWC D#51).
+        // The poll loop keeps sending it, first thing each loop and first thing
+        // after a reconnect, until the radio says RX.
+        private volatile bool _rxReleasePending;
+        internal Func<long> PttClock { get; set; } = () => Environment.TickCount64;
+
+        /// <summary>Whether IWC is still trying to get the radio back to receive.</summary>
+        internal bool RxReleasePending => _rxReleasePending;
+
         public async Task SetTransmitAsync(bool transmit, CancellationToken cancellationToken = default)
+        {
+            if (transmit) _rxReleasePending = false; // a new key-up replaces an unfinished release
+
+            int tries = transmit ? 1 : RxImmediateTries;
+            for (int i = 0; i < tries; i++)
+            {
+                if (await SendPttAsync(transmit, cancellationToken))
+                {
+                    if (!transmit && i > 0)
+                        _logger.LogInformation("[CivRadioController] Set PTT RX acknowledged on try {Try}", i + 1);
+                    return;
+                }
+                if (cancellationToken.IsCancellationRequested) break;
+            }
+
+            if (transmit)
+            {
+                _logger.LogWarning("[CivRadioController] Set PTT TX was not acknowledged");
+            }
+            else
+            {
+                _rxReleasePending = true;
+                _logger.LogWarning("[CivRadioController] Set PTT RX was not acknowledged; IWC will keep sending RX until the radio answers");
+            }
+        }
+
+        /// <summary>
+        /// Send 1C 00 01/00 once. True if the radio acknowledged it, and then
+        /// the cache follows the command and the hold starts.
+        /// </summary>
+        private async Task<bool> SendPttAsync(bool transmit, CancellationToken cancellationToken)
         {
             // Software PTT: command 1C 00 with a data byte (01=TX, 00=RX).
             byte v = transmit ? (byte)0x01 : (byte)0x00;
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
                 CivProtocol.CmdTransmit, CivProtocol.SubTxStatus, v);
             var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
-            if (reply != null && reply.Cmd == CivProtocol.AckOk)
-                _state.IsTransmitting = transmit;
-            else
-                _logger.LogWarning("[CivRadioController] Set PTT {State} was not acknowledged",
-                    transmit ? "TX" : "RX");
+            if (reply == null || reply.Cmd != CivProtocol.AckOk) return false;
+
+            Volatile.Write(ref _pttCommandedAt, PttClock());
+            Volatile.Write(ref _pttCommanded, transmit ? 1 : 0);
+            if (!transmit) _rxReleasePending = false;
+            _state.IsTransmitting = transmit;
+            return true;
         }
 
         /// <summary>
-        /// Read the transmit state (command 1C 00, no data byte). Returns the
-        /// last known state on a miss so a dropped frame never spuriously
-        /// flips TX/RX.
+        /// The poll loop's first step each loop: if "PTT off" is still owed,
+        /// send it once more. Runs on the poll loop, so the bus never skips it
+        /// while the radio is silent.
         /// </summary>
-        private async Task<bool> ReadTransmitAsync(CancellationToken cancellationToken)
+        internal async Task SendPendingRxAsync(CancellationToken cancellationToken)
+        {
+            if (!_rxReleasePending) return;
+            if (await SendPttAsync(false, cancellationToken))
+                _logger.LogInformation("[CivRadioController] Set PTT RX acknowledged after retrying; the radio is back on receive");
+        }
+
+        /// <summary>
+        /// The poll loop's TX/RX step: read 1C 00 and update the cache, unless
+        /// the reading disagrees with a PTT command acknowledged in the last
+        /// <see cref="PttHoldMs"/>. Returns the state the cache now holds.
+        /// </summary>
+        internal async Task<bool> PollTransmitAsync(CancellationToken cancellationToken)
+        {
+            bool? read = await ReadTransmitRawAsync(cancellationToken);
+            if (read is not bool transmitting) return _state.IsTransmitting; // a miss keeps the last state
+
+            // The radio says RX: nothing is owed any more.
+            if (!transmitting && _rxReleasePending)
+            {
+                _rxReleasePending = false;
+                _logger.LogInformation("[CivRadioController] The radio reports RX; PTT release done");
+            }
+
+            int commanded = Volatile.Read(ref _pttCommanded);
+            bool held = commanded >= 0
+                && (transmitting ? 1 : 0) != commanded
+                && PttClock() - Volatile.Read(ref _pttCommandedAt) < PttHoldMs;
+            if (!held) _state.IsTransmitting = transmitting; // broadcasts on change
+            return _state.IsTransmitting;
+        }
+
+        /// <summary>
+        /// Read the transmit state (command 1C 00, no data byte). Null on a
+        /// miss so a dropped frame never spuriously flips TX/RX.
+        /// </summary>
+        private async Task<bool?> ReadTransmitRawAsync(CancellationToken cancellationToken)
         {
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
                 CivProtocol.CmdTransmit, CivProtocol.SubTxStatus);
@@ -1597,7 +2001,7 @@ namespace Icom_Web_Control.Services
             if (reply != null && reply.Cmd == CivProtocol.CmdTransmit
                 && reply.Data.Length >= 2 && reply.Data[0] == CivProtocol.SubTxStatus)
                 return reply.Data[1] != 0;
-            return _state.IsTransmitting;
+            return null;
         }
 
         // -- Antenna tuner (CI-V 1C 01) ----------------------------------------
@@ -1693,14 +2097,22 @@ namespace Icom_Web_Control.Services
         public Task<int> GetPbtInnerAsync(CancellationToken cancellationToken = default)
             => ReadLevel14Async(CivProtocol.SubPbtInner, cancellationToken);
 
-        public Task SetPbtInnerAsync(int value, CancellationToken cancellationToken = default)
-            => WriteLevel14Async(CivProtocol.SubPbtInner, value, "PBT inner", cancellationToken);
+        // The state follows a set at once, so the passband box moves with
+        // the knob rather than at the next poll.
+        public async Task SetPbtInnerAsync(int value, CancellationToken cancellationToken = default)
+        {
+            await WriteLevel14Async(CivProtocol.SubPbtInner, value, "PBT inner", cancellationToken);
+            _state.PbtInner = Math.Clamp(value, 0, 255);
+        }
 
         public Task<int> GetPbtOuterAsync(CancellationToken cancellationToken = default)
             => ReadLevel14Async(CivProtocol.SubPbtOuter, cancellationToken);
 
-        public Task SetPbtOuterAsync(int value, CancellationToken cancellationToken = default)
-            => WriteLevel14Async(CivProtocol.SubPbtOuter, value, "PBT outer", cancellationToken);
+        public async Task SetPbtOuterAsync(int value, CancellationToken cancellationToken = default)
+        {
+            await WriteLevel14Async(CivProtocol.SubPbtOuter, value, "PBT outer", cancellationToken);
+            _state.PbtOuter = Math.Clamp(value, 0, 255);
+        }
 
         /// <summary>
         /// Read a 14-family level (command 14 &lt;sub&gt;). The reply carries a
@@ -1750,8 +2162,37 @@ namespace Icom_Web_Control.Services
         public Task<int> GetNotchPositionAsync(CancellationToken ct = default) => ReadLevel14Async(CivProtocol.SubNotchPos, ct);
         public Task SetNotchPositionAsync(int value, CancellationToken ct = default) => WriteLevel14Async(CivProtocol.SubNotchPos, value, "notch position", ct);
 
-        public Task<int> GetPreampAsync(CancellationToken ct = default) => ReadFunc16Async(CivProtocol.SubPreamp, ct);
-        public Task SetPreampAsync(int value, CancellationToken ct = default) => WriteFunc16Async(CivProtocol.SubPreamp, Math.Clamp(value, 0, 2), "preamp", ct);
+        private bool HasExternalPreamp => RadioProfile.ForModel(ModelId)?.HasExternalPreamp == true;
+
+        // The external preamp bit (0 or 2) as last read from 16 02 on a radio
+        // that has one, so a write that can't read first still keeps it.
+        private int _externalPreampBit;
+
+        /// <summary>
+        /// The internal preamp: 0 OFF, 1 P.AMP1, 2 P.AMP2. On a radio with an
+        /// external preamp in the same command (IC-9700) only bit 0 is the
+        /// internal one, so 02 (external only) reads as OFF and 03 as on.
+        /// </summary>
+        public async Task<int> GetPreampAsync(CancellationToken ct = default)
+        {
+            int raw = await ReadFunc16Async(CivProtocol.SubPreamp, ct);
+            if (raw < 0 || !HasExternalPreamp) return raw;
+            _externalPreampBit = raw & 0x02;
+            return raw & 0x01;
+        }
+
+        public async Task SetPreampAsync(int value, CancellationToken ct = default)
+        {
+            if (!HasExternalPreamp)
+            {
+                await WriteFunc16Async(CivProtocol.SubPreamp, Math.Clamp(value, 0, 2), "preamp", ct);
+                return;
+            }
+            // Read first, so an external preamp switched on at the radio since
+            // the last poll stays on.
+            await GetPreampAsync(ct);
+            await WriteFunc16Async(CivProtocol.SubPreamp, (value > 0 ? 0x01 : 0x00) | _externalPreampBit, "preamp", ct);
+        }
         public Task<int> GetAgcAsync(CancellationToken ct = default) => ReadFunc16Async(CivProtocol.SubAgc, ct);
         public Task SetAgcAsync(int value, CancellationToken ct = default) => WriteFunc16Async(CivProtocol.SubAgc, Math.Clamp(value, 1, 3), "AGC", ct);
 
@@ -2157,6 +2598,44 @@ namespace Icom_Web_Control.Services
                 _logger.LogWarning("[CivRadioController] Set {What} to {Value} was not acknowledged", what, value);
         }
 
+        // -- Front panel save --------------------------------------------------
+        // Only the commands in the radio menu's front panel tables pass; the
+        // check is here, at the port, as well as in the callers.
+
+        public async Task<int> ReadPanelSettingAsync(byte command, byte sub, CancellationToken ct = default)
+        {
+            if (!Services.RadioMenu.RadioKnobs.IsPanelCommand(command, sub)) return -1;
+            return command switch
+            {
+                CivProtocol.CmdSetLevel => await ReadLevel14Async(sub, ct),
+                CivProtocol.CmdSetFunc => await ReadFunc16Async(sub, ct),
+                CivProtocol.CmdAttenuator => await ReadAttenuatorRawAsync(ct),
+                _ => -1,
+            };
+        }
+
+        public async Task<bool> WritePanelSettingAsync(byte command, byte sub, int value, CancellationToken ct = default)
+        {
+            if (!Services.RadioMenu.RadioKnobs.IsPanelCommand(command, sub))
+            {
+                _logger.LogWarning("[CivRadioController] Front panel write {Cmd:X2} {Sub:X2} refused: not a front panel setting", command, sub);
+                return false;
+            }
+            byte[] body = command switch
+            {
+                CivProtocol.CmdSetLevel => [sub, (byte)(Math.Clamp(value, 0, 255) / 100),
+                    (byte)((((Math.Clamp(value, 0, 255) % 100) / 10) << 4) | (Math.Clamp(value, 0, 255) % 10))],
+                CivProtocol.CmdSetFunc => [sub, (byte)Math.Clamp(value, 0, 255)],
+                _ => [(byte)Math.Clamp(value, 0, 255)],
+            };
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress, [command, .. body]);
+            var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: ct);
+            bool ok = reply != null && reply.Cmd == CivProtocol.AckOk;
+            if (!ok)
+                _logger.LogWarning("[CivRadioController] Front panel write {Cmd:X2} {Sub:X2} = {Value} was not acknowledged", command, sub, value);
+            return ok;
+        }
+
         public async Task<bool> GetAttenuatorAsync(CancellationToken ct = default)
         {
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress, CivProtocol.CmdAttenuator);
@@ -2164,12 +2643,12 @@ namespace Icom_Web_Control.Services
             // Reply body: 11 <val> → Data = [val]; 0x20 = 20 dB on.
             if (reply == null || reply.Cmd != CivProtocol.CmdAttenuator || reply.Data.Length < 1)
                 return false;
-            return reply.Data[0] == CivProtocol.AttOn20dB;
+            return reply.Data[0] == AttenuatorOnCode;
         }
 
         public async Task SetAttenuatorAsync(bool on, CancellationToken ct = default)
         {
-            byte val = on ? CivProtocol.AttOn20dB : CivProtocol.AttOff;
+            byte val = on ? AttenuatorOnCode : CivProtocol.AttOff;
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
                 CivProtocol.CmdAttenuator, val);
             var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: ct);
@@ -2786,6 +3265,12 @@ namespace Icom_Web_Control.Services
         {
             var settings = await _settings.GetSettingsAsync();
 
+            if (!_bus.IsOpen && CheckUsbLines && settings.UsbLinesOffConfirmedFor != settings.UsbLinesKey())
+            {
+                _logger.LogWarning("[CivRadioController] Power ON: the port stays shut until the USB lines are confirmed off in Settings");
+                return;
+            }
+
             if (!_bus.IsOpen && !await _bus.OpenAsync(settings.SerialPort, settings.BaudRate))
             {
                 _logger.LogWarning("[CivRadioController] Power ON: CI-V port unavailable — the USB port is unpowered while the radio is off");
@@ -2831,6 +3316,28 @@ namespace Icom_Web_Control.Services
         }
 
         /// <summary>
+        /// Leave the radio quiet: stop its waveform output (27 11 00) as IWC exits,
+        /// so the next start, IWC's or another program's, doesn't open the port into
+        /// a stream of scope data (IWC #128). One raw write, no wait for the ack, so
+        /// it can't hold shutdown up. The scope on the radio's own screen stays on.
+        /// A kill from Task Manager skips this; StopLeftoverScopeStreamAsync covers that.
+        /// </summary>
+        private async Task StopScopeOutputAtExitAsync()
+        {
+            try
+            {
+                if (!_bus.IsOpen || !HasScope) return;
+                using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+                await _bus.SendRawAsync(CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                    CivProtocol.CmdScope, CivProtocol.SubScopeOutput, 0x00), cts.Token);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "[CivRadioController] Scope output off at exit failed (non-fatal)");
+            }
+        }
+
+        /// <summary>
         /// PowerOffAtExit: switch the radio off as the host starts stopping,
         /// while the poll loop and port are still up. Skipped for Settings'
         /// Restart Now, and best-effort with its own short timeout so a silent
@@ -2857,6 +3364,7 @@ namespace Icom_Web_Control.Services
         public override async Task StopAsync(CancellationToken cancellationToken)
         {
             if (_exitPowerOff != null) await _exitPowerOff;
+            await StopScopeOutputAtExitAsync();
             await base.StopAsync(cancellationToken);
         }
 
@@ -2878,7 +3386,18 @@ namespace Icom_Web_Control.Services
 
         public async Task<RadioMemoryChannel?> ReadMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
         {
-            if (channel is < 1 or > 99) return null;
+            var profile = RadioProfile.OrDefault(ModelId);
+            if (channel < 1 || channel > profile.MemoryChannels) return null;
+            if (profile.MemoryBanks > 0)
+            {
+                var ask = Ic7100MemoryCodec.ReadData(channel);
+                var readFrame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                    CivProtocol.CmdMenu, ask[0], ask[1], ask[2], ask[3]);
+                var answer = await TransactAsync(readFrame, CivProtocol.CmdMenu, cancellationToken: cancellationToken);
+                return answer == null || answer.Cmd != CivProtocol.CmdMenu
+                    ? null
+                    : Ic7100MemoryCodec.Parse(channel, answer.Data);
+            }
             byte chLo = (byte)(((channel / 10) << 4) | (channel % 10));
 
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
@@ -2934,6 +3453,7 @@ namespace Icom_Web_Control.Services
 
         public async Task<bool> WriteMemoryChannelAsync(RadioMemoryChannel memory, CancellationToken cancellationToken = default)
         {
+            if (!RadioProfile.OrDefault(ModelId).CanWriteMemories) return false;
             if (memory.Channel is < 1 or > 99) return false;
             byte chLo = (byte)(((memory.Channel / 10) << 4) | (memory.Channel % 10));
 
@@ -2961,6 +3481,7 @@ namespace Icom_Web_Control.Services
 
         public async Task<bool> ClearMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
         {
+            if (!RadioProfile.OrDefault(ModelId).CanWriteMemories) return false;
             if (channel is < 1 or > 99) return false;
             byte chLo = (byte)(((channel / 10) << 4) | (channel % 10));
 
@@ -2994,6 +3515,25 @@ namespace Icom_Web_Control.Services
             return ok;
         }
 
+        // -- Voice keyer -------------------------------------------------------
+        // 28 00 0n plays Voice TX memory Tn and transmits it; 28 00 00 stops.
+        // The bytes come from core VoiceKeyerCommands. Bench-checked on an
+        // IC-7300MK2 2026-12-05. The radio answers NG at once if the memory is
+        // empty or there is no SD card, which holds the recordings.
+
+        public async Task<bool> PlayVoiceMemoryAsync(int channel, CancellationToken cancellationToken = default)
+        {
+            var body = channel == 0
+                ? RadioWebControl.Core.Services.VoiceKeyer.VoiceKeyerCommands.IcomStop()
+                : RadioWebControl.Core.Services.VoiceKeyer.VoiceKeyerCommands.IcomPlay(channel);
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress, body);
+            var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
+            bool ok = reply != null && reply.Cmd == CivProtocol.AckOk;
+            if (!ok)
+                _logger.LogWarning("[CivRadioController] Voice memory {Channel} was not acknowledged", channel);
+            return ok;
+        }
+
         /// <summary>Append a 14-byte RX-or-TX block: freq(5) mode(1) filter(1) data/tone(1) rptrTone(3) toneSql(3).</summary>
         private static void AppendModeBlock(List<byte> body, long freqHz, string mode, int filter)
         {
@@ -3020,7 +3560,7 @@ namespace Icom_Web_Control.Services
         }
 
         /// <summary>Decode a fixed-width memory name, trimming trailing spaces and nulls.</summary>
-        private static string DecodeName(ReadOnlySpan<byte> raw)
+        internal static string DecodeName(ReadOnlySpan<byte> raw)
         {
             Span<char> chars = stackalloc char[raw.Length];
             int n = 0;
@@ -3038,7 +3578,9 @@ namespace Icom_Web_Control.Services
         /// Icoms — hence "read the ID, don't hard-code." The query is addressed to
         /// the CI-V broadcast address (0x00) so any Icom answers regardless of its
         /// address — otherwise a classic IC-7300 (94) would ignore a frame sent to
-        /// the B6 default and never connect. Returns false when the radio doesn't
+        /// the B6 default and never connect. Some radios ignore the broadcast
+        /// request all the same (IWC #128), so <see cref="IdentifyByAddressAsync"/>
+        /// then asks at each known address. Returns false when the radio doesn't
         /// answer at all: the port opened but nothing is on the bus (radio powered
         /// off or asleep), which is not a real connection.
         /// </summary>
@@ -3047,8 +3589,8 @@ namespace Icom_Web_Control.Services
             var frame = CivProtocol.BuildFrame(CivProtocol.BroadcastAddress, CivProtocol.ControllerAddress,
                 CivProtocol.CmdReadId, CivProtocol.SubReadId);
             var reply = await TransactAsync(frame, CivProtocol.CmdReadId, cancellationToken: cancellationToken);
-            if (reply == null)
-                return false;
+            if (reply == null || reply.Cmd != CivProtocol.CmdReadId)
+                return await IdentifyByAddressAsync(cancellationToken);
 
             // Never take our own address off the wire. CivBusService drops echo
             // frames before they get here, so this should be unreachable — but
@@ -3077,12 +3619,66 @@ namespace Icom_Web_Control.Services
             return true;
         }
 
-        private static string MapModel(byte idByte) => idByte switch
+        private static string MapModel(byte idByte) => RadioProfile.ModelNameForId(idByte);
+
+        // Per directed question when the broadcast one went unanswered. A radio at
+        // 19200 replies in a few ms; this keeps a powered-off radio's reconnect
+        // attempt to about two seconds of asking.
+        private const int DirectedIdTimeoutMs = 250;
+
+        /// <summary>
+        /// The fallback when nothing answered 19 00 on the broadcast address, as on
+        /// Paul VK2AHB's original IC-7300 (IWC #128): only our echo came back, yet
+        /// the radio answered 03 sent to 94. Ask 19 00 at each known model's address,
+        /// the one chosen in Settings first; if none answers that, a frequency read
+        /// (03) at each, taking the model from the address that answered. Both are
+        /// reads: nothing on the radio changes.
+        /// </summary>
+        private async Task<bool> IdentifyByAddressAsync(CancellationToken ct)
         {
-            0xB6 => "IC-7300MK2",
-            0x94 => "IC-7300",
-            _ => $"Icom({idByte:X2})",
-        };
+            var settings = await _settings.GetSettingsAsync();
+            var addresses = RadioProfile.AddressesToTry(settings.RadioModel);
+            bool log = _noAnswerCount % 15 == 0; // the same rate as the no-answer warning
+            if (log)
+                _logger.LogInformation("[CivRadioController] No answer to the ID request on the broadcast address; " +
+                                       "asking at {Addresses}", string.Join(", ", addresses.Select(a => a.ToString("X2"))));
+
+            foreach (var address in addresses)
+            {
+                var frame = CivProtocol.BuildFrame(address, CivProtocol.ControllerAddress,
+                    CivProtocol.CmdReadId, CivProtocol.SubReadId);
+                var reply = await TransactAsync(frame, CivProtocol.CmdReadId, DirectedIdTimeoutMs, ct);
+                if (reply == null || reply.Cmd != CivProtocol.CmdReadId || reply.From != address)
+                    continue;
+                _radioAddress = address;
+                ModelId = MapModel(reply.Data.Length >= 2 ? reply.Data[^1] : address);
+                _state.RadioModel = ModelId;
+                _logger.LogInformation("[CivRadioController] Radio identified: {Model} (CI-V address {Addr:X2}); " +
+                                       "it answered the ID request at its own address, not on broadcast",
+                    ModelId, _radioAddress);
+                return true;
+            }
+
+            foreach (var address in addresses)
+            {
+                var frame = CivProtocol.BuildFrame(address, CivProtocol.ControllerAddress, CivProtocol.CmdReadFrequency);
+                var reply = await TransactAsync(frame, CivProtocol.CmdReadFrequency, DirectedIdTimeoutMs, ct);
+                if (reply == null || reply.Cmd != CivProtocol.CmdReadFrequency || reply.From != address)
+                    continue;
+                _radioAddress = address;
+                ModelId = MapModel(address);
+                _state.RadioModel = ModelId;
+                _logger.LogInformation("[CivRadioController] Radio identified: {Model} (CI-V address {Addr:X2}); " +
+                                       "it answered a frequency read but no ID request, so the model is taken from the address",
+                    ModelId, _radioAddress);
+                return true;
+            }
+            if (log)
+                _logger.LogWarning("[CivRadioController] Nothing answered the ID request or a frequency read at {Addresses}. " +
+                                   "Bytes received: {Bytes}", string.Join(", ", addresses.Select(a => a.ToString("X2"))),
+                    _bus.RecentReceivedHex());
+            return false;
+        }
 
         public async Task<RadioDiscovery> FindRadioAsync(CancellationToken cancellationToken = default)
         {
@@ -3121,11 +3717,17 @@ namespace Icom_Web_Control.Services
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             _logger.LogInformation("[CivRadioController] Phase-3 CI-V link starting.");
+            // Only this loop waits for the bus as long as it takes (IWC D#51).
+            CivBusGate.MarkPollLoop();
             int misses = 0;
             long loop = 0;
+            // Its own thread, not the pool, so it still reports when every
+            // pool thread is stuck (IWC D#51, Paul's 17-minute freeze).
+            new Thread(() => WatchLoop(stoppingToken)) { IsBackground = true, Name = "IWC poll-loop watchdog" }.Start();
 
             while (!stoppingToken.IsCancellationRequested)
             {
+                Beat("checking the port");
                 if (!_bus.IsOpen)
                 {
                     if (_findInProgress)
@@ -3137,6 +3739,7 @@ namespace Icom_Web_Control.Services
                     bool ok;
                     try
                     {
+                        Beat("connecting");
                         ok = await ConnectAsync(stoppingToken);
                     }
                     catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -3174,8 +3777,15 @@ namespace Icom_Web_Control.Services
                     RadioVfo active = ActiveVfo;
                     RadioVfo other = active == RadioVfo.A ? RadioVfo.B : RadioVfo.A;
 
+                    // "PTT off" still owed from a release the radio didn't
+                    // acknowledge: send it before anything else, every loop and
+                    // first thing after a reconnect (IWC D#51).
+                    Beat("sending PTT off");
+                    await SendPendingRxAsync(stoppingToken);
+
                     // Operating frequency (command 03) is the liveness signal —
                     // the only read that counts misses and can drop the link.
+                    Beat("polling");
                     long hz = await ReadOperatingFrequencyAsync(stoppingToken);
                     if (hz > 0)
                     {
@@ -3194,14 +3804,18 @@ namespace Icom_Web_Control.Services
                     else if (++misses >= MaxConsecutiveReadMisses)
                     {
                         _logger.LogWarning("[CivRadioController] {Misses} consecutive frequency-read misses — dropping link", misses);
+                        Beat("closing the port after the link dropped");
                         await _bus.CloseAsync();
+                        Beat("reporting the link down");
                         await SetConnectedAsync(false);
+                        _logger.LogInformation("[CivRadioController] Link dropped; trying to reconnect every {Seconds} s", ReconnectDelayMs / 1000);
                         continue; // link is down — don't chase further reads
                     }
 
                     // Watch VFO frequency (command 25 01) — best-effort, every
                     // other loop. A miss (or an unsupported 25) just leaves the
                     // last value; it never affects liveness.
+                    Beat("reading the watch VFO, TX state and meters");
                     if (loop % 2 == 1)
                     {
                         long otherHz = await ReadFrequencyBySelectorAsync(CivProtocol.VfoUnselected, stoppingToken);
@@ -3211,8 +3825,8 @@ namespace Icom_Web_Control.Services
                     // TX/RX status (command 1C 00) every loop — cheap, and it
                     // decides which meters are worth reading. Best-effort: a miss
                     // keeps the last state and never drops the link.
-                    bool transmitting = await ReadTransmitAsync(stoppingToken);
-                    _state.IsTransmitting = transmitting; // broadcasts on change
+                    // A recent PTT command wins over a stale reading (IWC D#51).
+                    bool transmitting = await PollTransmitAsync(stoppingToken);
 
                     if (transmitting)
                     {
@@ -3253,6 +3867,7 @@ namespace Icom_Web_Control.Services
                         if (vd >= 0) _state.VDDMeter = vd;
                     }
 
+                    Beat("reading mode, split and AF");
                     // Mode (command 26) changes rarely, so poll it less often to
                     // keep the bus free for the meter, and interleave the two
                     // VFOs onto different phases. Skip "?XX" (unmapped) values.
@@ -3308,15 +3923,19 @@ namespace Icom_Web_Control.Services
                     if (loop % SplitPollEveryNLoops == 1)
                     {
                         var s = await _settings.GetSettingsAsync();
-                        _pseudoDual = s.PseudoDualReceiverEnabled;
-                        _crossBandPeek = s.PseudoDualReceiverEnabled && s.PseudoDualCrossBandEnabled;
+                        // Pseudo-dual shares out the scope, so with no scope it is off.
+                        // Otherwise a peek would retune the receiver for nothing.
+                        _pseudoDual = HasScope && s.PseudoDualReceiverEnabled;
+                        _crossBandPeek = _pseudoDual && s.PseudoDualCrossBandEnabled;
                         _peekIntervalMs = Math.Clamp(s.PseudoDualPeekIntervalSeconds, 5, 60) * 1000;
                         _watchZoomIn = string.Equals(s.PseudoDualWatchSpanMode, "ZoomIn", StringComparison.OrdinalIgnoreCase);
+                        _refineLevel = ScopeRefine.Clamp(s.ScopeRefineLevel);
                     }
 
                     // A couple of RX controls per loop, cycling through AGC/
                     // preamp/NB/NR/notch/att/levels so front-panel changes to any
                     // of them make it back to the app within about a second.
+                    Beat("reading the RX controls");
                     for (int i = 0; i < RxControlsPerLoop; i++)
                         await PollNextRxControlAsync(stoppingToken);
 
@@ -3325,6 +3944,7 @@ namespace Icom_Web_Control.Services
                     // no-op unless the operator enabled it; never during TX.
                     if (!transmitting)
                     {
+                        Beat("peeking at the watch VFO");
                         await MaybePeekWatchBandAsync(stoppingToken);
                         await MaybeBorrowWatchWidthAsync(stoppingToken);
                     }
@@ -3347,18 +3967,74 @@ namespace Icom_Web_Control.Services
 
                 // …and the stream itself, which the status watchdog above can only
                 // report on, never restart.
+                Beat("checking the scope stream");
                 try { await MaybeReassertScopeOutputAsync(stoppingToken); }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
                 catch (Exception ex) { _logger.LogWarning(ex, "[CivRadioController] Scope re-assert failed"); }
 
                 loop++;
+                Beat("pausing between polls");
                 await DelayQuiet(ScopeAwarePollIntervalMs(), stoppingToken);
             }
 
             await _bus.CloseAsync();
         }
 
-        private async Task SetConnectedAsync(bool connected)
+        private void Beat(string stage)
+        {
+            _loopStage = stage;
+            Interlocked.Exchange(ref _loopBeatMs, Environment.TickCount64);
+        }
+
+        /// <summary>
+        /// Logs when the poll loop stops making progress, and which step it
+        /// stopped in, then again when it moves on. Nothing else in the log can
+        /// say where a stuck loop is (IWC #128, D#51).
+        /// </summary>
+        private void WatchLoop(CancellationToken stoppingToken)
+        {
+            long reportedBeat = -1;
+            long lastTick = Environment.TickCount64;
+            try
+            {
+                while (!stoppingToken.WaitHandle.WaitOne(5000))
+                {
+                    long now = Environment.TickCount64;
+                    long gap = now - lastTick;
+                    lastTick = now;
+                    // This thread didn't run either: the PC was asleep. The
+                    // starvation monitor logs that; give the loop a moment.
+                    if (gap >= StarvationMonitor.AsleepGapMs) continue;
+
+                    long beat = Interlocked.Read(ref _loopBeatMs);
+                    long stalledMs = now - beat;
+                    if (stalledMs >= LoopStallWarnMs && reportedBeat != beat)
+                    {
+                        reportedBeat = beat;
+                        WatchdogLine(true, $"Poll loop has made no progress for {stalledMs / 1000} s; stuck while {_loopStage}. {ThreadPoolSnapshot.Describe()}");
+                    }
+                    else if (reportedBeat >= 0 && reportedBeat != beat)
+                    {
+                        reportedBeat = -1;
+                        WatchdogLine(false, $"Poll loop moving again ({_loopStage})");
+                    }
+                }
+            }
+            catch (ObjectDisposedException) { }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "[CivRadioController] Poll loop watchdog stopped");
+            }
+        }
+
+        private void WatchdogLine(bool warning, string text)
+        {
+            if (_load != null) { _load.Record(warning, "CivRadioController", text); return; }
+            if (warning) _logger.LogWarning("[CivRadioController] {Text}", text);
+            else _logger.LogInformation("[CivRadioController] {Text}", text);
+        }
+
+        private Task SetConnectedAsync(bool connected)
         {
             _state.IsConnected = connected;
             _state.RadioPowerOn = connected;
@@ -3366,15 +4042,15 @@ namespace Icom_Web_Control.Services
             // Leave the frontend's "connecting…" overlay once we have a link, in
             // the same way the Phase 1 stub did.
             AppStatus.InitializationStatus = connected ? "complete" : "initializing";
-            try
-            {
-                await _hubContext.Clients.All.SendAsync("InitializationStatus", AppStatus.InitializationStatus);
-            }
-            catch
-            {
-                // No clients connected yet — the value is also polled via
-                // /api/cat/status/init.
-            }
+
+            // Sent, not awaited, like every other broadcast here: a send to all
+            // browsers finishes only when the slowest has taken it, and a frozen
+            // browser takes nothing until SignalR gives up on it, minutes later.
+            // The poll loop must never wait on a browser (D#51). The value is
+            // also polled via /api/cat/status/init.
+            _ = _hubContext.Clients.All.SendAsync("InitializationStatus", AppStatus.InitializationStatus)
+                .ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            return Task.CompletedTask;
         }
 
         /// <summary>

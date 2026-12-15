@@ -60,11 +60,16 @@ namespace Icom_Web_Control.Pages
         public bool ShowApp3Button { get; set; } = true;
         public bool ShowApp4Button { get; set; } = false;
         public bool ShowApp5Button { get; set; } = false;
+        public bool ShowApp6Button { get; set; } = false;
+
+        /// <summary>Logger buttons ticked in Application Setup. Models/LoggerApps.cs.</summary>
+        public IReadOnlyList<Models.LoggerApp> LoggerButtons { get; set; } = [];
         public string App1Name { get; set; } = "WSJT-X";
         public string App2Name { get; set; } = "JTAlert";
         public string App3Name { get; set; } = "Log4OM";
         public string App4Name { get; set; } = "GridTracker";
         public string App5Name { get; set; } = "Fldigi";
+        public string App6Name { get; set; } = "JS8Call";
 
         // MIC Gain persisted value
         public int MicGain { get; set; } = 50;
@@ -156,6 +161,13 @@ namespace Icom_Web_Control.Pages
 
         public RadioStateService RadioState => _radioStateService;
 
+        // The radio that answered if there is one, else the one in Settings.
+        public Services.Civ.RadioProfile Profile => Services.Civ.RadioProfile.OrDefault(
+            string.IsNullOrEmpty(RadioState.RadioModel) ? RadioModel : RadioState.RadioModel);
+
+        public long MinHz => Profile.MinHz;
+        public long MaxHz => Profile.MaxHz;
+
         public RadioStateViewModel State { get; set; } = new RadioStateViewModel();
 
         public async Task<IActionResult> OnGetAsync()
@@ -186,6 +198,8 @@ namespace Icom_Web_Control.Pages
             ShowApp3Button = settings.ShowLog4omButton;
             ShowApp4Button = settings.ShowGridtrackerButton;
             ShowApp5Button = settings.ShowFldigiButton;
+            ShowApp6Button = settings.ShowJs8callButton;
+            LoggerButtons = Models.LoggerApps.All.Where(a => Models.LoggerApps.Show(settings, a)).ToList();
             ShowFrequencyArrowButtons = settings.ShowFrequencyArrowButtons;
             TxToggleKey = settings.TxToggleKey == " " ? "Space" : (settings.TxToggleKey ?? string.Empty);
             App1Name = settings.App1Name;
@@ -193,6 +207,7 @@ namespace Icom_Web_Control.Pages
             App3Name = settings.App3Name;
             App4Name = settings.App4Name;
             App5Name = settings.App5Name;
+            App6Name = settings.App6Name;
             SdrSampleRateHz  = settings.SdrSampleRateHzA;     // legacy single value, used by old code paths
             SdrSampleRateHzA = settings.SdrSampleRateHzA;
             SdrSampleRateHzB = settings.SdrSampleRateHzB;
@@ -211,7 +226,7 @@ namespace Icom_Web_Control.Pages
             PseudoDualReceiverEnabled = settings.PseudoDualReceiverEnabled;
             PseudoDualCrossBandEnabled = settings.PseudoDualCrossBandEnabled;
             PseudoDualPeekIntervalSeconds = Math.Clamp(settings.PseudoDualPeekIntervalSeconds, 5, 60);
-            VoiceControlEnabled = settings.VoiceControlEnabled;
+            VoiceControlEnabled = settings.VoiceControlEnabled && OperatingSystem.IsWindows();
             PseudoDualWatchSpanMode = settings.PseudoDualWatchSpanMode;
             BandPlan = settings.BandPlan switch { "UK" => "Region1", "USA" => "Region2", var v => v };
             AutoModeChangeOnTune = settings.AutoModeChangeOnTune;

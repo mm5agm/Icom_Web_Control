@@ -11,11 +11,16 @@ namespace Icom_Web_Control.Controllers
     {
         private readonly DxClusterService _dxCluster;
         private readonly ISettingsService _settings;
+        private readonly DxClusterCredentialsStore? _credentials;
 
-        public DxClusterController(DxClusterService dxCluster, ISettingsService settings)
+        public DxClusterController(
+            DxClusterService dxCluster,
+            ISettingsService settings,
+            DxClusterCredentialsStore? credentials = null)
         {
             _dxCluster = dxCluster;
             _settings = settings;
+            _credentials = credentials;
         }
 
         // ── Connection test ────────────────────────────────────────────────
@@ -29,6 +34,8 @@ namespace Icom_Web_Control.Controllers
             public string Host { get; set; } = "";
             public int Port { get; set; } = 7300;
             public string LoginCallsign { get; set; } = "";
+            public string Password { get; set; } = "";
+            public bool ClearPassword { get; set; }
         }
 
         public class TestResult
@@ -90,6 +97,21 @@ namespace Icom_Web_Control.Controllers
                 });
             }
 
+            // The password to send: the one typed in, else the saved one, but
+            // only when testing the saved host and port (so a test request
+            // can't send the saved password to some other host) and "Clear
+            // saved password" isn't ticked.
+            string effectivePassword = (req.Password ?? "").Trim();
+            if (effectivePassword.Length == 0 && !req.ClearPassword && _credentials is not null)
+            {
+                var currentSettings = await _settings.GetSettingsAsync();
+                if (string.Equals(req.Host, (currentSettings.DxClusterHost ?? "").Trim(), StringComparison.OrdinalIgnoreCase) &&
+                    req.Port == currentSettings.DxClusterPort)
+                {
+                    effectivePassword = _credentials.LoadPassword();
+                }
+            }
+
             try
             {
                 using var stream = client.GetStream();
@@ -108,6 +130,12 @@ namespace Icom_Web_Control.Controllers
                         {
                             await writer.WriteLineAsync(req.LoginCallsign.Trim().ToUpperInvariant());
                             sb.AppendLine($">> {req.LoginCallsign.Trim().ToUpperInvariant()}");
+                            if (effectivePassword.Length > 0)
+                            {
+                                await Task.Delay(1500, overallCts.Token);
+                                await writer.WriteLineAsync(effectivePassword);
+                                sb.AppendLine(">> (password)");
+                            }
                         }
                     }
                     catch { /* socket may already be closing — fine */ }

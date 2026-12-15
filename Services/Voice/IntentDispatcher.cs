@@ -31,13 +31,18 @@ namespace Icom_Web_Control.Services.Voice
         // callers of. There is no longer any path out of this class but the seam.
         private readonly IRadioController _radio;
 
+        // Long-stop and last-browser unkey for voice TX (review 2026-12-10 item 1).
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
+
         public IntentDispatcher(
             ILogger<IntentDispatcher> logger,
             RadioStateService state,
             ISettingsService settings,
             IHubContext<RadioHub> hub,
-            IRadioController radio)
+            IRadioController radio,
+            RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
+            _txWatchdog = txWatchdog;
             _logger = logger;
             _state = state;
             _settings = settings;
@@ -154,8 +159,8 @@ namespace Icom_Web_Control.Services.Voice
                 return new DispatchResult(false, "Set frequency");
             }
             var phrase = $"Move to {FormatFrequencyForSpeech(hz)}";
-            // 30 kHz - 75 MHz: same bounds as the HTTP SetFrequencyA endpoint.
-            if (hz < 30_000 || hz > 75_000_000)
+            // The same bounds as the HTTP SetFrequencyA endpoint.
+            if (!RadioProfile.OrDefault(_radio.ModelId).CanTune(hz))
             {
                 _logger.LogWarning("[Voice] SetFrequency {Hz} out of range", hz);
                 return new DispatchResult(false, phrase);
@@ -186,6 +191,8 @@ namespace Icom_Web_Control.Services.Voice
             [10]  = 28_074_000,
             [6]   = 50_313_000,
             [4]   = 70_154_000,
+            [2]   = 144_174_000,
+            [70]  = 432_174_000,   // 70 cm
         };
 
         private async Task<DispatchResult> SetBandAsync(
@@ -196,10 +203,17 @@ namespace Icom_Web_Control.Services.Voice
                 _logger.LogWarning("[Voice] SetBand missing/invalid metres parameter");
                 return new DispatchResult(false, "Change band");
             }
-            var phrase = $"Move to {metres} metres";
+            var phrase = $"Move to {VoiceBandWords.Spoken(metres)}";
             if (!BandDefaultsHz.TryGetValue(metres, out var hz))
             {
                 _logger.LogWarning("[Voice] SetBand: no default frequency for {Metres}m", metres);
+                return new DispatchResult(false, phrase);
+            }
+            // Only a band the radio has: 2 m and 70 cm on the IC-7100 and IC-9700,
+            // HF on the IC-7300 and IC-7100. The same check as SetFrequency.
+            if (!RadioProfile.OrDefault(_radio.ModelId).CanTune(hz))
+            {
+                _logger.LogWarning("[Voice] SetBand: {Band} is not on this radio", VoiceBandWords.Name(metres.ToString()));
                 return new DispatchResult(false, phrase);
             }
             // Icom: set the band-default frequency through the CI-V seam, exactly
@@ -289,7 +303,7 @@ namespace Icom_Web_Control.Services.Voice
             var stepHz = stepHzSetting > 0 ? stepHzSetting : 10_000;
             var current = isB ? _state.FrequencyB : _state.FrequencyA;
             var next = current + direction * stepHz;
-            if (next < 30_000 || next > 75_000_000)
+            if (!RadioProfile.OrDefault(_radio.ModelId).CanTune(next))
             {
                 _logger.LogWarning("[Voice] NudgeFrequency would go out of range ({Next})", next);
                 return new DispatchResult(false, phrase);
@@ -467,6 +481,8 @@ namespace Icom_Web_Control.Services.Voice
         private async Task<DispatchResult> TxOnAsync(CancellationToken ct)
         {
             await SetRadioTransmit(true, ct);
+            if (!_dryRun.Value)
+                _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.Voice, DateTimeOffset.UtcNow);
             _logger.LogInformation("[Voice] TxOn");
             return new DispatchResult(true, "Transmitting");
         }
@@ -474,6 +490,7 @@ namespace Icom_Web_Control.Services.Voice
         private async Task<DispatchResult> TxOffAsync(CancellationToken ct)
         {
             await SetRadioTransmit(false, ct);
+            _txWatchdog?.Unkeyed();
             _logger.LogInformation("[Voice] TxOff");
             return new DispatchResult(true, "Receive");
         }
@@ -497,6 +514,9 @@ namespace Icom_Web_Control.Services.Voice
             _logger.LogInformation("[Voice] ATU {State}", on ? "on" : "off");
             return new DispatchResult(true, on ? "Antenna tuner on" : "Antenna tuner off");
         }
+
+        /// <summary>A tuner cycle is running, so the tune phrase would stop it rather than start one.</summary>
+        public bool AtuTuning => _state.AtuTuning;
 
         /// <summary>
         /// Start an auto-tune cycle, or stop the one that is already running.
@@ -609,6 +629,9 @@ namespace Icom_Web_Control.Services.Voice
                 _     => null,
             };
             if (code == null) return new DispatchResult(false, "Preamp");
+            if (code == "2" && RadioProfile.OrDefault(_radio.ModelId)
+                    .PreampSteps(VfoIsB ? _state.FrequencyB : _state.FrequencyA) < 2)
+                return new DispatchResult(false, "Preamp");
 
             // code is "0"/"1"/"2" — IC-7300 preamp off / amp 1 / amp 2 (CI-V 16 02).
             await SetRadioPreamp(int.Parse(code), ct);
@@ -802,6 +825,8 @@ namespace Icom_Web_Control.Services.Voice
             IReadOnlyDictionary<string, object> args, CancellationToken ct)
         {
             if (!TryGetLevel(args, out var setting) || setting is < 0 or > 3)
+                return new DispatchResult(false, "A P F");
+            if (!RadioProfile.OrDefault(_radio.ModelId).HasApf)
                 return new DispatchResult(false, "A P F");
 
             await SetRadioLevel(_radio.SetApfAsync, (int)setting, "APF", ct);
@@ -1056,6 +1081,8 @@ namespace Icom_Web_Control.Services.Voice
             "DATA-FM"  => "data F M",
             "DATA-FM-N"=> "data F M narrow",
             "PSK"      => "P S K",
+            "WFM"      => "wide F M",
+            "DV"       => "D V",
             _          => mode
         };
     }

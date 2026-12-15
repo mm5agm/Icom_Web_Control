@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Icom_Web_Control.Services;
+using Icom_Web_Control.Services.Civ;
 using Icom_Web_Control.Models;
 using System.Text.Json;
 using System.Threading;
@@ -17,6 +18,8 @@ namespace Icom_Web_Control.Controllers
         // The semantic seam. Every command in this controller goes through it;
         // nothing here knows a CI-V byte from a Yaesu one.
         private readonly IRadioController _radio;
+        // Unkeys web-page TX when its page stops sending keep-alives (review 2026-12-10 item 1).
+        private readonly RadioWebControl.Core.Services.TxSafety.TxWatchdog? _txWatchdog;
         private static readonly SemaphoreSlim _requestSemaphore = new(1, 1);
 
         /// <summary>
@@ -86,7 +89,8 @@ namespace Icom_Web_Control.Controllers
                 sweepsDiscarded = s.SweepsDiscarded,
                 secondsSinceLastSweep = s.SecondsSinceLastSweep,
                 sweepsPerSecond = s.SweepsPerSecond,
-                blockedReason = s.BlockedReason
+                blockedReason = s.BlockedReason,
+                noScope = s.NoScope
             });
         }
 
@@ -272,6 +276,8 @@ namespace Icom_Web_Control.Controllers
                 // commits _radioStateService.IsTransmitting only on the radio's
                 // ACK, so we don't set it optimistically here.
                 await _radio.SetTransmitAsync(request.Transmit, CancellationToken.None);
+                if (!request.Transmit) _txWatchdog?.Unkeyed();
+                else if (_radioStateService.IsTransmitting) _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.WebPage, DateTimeOffset.UtcNow);
                 _logger.LogInformation("[API] ToggleTransmit completed: transmitting={Transmit}", request.Transmit);
                 return Ok(new
                 {
@@ -284,6 +290,18 @@ namespace Icom_Web_Control.Controllers
                 _logger.LogError(ex, "Error toggling TX");
                 return StatusCode(500, new { error = "Failed to toggle TX" });
             }
+        }
+
+        /// <summary>
+        /// The page holding web TX on calls this every 2 s (core js/ui/tx-keepalive.js).
+        /// Without it for 8 s the TxWatchdogService turns TX off. held=false tells the
+        /// page TX is no longer the app's to hold, so it stops calling.
+        /// </summary>
+        [HttpPost("tx/keepalive")]
+        public IActionResult TxKeepAlive()
+        {
+            bool held = _txWatchdog?.KeepAlive(DateTimeOffset.UtcNow) ?? false;
+            return Ok(new { held });
         }
 
         [HttpGet("tx")]
@@ -301,8 +319,16 @@ namespace Icom_Web_Control.Controllers
             { "160m", 1840000 }, { "80m", 3700000 }, { "60m", 5357000 },
             { "40m", 7100000 }, { "30m", 10136000 }, { "20m", 14074000 },
             { "17m", 18110000 }, { "15m", 21074000 }, { "12m", 24915000 },
-            { "10m", 28074000 }, { "6m", 50313000 }, { "4m", 70100000 }
+            { "10m", 28074000 }, { "6m", 50313000 }, { "4m", 70100000 },
+            { "2m", 144174000 }, { "70cm", 432174000 }, { "23cm", 1296174000 }
         };
+
+        // Limits come from the radio that answered, not from Settings.
+        private RadioProfile Profile => RadioProfile.OrDefault(_radio.ModelId);
+
+        private long FrequencyOf(string receiver) =>
+            string.Equals(receiver, "b", StringComparison.OrdinalIgnoreCase)
+                ? _radioStateService.FrequencyB : _radioStateService.FrequencyA;
 
         private static readonly Dictionary<string, string> CatCodeToMode = new()
         {
@@ -320,7 +346,9 @@ namespace Icom_Web_Control.Controllers
             { "C", "DATA-U" },
             { "D", "AM-N" },
             { "E", "PSK" },
-            { "F", "DATA-FM-N" }
+            { "F", "DATA-FM-N" },
+            { "G", "WFM" },
+            { "H", "DV" }
         };
 
         public CatController(
@@ -328,8 +356,10 @@ namespace Icom_Web_Control.Controllers
             ILogger<CatController> logger,
             RadioStateService radioStateService,
             RadioStatePersistenceService statePersistence,
-            IRadioController radio)
+            IRadioController radio,
+            RadioWebControl.Core.Services.TxSafety.TxWatchdog? txWatchdog = null)
         {
+            _txWatchdog = txWatchdog;
             _settingsService = settingsService;
             _logger = logger;
             _radioStateService = radioStateService;
@@ -405,7 +435,7 @@ namespace Icom_Web_Control.Controllers
             try
             {
                 var freq = request.FrequencyHz;
-                if (freq < 30000 || freq > 75000000)
+                if (!Profile.CanTune(freq))
                     return BadRequest(new { error = "Frequency out of range" });
 
                 if (!_radio.IsConnected)
@@ -441,7 +471,7 @@ namespace Icom_Web_Control.Controllers
             try
             {
                 var freq = request.FrequencyHz;
-                if (freq < 30000 || freq > 75000000)
+                if (!Profile.CanTune(freq))
                     return BadRequest(new { error = "Frequency out of range" });
 
                 if (!_radio.IsConnected)
@@ -488,7 +518,8 @@ namespace Icom_Web_Control.Controllers
             _logger.LogInformation("[API] SetBand{Recv} called: band={Band}", recv, band);
             try
             {
-                if (string.IsNullOrWhiteSpace(band) || !BandFreqs.TryGetValue(band, out var defaultFreq))
+                if (string.IsNullOrWhiteSpace(band) || !BandFreqs.TryGetValue(band, out var defaultFreq)
+                    || !Profile.CanTune(defaultFreq))
                     return BadRequest(new { error = "Invalid band" });
 
                 if (!_radio.IsConnected)
@@ -602,9 +633,10 @@ namespace Icom_Web_Control.Controllers
 
             try
             {
-                // IC-7300 family is a 100 W radio; the slider's watts map 1:1 to
-                // the radio's 0–100 % RF-power level (CI-V 14 0A).
-                const int maxPower = 100;
+                // The radio's RF-power level (CI-V 14 0A) is 0–100 % of the most on
+                // the band, so on a 100 W band the slider's watts map 1:1 to it.
+                long hz = FrequencyOf(receiver);
+                int maxPower = Profile.MaxWattsAt(hz);
 
                 if (request.Watts < 5 || request.Watts > maxPower)
                     return BadRequest(new { error = $"Power out of range (5-{maxPower}W)" });
@@ -614,10 +646,10 @@ namespace Icom_Web_Control.Controllers
 
                 // Set RF power via the CI-V seam (command 14 0A),
                 // then read it back so the UI shows the level the radio landed on.
-                int percent = request.Watts;
+                int percent = Profile.PercentFor(hz, request.Watts);
                 await _radio.SetRfPowerPercentAsync(percent, CancellationToken.None);
                 int readback = await _radio.GetRfPowerPercentAsync(CancellationToken.None);
-                int actualPower = readback >= 0 ? readback : request.Watts;
+                int actualPower = readback >= 0 ? Profile.WattsFor(hz, readback) : request.Watts;
                 _radioStateService.Power = actualPower;
 
                 _logger.LogInformation("[Slider][CAT] RF power set via CI-V: requested={Watts}W, readback={Actual}W", request.Watts, actualPower);
@@ -738,6 +770,8 @@ namespace Icom_Web_Control.Controllers
             var validCodes = new[] { "0", "1", "2" };
             if (!validCodes.Contains(request.Code))
                 return BadRequest(new { error = $"Invalid preamp code: {request.Code}" });
+            if (request.Code == "2" && Profile.PreampSteps(FrequencyOf(receiver)) < 2)
+                return BadRequest(new { error = "This band has one preamp" });
 
             if (!await _requestSemaphore.WaitAsync(2000))
                 return StatusCode(503, new { error = "Radio busy" });
@@ -818,7 +852,8 @@ namespace Icom_Web_Control.Controllers
         [HttpPost("attenuator/{receiver}")]
         public async Task<IActionResult> SetAttenuator(string receiver, [FromBody] AttenuatorRequest request)
         {
-            // IC-7300 has a single 20 dB attenuator (CI-V 11): OFF ("00") or 20 dB ("20").
+            // One attenuator, on or off (CI-V 11): "00" is off and "20" is on, whatever
+            // its size on this radio. The controller sends the radio's own value.
             var validCodes = new[] { "00", "20" };
             if (!validCodes.Contains(request.Code))
                 return BadRequest(new { error = $"Invalid attenuator code: {request.Code}" });
@@ -1031,6 +1066,8 @@ namespace Icom_Web_Control.Controllers
         {
             if (request.Width is < 0 or > 3)
                 return BadRequest(new { error = "APF width must be 0 (off), 1 (wide), 2 (mid) or 3 (narrow)" });
+            if (!Profile.HasApf)
+                return BadRequest(new { error = "This radio has no APF" });
             if (!_radio.IsConnected)
                 return StatusCode(503, new { error = "Radio not connected" });
 
@@ -1070,7 +1107,9 @@ namespace Icom_Web_Control.Controllers
 
             await _radio.SetRitOffsetHzAsync(request.OffsetHz, CancellationToken.None);
             await _radio.SetRitEnabledAsync(request.RxOn, CancellationToken.None);
-            await _radio.SetDeltaTxEnabledAsync(request.TxOn, CancellationToken.None);
+            bool txOn = request.TxOn && Profile.HasDeltaTx;
+            if (Profile.HasDeltaTx)
+                await _radio.SetDeltaTxEnabledAsync(txOn, CancellationToken.None);
 
             // Mirror the rounding the seam applies rather than reading it back —
             // it is deterministic, and the scope shares this 19200 bus.
@@ -1079,7 +1118,7 @@ namespace Icom_Web_Control.Controllers
             _radioStateService.ClarifierOffsetA = stored;
             _radioStateService.ClarifierOffsetB = stored;
             _radioStateService.RxClarOn = request.RxOn;
-            _radioStateService.TxClarOn = request.TxOn;
+            _radioStateService.TxClarOn = txOn;
             return Ok(new { message = "Clarifier updated", offsetHz = stored });
         }
 
@@ -1136,7 +1175,7 @@ namespace Icom_Web_Control.Controllers
                     long freqA = _radioStateService.FrequencyA;
                     if (freqA > 0)
                     {
-                        long freqB = Math.Min(freqA + 5000, 75_000_000);
+                        long freqB = Math.Min(freqA + 5000, Profile.MaxHz);
                         await _radio.SetFrequencyHzAsync(RadioVfo.B, freqB, CancellationToken.None);
                     }
                     await _radio.SetSplitAsync(true, CancellationToken.None);
@@ -1295,6 +1334,30 @@ namespace Icom_Web_Control.Controllers
                 _logger.LogError(ex, "Find my radio failed");
                 return StatusCode(500, new { error = "Find my radio failed: " + ex.Message });
             }
+        }
+
+        /// <summary>The port and model the Settings page showed when the operator confirmed.</summary>
+        public sealed record UsbLinesConfirmation(string Port, string Model);
+
+        /// <summary>
+        /// Off Windows: the operator says the radio's USB SEND and USB Keying items are
+        /// OFF, which lets IWC open the port. The poll loop connects from there, and
+        /// that connect reads the items. Sends nothing to the radio itself.
+        /// </summary>
+        [HttpPost("usb-lines-confirm")]
+        public async Task<IActionResult> ConfirmUsbLines([FromBody] UsbLinesConfirmation confirmed)
+        {
+            var settings = await _settingsService.GetSettingsAsync();
+            if (string.IsNullOrWhiteSpace(settings.SerialPort))
+                return BadRequest(new { error = "Choose the radio's port and save first." });
+            // What they checked has to be what would be opened.
+            if (confirmed.Port != settings.SerialPort || confirmed.Model != settings.RadioModel)
+                return Conflict(new { error = "The saved port or model has changed. Reload the page and check again." });
+
+            settings.UsbLinesOffConfirmedFor = settings.UsbLinesKey();
+            await _settingsService.SaveSettingsAsync(settings);
+            _logger.LogInformation("Operator confirmed the USB lines are off for {Port} on {Model}", settings.SerialPort, settings.RadioModel);
+            return Ok(new { success = true });
         }
 
         [HttpPost("reinitialize")]
@@ -1819,7 +1882,7 @@ namespace Icom_Web_Control.Controllers
                     long freqA = _radioStateService.FrequencyA;
                     if (freqA > 0)
                     {
-                        long txHz = Math.Clamp(freqA + signedOffset, 30_000, 74_800_000);
+                        long txHz = Math.Clamp(freqA + signedOffset, Profile.MinHz, Profile.MaxHz);
                         await _radio.SetFrequencyHzAsync(RadioVfo.B, txHz, ct);
                     }
                     await _radio.SetSplitAsync(true, ct);

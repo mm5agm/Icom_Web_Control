@@ -31,6 +31,7 @@ const MAX_RENDERED = 20000;   // characters kept in the pane
 import { cwPhasor }   from './cw-phasor.js';
 import { cwSpectrum } from './cw-spectrum.js';
 import { renderInto } from './cw-tokens.js';
+import { sendCallToLogger, loggerCallsignTargets } from '../loggers/logger-callsign.js';
 
 export class CwReaderPanel {
     constructor() {
@@ -50,6 +51,9 @@ export class CwReaderPanel {
         this._standalone = false;
         this._paused   = false;
         this._pausedEl = null;
+        this._spotFeedOn = false;   // N1MM spot feed or Log4OM callsign is on: callsigns are clickable
+        this._n1mmOn = false;       // the host app's N1MM spot feed is on
+        this._log4omOn = false;     // the host app sends clicked calls to Log4OM or N3FJP
     }
 
     // ── Lifecycle ───────────────────────────────────────────────────────────
@@ -108,6 +112,15 @@ export class CwReaderPanel {
         // a server that can move the dial and the filter.
         this._autoBtn = document.getElementById('cwReaderAutoBtn');
         this._autoBtn?.addEventListener('click', () => this._runAuto());
+
+        // A click on a callsign spots it for N1MM Logger+'s band map (YWC
+        // #394): N1MM takes no call from other programs, but it takes spots,
+        // and on the radio's frequency N1MM puts the call in its call-frame,
+        // where the space bar pulls it into the callsign box. One click by the operator, never
+        // automatic. Only when the host app's spot feed is on; an app without
+        // one answers 404 and the copy stays plain text.
+        this._out?.addEventListener('click', e => this._spotClicked(e));
+        this._refreshSpotFeed();
 
         this._phasorTgl?.addEventListener('change', () => {
             this._applyPhasor();
@@ -345,6 +358,64 @@ export class CwReaderPanel {
 
     // ── Polling ─────────────────────────────────────────────────────────────
 
+    // Asks the host app whether its N1MM spot feed, or sending calls to
+    // Log4OM, is on, and marks the copy so callsigns show as clickable.
+    // Checked when the reader opens, not every poll: they are settings, and
+    // a click asks the server anyway.
+    async _refreshSpotFeed() {
+        let n1mm = false;
+        try {
+            const r = await fetch('/api/n1mm/spotfeed', { cache: 'no-store' });
+            if (r.ok) n1mm = !!(await r.json()).enabled;
+        } catch { /* no feed in this app */ }
+        const loggers = await loggerCallsignTargets();
+        const log4om = loggers.length > 0;
+        this._n1mmOn = n1mm;
+        this._log4omOn = log4om;
+        const on = n1mm || log4om;
+        this._spotFeedOn = on;
+        this._out?.classList.toggle('cwr-spotfeed', on);
+        if (this._out) {
+            const to = [n1mm ? 'N1MM Logger+' : null, ...loggers].filter(Boolean).join(' and ');
+            this._out.title = on ? `Click a callsign to send it to ${to}` : '';
+        }
+    }
+
+    async _spotClicked(e) {
+        if (!this._spotFeedOn) return;
+        const tok = e.target?.closest?.('.cw-tok-call, .cw-tok-call1');
+        if (!tok || !this._out.contains(tok)) return;
+        // A drag to select and copy text ends in a click too; leave that alone.
+        const sel = window.getSelection?.();
+        if (sel && !sel.isCollapsed && String(sel).trim().length > 0) return;
+        const call = tok.textContent.trim();
+        const notes = [];
+        let problem = false;
+        if (this._log4omOn) {
+            const body = await sendCallToLogger(call);
+            if (body?.message) notes.push(body.message);
+            if (body && body.sent === false) problem = true;
+        }
+        if (this._n1mmOn) {
+            try {
+                const r = await fetch('/api/n1mm/spot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ call })
+                });
+                const body = await r.json().catch(() => ({}));
+                notes.push(r.ok ? (body.message || `Sent ${call} to N1MM`) : (body.error || `Couldn't send ${call} to N1MM`));
+                if (!r.ok || body.sent === false) problem = true;
+            } catch {
+                notes.push(`Couldn't send ${call} to N1MM`);
+                problem = true;
+            }
+        }
+        const text = notes.join('. ') || `Sent ${call}`;
+        this._autoNote = { text, problem, until: Date.now() + 6000 };
+        this._setStatus(text, null, problem ? 'problem' : null);
+    }
+
     _startPolling() {
         // Start and Clear call this too, and must not quietly undo a pause.
         if (this._paused) return;
@@ -352,6 +423,7 @@ export class CwReaderPanel {
         // with the figure remembered comes back with it running.
         this._applyPhasor();
         if (this._timer) return;
+        this._refreshSpotFeed();
         this._poll();
         this._timer = setInterval(() => this._poll(), POLL_MS);
     }

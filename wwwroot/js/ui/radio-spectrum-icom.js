@@ -13,6 +13,7 @@ import { spanText } from '/js/radio-panel/panel-math.js';
 import { reportSpectrumPanes } from '/js/ui/spectrum-panes-report.js';
 import { dialStepper } from '/js/radio-panel/dial-stepper.js';
 import { post, startIcomSpectrumFeed } from '/js/ui/spectrum-feed-icom.js';
+import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
 
 const SPANS_HZ = [5e3, 10e3, 20e3, 50e3, 100e3, 200e3, 500e3, 1e6];
 const XWATCH_OFF_TEXT = 'Cross-band watch is off: X-WATCH switches it on';
@@ -36,6 +37,8 @@ export function startIcomSpectrumPopout(root, cfg) {
     const pseudoDual = !!cfg.pseudoDual;
     // band-plan.js reads this to decide whether a click may change mode.
     if (cfg.autoModeChangeOnTune === false) globalThis.iwcAutoModeChangeOnTune = false;
+    // ...and this for the region: Region 2 keeps the US CW-only slices in CW.
+    if (cfg.bandPlan) globalThis.bandPlan = cfg.bandPlan;
     const panes = [{ id: 'A', tab: 'VFO-A', name: 'VFO-A · SCOPE' }, { id: 'B', tab: 'VFO-B', name: 'VFO-B · SCOPE' }];
 
     const pop = mountSpectrumPopout(root, {
@@ -50,6 +53,9 @@ export function startIcomSpectrumPopout(root, cfg) {
         storagePrefix: 'iwc.radioPanel.',
         fontBase: '/lib/fonts',
     });
+
+    // REFINE beside SPAN: how much the scope is averaged (spectrum-refine.js).
+    for (const p of panes) addRefineTo(pop.pane(p.id)?.tools, p.id, 'rp-spop-span', '.rp-spop-hold');
 
     // The tab collapseWatch chose, and the one it replaced: { was, now }.
     let forcedView = null;
@@ -76,7 +82,7 @@ export function startIcomSpectrumPopout(root, cfg) {
     // and your own tab comes back when the bands meet or X-WATCH comes on.
     const watchVfo = () => (r.sel === 'A' ? 'B' : 'A');
     const crossBand = () => pseudoDual && !!r.band.A && !!r.band.B && r.band.A !== r.band.B;
-    const watchCollapsed = () => crossBand() && !r.xwatch;
+    const watchCollapsed = () => crossBand() && !r.xwatch && !r.noScope;
     // The VFO you are not hearing is refreshed only by the peeks, on one band
     // or two, one waterfall row each: its pane shows the trace alone.
     const watchPeeked = () => (pseudoDual ? watchVfo() : null);

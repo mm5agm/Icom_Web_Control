@@ -5,9 +5,9 @@
 }
 @* One of the radio panel's windows in a browser window of its own
    (/RadioWindow?g=meters). Like /radio it draws its own page: no Bootstrap,
-   no site nav, no accessibility layer. *@
+   no site nav. *@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="iwc">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -35,7 +35,9 @@
             group,
             maxPowerW: @Model.MaxPowerW,
             maxHz: @Model.MaxHz,
+            txRanges: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Profile.Frequencies.Transmit)),
         });
     </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
 </html>

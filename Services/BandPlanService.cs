@@ -65,7 +65,13 @@ namespace Icom_Web_Control.Services
 
         private Dictionary<string, List<BandEdge>>? _edgesByRegion;
         private string _region = DefaultRegion;
-        private long _regionCheckedAt = long.MinValue;
+        // "Never checked" has to make the first now - _regionCheckedAt come out
+        // at RegionTtlMs or more. It was long.MinValue, and now - long.MinValue
+        // overflows to a negative number, which is "checked a moment ago": the
+        // setting was never read and every region acted as Region 1 (IWC #137,
+        // a Region 2 IC-9700 showing out of band above 146 MHz). TickCount64 is
+        // never negative, so -RegionTtlMs is always far enough back.
+        private long _regionCheckedAt = -RegionTtlMs;
 
         public BandPlanService(
             IWebHostEnvironment env,
@@ -237,6 +243,9 @@ namespace Icom_Web_Control.Services
                 new() { Name =  "10m", Lo = 28000000, Hi = 29700000 },
                 new() { Name =   "6m", Lo = 50000000, Hi = 52000000 },
                 new() { Name =   "4m", Lo = 70000000, Hi = 70500000 },
+                new() { Name =   "2m", Lo = 144000000, Hi = 146000000 },
+                new() { Name = "70cm", Lo = 430000000, Hi = 440000000 },
+                new() { Name = "23cm", Lo = 1240000000, Hi = 1300000000 },
             },
             ["Region2"] = new()
             {
@@ -251,6 +260,9 @@ namespace Icom_Web_Control.Services
                 new() { Name =  "12m", Lo = 24890000, Hi = 24990000 },
                 new() { Name =  "10m", Lo = 28000000, Hi = 29700000 },
                 new() { Name =   "6m", Lo = 50000000, Hi = 54000000 },
+                new() { Name =   "2m", Lo = 144000000, Hi = 148000000 },
+                new() { Name = "70cm", Lo = 420000000, Hi = 450000000 },
+                new() { Name = "23cm", Lo = 1240000000, Hi = 1300000000 },
             },
             ["Region3"] = new()
             {
@@ -265,6 +277,9 @@ namespace Icom_Web_Control.Services
                 new() { Name =  "12m", Lo = 24890000, Hi = 24990000 },
                 new() { Name =  "10m", Lo = 28000000, Hi = 29700000 },
                 new() { Name =   "6m", Lo = 50000000, Hi = 54000000 },
+                new() { Name =   "2m", Lo = 144000000, Hi = 148000000 },
+                new() { Name = "70cm", Lo = 430000000, Hi = 440000000 },
+                new() { Name = "23cm", Lo = 1240000000, Hi = 1300000000 },
             },
             ["Japan"] = new()
             {
@@ -280,6 +295,9 @@ namespace Icom_Web_Control.Services
                 new() { Name =  "12m", Lo = 24890000, Hi = 24990000 },
                 new() { Name =  "10m", Lo = 28000000, Hi = 29700000 },
                 new() { Name =   "6m", Lo = 50000000, Hi = 54000000 },
+                new() { Name =   "2m", Lo = 144000000, Hi = 146000000 },
+                new() { Name = "70cm", Lo = 430000000, Hi = 440000000 },
+                new() { Name = "23cm", Lo = 1240000000, Hi = 1300000000 },
             },
         };
     }

@@ -331,6 +331,16 @@ namespace Icom_Web_Control.Services.Civ
         /// <summary>Frequency at or above which the 50 MHz FM-split-offset menu item applies.</summary>
         public const long SixMetreBandStartHz    = 50_000_000;
 
+        // Original IC-7300 only (Full Manual p. 19-5): 1A 05 00 74 reads the
+        // CI-V USB Port setting, 00 = Link to [REMOTE], 01 = Unlink from
+        // [REMOTE]. The manual marks it read only, so IWC can check it but never
+        // change it. The MkII numbers its SET menu differently, so this is never
+        // sent to one.
+        public const byte MenuHiCivUsbPort = 0x00;
+        public const byte MenuLoCivUsbPort = 0x74; // 1A 05 00 74
+        public const int  CivUsbPortLink   = 0;
+        public const int  CivUsbPortUnlink = 1;
+
         // Phase 3 block 5 — VFO select, split, and true per-VFO frequency/mode.
         //
         // VFO select (command 07) — set-only, no read of the active VFO exists:
@@ -343,6 +353,8 @@ namespace Icom_Web_Control.Services.Civ
         public const byte VfoSelectB = 0x01;
         public const byte VfoEqualize = 0xA0;
         public const byte VfoExchange = 0xB0;
+        // IC-9700 only: 07 D0 selects the Main band. (Its 07 B0 swaps Main and Sub.)
+        public const byte SelectMainBand = 0xD0;
 
         // Split (command 0F):
         //   0F        (no data) → reply 0F <00=OFF | 01=ON>   (read)
@@ -400,6 +412,9 @@ namespace Icom_Web_Control.Services.Civ
         // 100000, 250000 or 500000 (radio SPAN ±2.5k … ±500k). The reported
         // waveform-info span field reads back the same value.
         public const byte SubScopeSpan     = 0x15;  // 27 15
+        // 27 12 — which scope the radio shows and sends: 00 Main, 01 Sub. Only
+        // sent to a radio with a Sub band (IC-9700); the 7300 has Main only.
+        public const byte SubScopeMainSub  = 0x12;
 
         // Phase 3 block 7 — transceiver power on/off (command 18).
         //   18 00 = power OFF, 18 01 = power ON. The radio ACKs FB.

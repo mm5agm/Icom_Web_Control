@@ -4,17 +4,28 @@
     Layout = null;
 }
 @* The radio panel draws its own page: no Bootstrap, no site nav, and by
-   Colin's choice (2026-10-13) no external-program launcher links and no
-   accessibility layer - Classic keeps both. *@
+   Colin's choice (2026-10-13) no external-program launcher links (Classic
+   keeps them), except the logger buttons ticked Show in Application Setup
+   (Rick W2JAZ asked in YWC, Colin agreed 2026-12-10). Screen readers are served by core's sr-announce.js, which
+   the panel uses (Colin, 2026-11-22). *@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="iwc">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="x-app-version" content="@Icom_Web_Control.AppVersion.Display">
+    <meta name="x-app-repo" content="mm5agm/Icom_Web_Control">
+    <meta name="x-app-name" content="Icom Web Control">
     <title>Radio - Icom Web Control</title>
     <link rel="icon" href="~/favicon.ico" />
     <style>html, body { margin: 0; height: 100%; background: #0b0d10; }</style>
+    @if (Model.VoiceControlEnabled)
+    {
+        <link rel="stylesheet" href="~/css/voice-help.css" asp-append-version="true" />
+    }
+    <script src="~/js/update/update-banner.js" asp-append-version="true"></script>
+    @* Before the panel module: the TX key's POST /api/cat/tx starts the keep-alive. *@
+    <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
 </head>
 <body>
     <div id="radioPanel"></div>
@@ -24,6 +35,23 @@
     @* The IC-7300's filter widths per mode (window.IfWidth), so the panel's
        WIDTH chip uses the same table as Classic. *@
     <script src="~/js/ui/ic7300-if-width.js" asp-append-version="true"></script>
+    @if (Model.VoiceControlEnabled)
+    {
+        @* The VOICE key's command list (right-click): voice-control.js fills
+           it, as it does Classic's. This page has no mic buttons, so the
+           script binds none and only offers window.iwcVoice.help(). *@
+        <script>window.iwcVoiceEnabled = true;</script>
+        <script src="~/js/ui/voice-control.js" asp-append-version="true"></script>
+        <dialog id="voiceHelpDialog" class="rp-voice-help" aria-labelledby="voiceHelpTitle">
+            <div class="rp-voice-help-head">
+                <strong id="voiceHelpTitle">Voice commands</strong>
+                <button type="button" onclick="document.getElementById('voiceHelpDialog').close()"
+                        aria-label="Close voice command help">✕</button>
+            </div>
+            <a class="vh-setup" href="/voice-setup" title="Say each word and see whether it was heard">Voice Setup: test each word with your own voice</a>
+            <div id="voiceHelpBody"></div>
+        </dialog>
+    }
     <script type="module">
         import { startIcomRadioPanel } from '/js/ui/radio-panel-icom.js?v=@Icom_Web_Control.AppVersion.Current';
         // Layout = null, so no site.js: this connection is what tells the host
@@ -31,18 +59,36 @@
         const conn = window.rwcHubConnection('/radioHub');
         startIcomRadioPanel(document.getElementById('radioPanel'), {
             conn,
-            model: '@Model.RadioModel',
+            model: '@Model.Profile.Model',
             maxPowerW: @Model.MaxPowerW,
             maxHz: @Model.MaxHz,
+            bands: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Profile.Frequencies.Bands)),
+            extraModes: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Profile.Frequencies.ExtraModes)),
+            txRanges: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Profile.Frequencies.Transmit)),
+            onePreampFromHz: @Model.Profile.Frequencies.OnePreampFromHz,
+            attDb: @Model.Profile.AttenuatorDb,
+            memoryBanks: @Model.Profile.MemoryBanks,
+            canWriteMemories: @(Model.Profile.CanWriteMemories ? "true" : "false"),
+            hasApf: @(Model.Profile.HasApf ? "true" : "false"),
+            hasDeltaTx: @(Model.Profile.HasDeltaTx ? "true" : "false"),
+            txBlocked: @(Model.Profile.TransmitBlocked ? "true" : "false"),
+            hasModInput: @(Model.Profile.ModInput is not null ? "true" : "false"),
             bandPlan: '@Model.BandPlan',
             pseudoDual: @(Model.PseudoDualReceiverEnabled ? "true" : "false"),
             autoModeChangeOnTune: @(Model.AutoModeChangeOnTune ? "true" : "false"),
             voice: @(Model.VoiceControlEnabled ? "true" : "false"),
+            // Logger buttons ticked Show in Application Setup (Models/LoggerApps.cs).
+            loggers: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LoggerButtons.Select(l => new { id = l.Id, name = l.Name }))),
             // The same lists as the other views' Views and Menu dropdowns
             // (Models/AppViews.cs, Models/AppMenu.cs).
             views: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Icom_Web_Control.Models.AppViews.All.Select(v => new { label = v.Label, href = v.Path, title = v.Title, on = v.Key == Icom_Web_Control.Models.AppViews.Radio }))),
             menu: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Icom_Web_Control.Models.AppMenu.Groups.Select(g => new { group = g.Name.ToUpperInvariant(), items = g.Pages.Select(pg => new { label = pg.Label, href = pg.Path }) }))),
         });
+        @if (Model.LoggerButtons.Count > 0)
+        {
+            @:import('/js/apps/logger-apps.js?v=@Icom_Web_Control.AppVersion.Current');
+        }
     </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
 </html>

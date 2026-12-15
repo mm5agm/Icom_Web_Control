@@ -18,7 +18,7 @@
     var allModes = new[] {
         "LSB", "USB", "CW-U", "CW-L", "FM", "AM", "RTTY-L", "RTTY-U",
         "DATA-L", "DATA-U", "DATA-FM"
-    };
+    }.Concat(Model.Profile.Frequencies.ExtraModes).ToArray();
     // Display label shown in the dropdown — value stays as the CAT mode string.
     string ModeLabel(string m) => m;
 
@@ -88,23 +88,15 @@
      silently. The layout's copy comes later in the document, so it was the one
      winning the cascade anyway. -->
 <link rel="stylesheet" href="~/css/closer-to-raw-power.css?v=20260226n" />
+<link rel="stylesheet" href="~/css/voice-help.css" asp-append-version="true" />
 <style>
     #saveMemBtnA, #saveMemBtnB { font-weight: 700 !important; font-size: 0.85rem !important; color: #212529 !important; }
 
     /* .iwc-dialog-close and .iwc-dialog-btn are in site.css: the pop-out
        windows have no Index page and need them too. */
 
-    /* Voice command help popup (right-click a mic button). */
-    #voiceHelpBody .vh-intro   { color: #bbb; font-size: 0.85rem; margin-bottom: 0.75rem; }
-    #voiceHelpBody .vh-group   { margin-bottom: 0.85rem; }
-    #voiceHelpBody .vh-group h6 { color: #4db8ff; font-size: 0.8rem; text-transform: uppercase;
-                                  letter-spacing: 0.04em; margin: 0 0 0.35rem 0; }
-    #voiceHelpBody .vh-item    { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem;
-                                 align-items: baseline; padding: 0.15rem 0; }
-    #voiceHelpBody .vh-what    { flex: 0 0 auto; min-width: 190px; }
-    #voiceHelpBody .vh-ex      { color: #ffd47a; font-size: 0.85rem; }
-    #voiceHelpBody .vh-ex code { color: #ffd47a; background: #333; border-radius: 3px;
-                                 padding: 1px 5px; margin-right: 4px; white-space: nowrap; }
+    /* The voice command list styles are in voice-help.css, shared with the
+       Radio page. */
 
     /* Voice PTT button — three visually distinct states so the operator can
        always tell whether it's listening:
@@ -389,6 +381,27 @@
                 </button>
             </div>
         }
+        @if (Model.ShowApp6Button)
+        {
+            <div class="col-auto">
+                <button id="js8callBtn" class="btn btn-secondary btn-sm" style="padding-top: 1px; padding-bottom: 1px;"
+                        onclick="launchJs8call()" title="Launch @Model.App6Name" aria-label="Launch @Model.App6Name">
+                    @Model.App6Name
+                </button>
+            </div>
+        }
+        @* Logger buttons (Rick W2JAZ's idea in YWC, 2026-12-10): ticked in
+           Application Setup. Clicks and status: /js/apps/logger-apps.js. *@
+        @foreach (var logger in Model.LoggerButtons)
+        {
+            <div class="col-auto">
+                <button id="@(logger.Id)Btn" type="button" class="btn btn-secondary btn-sm" style="padding-top: 1px; padding-bottom: 1px;"
+                        data-logger-app="@logger.Id" data-logger-name="@logger.Name"
+                        title="Open @logger.Name" aria-label="Open @logger.Name">
+                    @logger.Name
+                </button>
+            </div>
+        }
         <div class="col-auto ms-auto d-flex gap-2 align-items-center">
             <span id="utcClock"
                   class="font-monospace fw-bold px-2"
@@ -397,7 +410,7 @@
                   onclick="document.getElementById('utcClockInfoDialog').show()"
                   aria-live="off"
                   aria-label="Current UTC time. Click for source and accuracy details.">--:--:--Z</span>
-            <a href="https://paypal.me/mm5agm" target="_blank" rel="noopener noreferrer"
+            <a href="https://www.paypal.com/cgi-bin/webscr?cmd=_xclick&amp;business=mm5agm.software%40outlook.com&amp;item_name=Icom+Web+Control&amp;currency_code=GBP" target="_blank" rel="noopener noreferrer"
                class="btn btn-warning btn-sm" style="padding-top: 1px; padding-bottom: 1px;" title="Support this project via PayPal"
                aria-label="Support this project via PayPal — Buy Me a Coffee">
                 <i class="bi bi-cup-hot-fill" aria-hidden="true"></i> Buy Me a Coffee
@@ -655,8 +668,9 @@
                            same toggleAtuTune(). *@
                         <button id="atuTuneBtn" data-a11y-key="controls.atuTune"
                                 class="btn btn-sm btn-outline-secondary ms-1"
-                                aria-label="Start an antenna tuner auto-tune cycle"
-                                title="Start an auto-tune cycle; press again to stop it early"
+                                aria-label="@(Model.Profile.TransmitBlocked ? $"Tune is off: the {Model.Profile.Model} is under test, and IWC doesn't transmit on it yet" : "Start an antenna tuner auto-tune cycle")"
+                                title="@(Model.Profile.TransmitBlocked ? $"Off: the {Model.Profile.Model} is under test, and IWC doesn't transmit on it yet" : "Start an auto-tune cycle; press again to stop it early")"
+                                disabled="@Model.Profile.TransmitBlocked"
                                 onclick="toggleAtuTune()">Tune</button>
                         <button id="monitorOnBtn"
                                 class="btn btn-sm ms-2 @(Model.MonitorOn ? "btn-warning" : "btn-outline-secondary")"
@@ -825,6 +839,16 @@
                         <label class="text-nowrap mb-0 ms-2" title="Brighten the waterfall — lifts weak signals up the colour scale. Does not affect the spectrum trace above it.">Bright</label>
                         <input type="range" class="spectrum-bright-slider" data-vfo="A" data-server-bright="@Model.SdrWaterfallBrightDbA" min="0" max="60" step="1" value="0" aria-label="VFO A waterfall brightness" style="flex:0 0 70px; width:70px; height:16px;">
                         <span class="text-monospace spectrum-bright-label" data-vfo="A" style="min-width:3.5em; text-align:right;">Off</span>
+                        <label class="text-nowrap mb-0 ms-2" title="Sharp (the default): a thin line with no smoothing, and the audio waterfall colours, spread over the same levels as the trace. Classic: a smoothed trace with a shaded area under it; the faintest traces in the noise stand out a little better, so try it when hunting weak DX.">Look</label>
+                        <select class="form-select form-select-sm spectrum-look-select" data-vfo="A" aria-label="VFO A spectrum look" style="width:auto; padding-top:0; padding-bottom:0;">
+                            <option value="classic">Classic</option>
+                            <option value="audio">Sharp</option>
+                        </select>
+                        <span class="spectrum-refine-group" data-vfo="A" style="display:none;">
+                            <label class="text-nowrap mb-0 ms-2" title="Refine - how much the radio's own scope is averaged before it is drawn. Each sweep from the radio is a separate snapshot with a rough floor; averaging a few lets the floor settle into a thin line and weak signals stand out of it. Raw is the sweeps as they come; higher is calmer but slower to follow a signal that comes and goes.">Refine</label>
+                            <input type="range" class="spectrum-refine-slider" data-vfo="A" min="0" max="5" step="1" value="3" aria-label="VFO A scope averaging. Zero is the radio's raw sweeps; higher is a calmer trace that is slower to follow." style="flex:0 0 70px; width:70px; height:16px;">
+                            <span class="text-monospace spectrum-refine-label" data-vfo="A" style="min-width:3.5em; text-align:right;">3</span>
+                        </span>
                         <label class="text-nowrap mb-0 ms-2" for="spectrumStepSelectA" title="Tuning step - how far one mouse-wheel notch on the spectrum moves VFO A. Also set by clicking a digit on the VFO A frequency display, by right-clicking the spectrum, or by voice. The radio accepts 1 Hz over CI-V even where its own dial will not go below 10 Hz.">Step</label>
                         <select class="form-select form-select-sm spectrum-step-select" data-vfo="A" id="spectrumStepSelectA"
                                 style="width:auto;" title="Tuning step - how far one mouse-wheel notch on the spectrum moves VFO A. Also set by clicking a digit on the VFO A frequency display, by right-clicking the spectrum, or by voice. The radio accepts 1 Hz over CI-V even where its own dial will not go below 10 Hz."
@@ -911,6 +935,16 @@
                         <label class="text-nowrap mb-0 ms-2" title="Brighten the waterfall — lifts weak signals up the colour scale. Does not affect the spectrum trace above it.">Bright</label>
                         <input type="range" class="spectrum-bright-slider" data-vfo="B" data-server-bright="@Model.SdrWaterfallBrightDbB" min="0" max="60" step="1" value="0" aria-label="VFO B waterfall brightness" style="flex:0 0 70px; width:70px; height:16px;">
                         <span class="text-monospace spectrum-bright-label" data-vfo="B" style="min-width:3.5em; text-align:right;">Off</span>
+                        <label class="text-nowrap mb-0 ms-2" title="Sharp (the default): a thin line with no smoothing, and the audio waterfall colours, spread over the same levels as the trace. Classic: a smoothed trace with a shaded area under it; the faintest traces in the noise stand out a little better, so try it when hunting weak DX.">Look</label>
+                        <select class="form-select form-select-sm spectrum-look-select" data-vfo="B" aria-label="VFO B spectrum look" style="width:auto; padding-top:0; padding-bottom:0;">
+                            <option value="classic">Classic</option>
+                            <option value="audio">Sharp</option>
+                        </select>
+                        <span class="spectrum-refine-group" data-vfo="B" style="display:none;">
+                            <label class="text-nowrap mb-0 ms-2" title="Refine - how much the radio's own scope is averaged before it is drawn. Each sweep from the radio is a separate snapshot with a rough floor; averaging a few lets the floor settle into a thin line and weak signals stand out of it. Raw is the sweeps as they come; higher is calmer but slower to follow a signal that comes and goes.">Refine</label>
+                            <input type="range" class="spectrum-refine-slider" data-vfo="B" min="0" max="5" step="1" value="3" aria-label="VFO B scope averaging. Zero is the radio's raw sweeps; higher is a calmer trace that is slower to follow." style="flex:0 0 70px; width:70px; height:16px;">
+                            <span class="text-monospace spectrum-refine-label" data-vfo="B" style="min-width:3.5em; text-align:right;">3</span>
+                        </span>
                         <label class="text-nowrap mb-0 ms-2" for="spectrumStepSelectB" title="Tuning step - how far one mouse-wheel notch on the spectrum moves VFO B. Also set by clicking a digit on the VFO B frequency display, by right-clicking the spectrum, or by voice. The radio accepts 1 Hz over CI-V even where its own dial will not go below 10 Hz.">Step</label>
                         <select class="form-select form-select-sm spectrum-step-select" data-vfo="B" id="spectrumStepSelectB"
                                 style="width:auto;" title="Tuning step - how far one mouse-wheel notch on the spectrum moves VFO B. Also set by clicking a digit on the VFO B frequency display, by right-clicking the spectrum, or by voice. The radio accepts 1 Hz over CI-V even where its own dial will not go below 10 Hz."
@@ -987,7 +1021,7 @@
                         </div>
                         <!-- Middle: Band buttons + Mode/Antenna below + filter scope -->
                         <div class="flex-grow-1 d-flex flex-column gap-1">
-                            @await Html.PartialAsync("_BandButtonsPartial", Tuple.Create("unused", "A", Model.SelectedBandA))
+                            @await Html.PartialAsync("_BandButtonsPartial", Tuple.Create(string.Join(",", Model.Profile.Frequencies.Bands), "A", Model.SelectedBandA))
                             <div class="d-flex align-items-center gap-2 mt-1">
                                 <label class="vfo-control-label" for="modeSelectA">Mode</label>
                                 <select class="form-select form-select-sm vfo-mode-select" id="modeSelectA" data-a11y-key="vfo.a.mode"
@@ -1060,7 +1094,7 @@
                                 <label class="vfo-control-label">ATT</label>
                                 <div class="dsp-seg-group" role="group" aria-label="VFO A attenuator" id="attGroupA" data-a11y-key="controls.attA">
                                     @Html.Raw(SegBtn("attGroupA", "00", "OFF",   Model.RadioState.AttA, "window.radioControl.setAttenuator('A','00')"))
-                                    @Html.Raw(SegBtn("attGroupA", "20", "20 dB", Model.RadioState.AttA, "window.radioControl.setAttenuator('A','20')"))
+                                    @Html.Raw(SegBtn("attGroupA", "20", $"{Model.Profile.AttenuatorDb} dB", Model.RadioState.AttA, "window.radioControl.setAttenuator('A','20')"))
                                 </div>
                             </div>
                             <div class="vfo-control-item">
@@ -1174,8 +1208,8 @@
                                 onchange="window.onSegmentChange && window.onSegmentChange('A', this.value)">
                             <option value="">--</option>
                         </select>
-                        <span class="fw-bold" style="font-size: 0.8rem; white-space: nowrap;">APF</span>
-                        <select class="form-select form-select-sm" id="apfSelectA"
+                        <span class="fw-bold" style="font-size: 0.8rem; white-space: nowrap;" hidden="@(!Model.Profile.HasApf)">APF</span>
+                        <select class="form-select form-select-sm" id="apfSelectA" hidden="@(!Model.Profile.HasApf)"
                                 style="width: auto; min-width: 68px;"
                                 aria-label="VFO A APF audio peak filter"
                                 title="APF audio peak filter width (CW)"
@@ -1285,7 +1319,7 @@
                         </div>
                         <!-- Middle: Band buttons + Mode/Antenna below -->
                         <div class="flex-grow-1 band-buttons-shifted d-flex flex-column gap-1">
-                            @await Html.PartialAsync("_BandButtonsPartial", Tuple.Create("unused", "B", Model.SelectedBandB))
+                            @await Html.PartialAsync("_BandButtonsPartial", Tuple.Create(string.Join(",", Model.Profile.Frequencies.Bands), "B", Model.SelectedBandB))
                             <div class="d-flex align-items-center gap-2 mt-1">
                                 <label class="vfo-control-label" for="modeSelectB">Mode</label>
                                 <select class="form-select form-select-sm vfo-mode-select" id="modeSelectB" data-a11y-key="vfo.b.mode"
@@ -1359,7 +1393,7 @@
                                 <label class="vfo-control-label">ATT</label>
                                 <div class="dsp-seg-group" role="group" aria-label="VFO B attenuator" id="attGroupB" data-a11y-key="controls.attB">
                                     @Html.Raw(SegBtn("attGroupB", "00", "OFF",   Model.RadioState.AttB, "window.radioControl.setAttenuator('B','00')"))
-                                    @Html.Raw(SegBtn("attGroupB", "20", "20 dB", Model.RadioState.AttB, "window.radioControl.setAttenuator('B','20')"))
+                                    @Html.Raw(SegBtn("attGroupB", "20", $"{Model.Profile.AttenuatorDb} dB", Model.RadioState.AttB, "window.radioControl.setAttenuator('B','20')"))
                                 </div>
                             </div>
                             <div class="vfo-control-item">
@@ -1473,8 +1507,8 @@
                                 onchange="window.onSegmentChange && window.onSegmentChange('B', this.value)">
                             <option value="">--</option>
                         </select>
-                        <span class="fw-bold" style="font-size: 0.8rem; white-space: nowrap;">APF</span>
-                        <select class="form-select form-select-sm" id="apfSelectB"
+                        <span class="fw-bold" style="font-size: 0.8rem; white-space: nowrap;" hidden="@(!Model.Profile.HasApf)">APF</span>
+                        <select class="form-select form-select-sm" id="apfSelectB" hidden="@(!Model.Profile.HasApf)"
                                 style="width: auto; min-width: 68px;"
                                 aria-label="VFO B APF audio peak filter"
                                 title="APF audio peak filter width (CW)"
@@ -1572,8 +1606,11 @@
                             aria-labelledby="clarModeLabel" aria-label="Clarifier mode">
                         <option value="off"  selected="@(clarModeInit=="off"  ? "selected" : null)">OFF</option>
                         <option value="rx"   selected="@(clarModeInit=="rx"   ? "selected" : null)">RX</option>
-                        <option value="tx"   selected="@(clarModeInit=="tx"   ? "selected" : null)">TX</option>
-                        <option value="rxtx" selected="@(clarModeInit=="rxtx" ? "selected" : null)">RX+TX</option>
+                        @if (Model.Profile.HasDeltaTx)
+                        {
+                            <option value="tx"   selected="@(clarModeInit=="tx"   ? "selected" : null)">TX</option>
+                            <option value="rxtx" selected="@(clarModeInit=="rxtx" ? "selected" : null)">RX+TX</option>
+                        }
                     </select>
                     <label class="mb-0 fw-bold text-nowrap ms-1">Offset:
                         <span id="clarOffsetValue">@Model.RadioState.ClarifierOffsetA</span> Hz
@@ -1834,7 +1871,9 @@
         <button class="fkb-key fkb-num" data-digit="2" aria-label="2" title="2" data-a11y-key="keyboard.digit2">2</button>
         <button class="fkb-key fkb-num" data-digit="3" aria-label="3" title="3" data-a11y-key="keyboard.digit3">3</button>
         <button class="fkb-key fkb-backspace" id="freqKbBackspace" aria-label="Backspace" title="Backspace" data-a11y-key="keyboard.backspace">⌫</button>
+        <button class="fkb-key fkb-point" id="freqKbPoint" aria-label="Decimal point" title="Decimal point: the digits typed so far are megahertz" data-a11y-key="keyboard.point">.</button>
         <button class="fkb-key fkb-num" data-digit="0" aria-label="0" title="0" data-a11y-key="keyboard.digit0">0</button>
+        <button class="fkb-key fkb-zeros" id="freqKbZeros" aria-label="Zero the last three digits" title="Zero the last three digits" data-a11y-key="keyboard.zeros">000</button>
         <button class="fkb-key fkb-clear" id="freqKbClear" aria-label="Clear all digits"  title="Clear all digits"  data-a11y-key="keyboard.clear">CLR</button>
         <button class="fkb-key fkb-enter" id="freqKbEnter" aria-label="Enter frequency"   title="Enter frequency"   data-a11y-key="keyboard.enter">↵ Enter</button>
     </div>
@@ -2034,6 +2073,7 @@
                 onclick="document.getElementById('voiceHelpDialog').close()"
                 aria-label="Close voice command help">✕</button>
     </div>
+    <a class="vh-setup" href="/voice-setup" title="Say each word and see whether it was heard">Voice Setup: test each word with your own voice</a>
     <div id="voiceHelpBody" class="p-3" style="max-height:70vh; overflow-y:auto;">
         <div class="text-muted small">Loading…</div>
     </div>
@@ -2129,13 +2169,14 @@
 <partial name="_RttyTunerPartial" model="false" />
 
     <script type="module">
+        import "/js/apps/logger-apps.js?v=@Icom_Web_Control.AppVersion.Display";
         import { MeterPanel }           from "/js/guages/meter-panel.js?v=@Icom_Web_Control.AppVersion.Display";
         import { SMeterHistoryPanel }   from "/js/guages/smeter-history-panel.js?v=@Icom_Web_Control.AppVersion.Display";
         import { Ic7300Meters }         from "/js/orchestrators/Ic7300Meters.js?v=@Icom_Web_Control.AppVersion.Display";
         import { SdrSpectrumPipeline }  from "/js/sdr/sdr-spectrum-pipeline.js?v=@Icom_Web_Control.AppVersion.Display";
         import { SpectrumPanel }        from "/js/sdr/spectrum-panel.js?v=@Icom_Web_Control.AppVersion.Display";
         import { tuningStep }           from "/js/ui/tuning-step.js?v=@Icom_Web_Control.AppVersion.Display";
-        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz } from "/js/ui/band-plan.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz, autoModeForSpot } from "/js/ui/band-plan.js?v=@Icom_Web_Control.AppVersion.Display";
         import { loadLabels }           from "/js/ui/a11y-labels.js?v=@Icom_Web_Control.AppVersion.Display";
         import { initFreqKeyboard }     from "/js/ui/freq-keyboard.js?v=@Icom_Web_Control.AppVersion.Display";
         import { initMemoriesPanel }   from "/js/ui/memories.js?v=@Icom_Web_Control.AppVersion.Display";
@@ -2176,7 +2217,7 @@
         window.addEventListener('focus', reapplyLabels);
         document.addEventListener('DOMContentLoaded', function () {
             initFreqKeyboard();
-            initMemoriesPanel();
+            initMemoriesPanel({ appShort: 'IWC', appName: 'Icom Web Control' });
             initKeyboardShortcuts({ autoModeForHz });
 
             // Fold the meter gauges and the Clarifier strip away (YWC
@@ -2622,8 +2663,15 @@
                 }
 
                 // Outer container visible if either VFO has an SDR configured.
+                // A radio with no scope has no card: nothing to show and nothing
+                // to switch on. In Flex the panel's note says why it is empty.
+                const noScope = sdrState.A === 'noscope';
                 document.getElementById('spectrumContainer').style.display =
-                    (aConfigured || bConfigured) ? '' : 'none';
+                    (!noScope && (aConfigured || bConfigured)) ? '' : 'none';
+                if (noScope) {
+                    const flexNote = document.querySelector('.iwc-flex-empty-note');
+                    if (flexNote) flexNote.textContent = 'This radio has no spectrum scope.';
+                }
 
                 // Mono/Multi toggle only meaningful when BOTH are configured.
                 // Note: spectrumModeToggle has Bootstrap's d-flex class which
@@ -2764,7 +2812,7 @@
                 setStatusBadge('A', status);
                 updateContainerVisibility();
                 if (status === 'streaming') markScopeStreaming();
-                else if (status === 'blocked') markSpectrumReady();
+                else if (status === 'blocked' || status === 'noscope') markSpectrumReady();
             });
             spectrumPipeline.onStatusChange('B', status => {
                 sdrState.B = status;
@@ -2782,9 +2830,11 @@
             // configured — relies only on the DxSpot/FrequencyA event stream.
             // The panel is core's, so it is handed this page's own band-plan
             // instance rather than importing a second copy of it.
-            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz });
+            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz, autoModeForSpot });
             window.dxSpotsPanel.init();
             window.dxSpotsPanel.setVfoFrequency(@Model.RadioState.FrequencyA);
+            // A compass button per spot once a rotator is set up (opens the Rotator page).
+            import('/js/rotator/rotator-link.js?v=@Icom_Web_Control.AppVersion.Display').then(m => m.offerRotator(window.dxSpotsPanel, { target: 'iwc-rotator' })).catch(() => {});
             // The list can live in a window of its own too (/DxSpots), which
             // keeps its own SignalR feed. While it is out, DX Spots brings
             // that window to the front instead of opening the dialog.
@@ -3108,6 +3158,9 @@
             // removed for the IC-7300 (direct-sampling SDR — no roofing filters,
             // no Yaesu-style IF width/shift, no Contour). See the clone-split plan.
             window._radioModel = '@Model.RadioModel';
+            window._radioMaxHz = @Model.MaxHz;
+            window._radioTxRanges = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Profile.Frequencies.Transmit));
+            window._radioOnePreampFromHz = @Model.Profile.Frequencies.OnePreampFromHz;
 
             // Hold button — toggles whether the panel updates from incoming
             // SDR frames. While held the spectrum + waterfall freeze at the
@@ -3428,6 +3481,29 @@
                     persistSpectrumDisplay(vfo, { bright: db });
                 });
             });
+
+            // Look: Classic or Sharp, kept per VFO in this browser.
+            ['A', 'B'].forEach(vfo => {
+                const look  = document.querySelector(`.spectrum-look-select[data-vfo="${vfo}"]`);
+                const panel = vfo === 'B' ? spectrumPanelB : spectrumPanelA;
+                if (!look || !panel) return;
+                look.value = panel.getLook();
+                look.addEventListener('change', () => { panel.setLook(look.value); look.value = panel.getLook(); });
+            });
+
+            // Refine - how much the radio's scope sweeps are averaged before any
+            // page draws them. Kept on the server (ScopeRefineLevel) and shared
+            // by every view through /js/radio-panel/spectrum-refine.js; this page
+            // only has the slider markup. The radio has one scope, so both
+            // panels show and set the same step.
+            import('/js/radio-panel/spectrum-refine.js').then(({ bindRefineSlider }) => {
+                ['A', 'B'].forEach(vfo => bindRefineSlider({
+                    vfo,
+                    group:  document.querySelector(`.spectrum-refine-group[data-vfo="${vfo}"]`),
+                    slider: document.querySelector(`.spectrum-refine-slider[data-vfo="${vfo}"]`),
+                    label:  document.querySelector(`.spectrum-refine-label[data-vfo="${vfo}"]`),
+                }));
+            }).catch(err => console.warn('Refine:', err));
 
             // Tuning step — how far one mouse-wheel notch on the spectrum moves
             // the dial (ported from YWC, Bruce VK2RT's discussion #168: the old
@@ -3797,6 +3873,52 @@
 
         updateFldigiStatus();
         setInterval(updateFldigiStatus, 5000);
+
+        // JS8Call launch and status functions
+        async function launchJs8call() {
+            try {
+                const response = await fetch('/api/js8call/launch', { method: 'POST' });
+                const btn = document.getElementById('js8callBtn');
+                if (response.ok) {
+                    const data = await response.json();
+                    btn.classList.remove('btn-secondary');
+                    btn.classList.add('btn-success');
+                    btn.title = 'JS8Call is running';
+                    if (data.alreadyRunning) {
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = 'JS8Call Already Running';
+                        setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+                    }
+                } else {
+                    const data = await response.json();
+                    alert(data.error || 'Failed to launch JS8Call');
+                }
+            } catch (e) {
+                alert('Error launching JS8Call: ' + e.message);
+            }
+        }
+
+        async function updateJs8callStatus() {
+            try {
+                const response = await fetch('/api/js8call/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    const btn = document.getElementById('js8callBtn');
+                    if (!btn) return;
+                    btn.classList.remove('btn-secondary', 'btn-success', 'btn-warning', 'btn-danger');
+                    if (data.running) {
+                        btn.classList.add('btn-success');
+                        btn.title = 'JS8Call is running';
+                    } else {
+                        btn.classList.add('btn-danger');
+                        btn.title = 'JS8Call is not running';
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        updateJs8callStatus();
+        setInterval(updateJs8callStatus, 5000);
 
         async function setMicGain(value) {
             console.log('[setMicGain] Called with value:', value);
@@ -5417,6 +5539,7 @@
         window.launchLog4om  = launchLog4om;
         window.launchGridtracker = launchGridtracker;
         window.launchFldigi      = launchFldigi;
+        window.launchJs8call     = launchJs8call;
         window.setMicGain    = setMicGain;
         window.toggleProc    = toggleProc;
         window.setProcLevel  = setProcLevel;

@@ -78,7 +78,7 @@ public class CivRadioControllerReplayTests
         var (c, bus, state) = TestHost.NewController(empty);
         Assert.False(await c.ConnectAsync());
         Assert.False(bus.IsOpen);
-        Assert.Contains("isn't responding", state.ConnectionStatusText);
+        Assert.Contains("isn't answering", state.ConnectionStatusText);
     }
 
     [Fact]

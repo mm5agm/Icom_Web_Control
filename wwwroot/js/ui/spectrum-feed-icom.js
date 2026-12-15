@@ -13,15 +13,20 @@
 // It listens on the page's hub connection but does not start it: the page
 // may have handlers of its own to add first.
 
-import { alignBins } from '/js/radio-panel/panel-math.js';
+import { alignBins, pbtShiftHz } from '/js/radio-panel/panel-math.js';
 import { loadBandPlanFromServer } from '/js/ui/band-plan.js';
 import { spectrumTarget } from '/js/ui/spectrum-tune-icom.js';
 
 const SPOT_MAX_AGE_MS = 30 * 60 * 1000;
+// Spots kept for the spectrum, newest first, all bands: 40 lost a spot on the
+// band in view within minutes on a busy cluster (Rick W2JAZ, 2026-12-11).
+// Classic keeps 500 too.
+const SPOTS_KEPT = 500;
 const STATUS_TEXT = {
     streaming: null, connecting: 'Scope starting…', unconfigured: 'Scope switched off',
     disconnected: 'Radio not connected', blocked: 'The radio is not sending scope data',
     outofrange: 'This VFO is outside the scope span',
+    noscope: 'This radio has no spectrum scope',
 };
 // Out of the sweep with X-WATCH on: the next peek fills it.
 const WAITING_TEXT = 'Waiting for data';
@@ -61,18 +66,29 @@ export function startIcomSpectrumFeed(cfg) {
         band: { A: '', B: '' },
         xwatch: true,          // until the hub says (it does on connect)
         scope: { A: '', B: '' },   // the last SdrStatus for each
+        noScope: false,        // the radio has none, so both panes say that
+        pbt: { inner: null, outer: null },   // Twin PBT, until the hub says
     };
     const paneFor = id => (pseudoDual ? id : r.sel);
-    const refreshPassband = vfo => pane(vfo)?.setPassband(r.mode[vfo], r.widthHz[vfo]);
+    // The box follows Twin PBT on the selected VFO, the one the knobs act on.
+    const edgesFor = vfo => (vfo === r.sel ? pbtShiftHz(r.pbt.inner, r.pbt.outer, r.widthHz[vfo], r.mode[vfo]) : null);
+    const refreshPassband = vfo => pane(vfo)?.setPassband(r.mode[vfo], r.widthHz[vfo], 0, edgesFor(vfo));
 
     function showIdlePane() {
-        if (pseudoDual) return;
+        if (pseudoDual || r.noScope) return;
         const other = r.sel === 'A' ? 'B' : 'A';
         pane(other)?.clear();
         pane(other)?.setStatus(statusText(other, IDLE_TEXT));
     }
     function scopeStatus(id, st) {
         r.scope[id] = st;
+        const hadNoScope = r.noScope;
+        r.noScope = st === 'noscope';
+        if (r.noScope) {
+            for (const v of ['A', 'B']) pane(v)?.setStatus(STATUS_TEXT.noscope);
+            return;
+        }
+        if (hadNoScope) showIdlePane();
         const vfo = paneFor(id);
         const text = st === 'outofrange' && r.xwatch ? WAITING_TEXT : st in STATUS_TEXT ? STATUS_TEXT[st] : st;
         pane(vfo)?.setStatus(statusText(vfo, text));
@@ -90,7 +106,7 @@ export function startIcomSpectrumFeed(cfg) {
     function publishSpots() {
         const cutoff = Date.now() - SPOT_MAX_AGE_MS;
         for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        const list = [...spots.values()].sort((a, b) => b.at - a.at).slice(0, 40);
+        const list = [...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT);
         for (const v of ['A', 'B']) pane(v)?.setSpots(list);
     }
     setInterval(publishSpots, 60_000);
@@ -104,7 +120,9 @@ export function startIcomSpectrumFeed(cfg) {
     const handlers = {
         ...perVfo('A'),
         ...perVfo('B'),
-        ActiveVfo: v => { r.sel = num(v) === 1 ? 'B' : 'A'; showIdlePane(); changed('ActiveVfo'); },
+        ActiveVfo: v => { r.sel = num(v) === 1 ? 'B' : 'A'; showIdlePane(); refreshPassband('A'); refreshPassband('B'); changed('ActiveVfo'); },
+        PbtInner: v => { r.pbt.inner = num(v); refreshPassband(r.sel); },
+        PbtOuter: v => { r.pbt.outer = num(v); refreshPassband(r.sel); },
         CrossBandWatch: v => {
             r.xwatch = !!v?.enabled;
             changed('CrossBandWatch');

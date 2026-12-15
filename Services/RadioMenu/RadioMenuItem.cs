@@ -76,9 +76,16 @@ public static class RadioMenuFile
     /// </summary>
     public static string ToIni(string radioModel, DateTime takenLocal, IEnumerable<RadioMenuReading> readings)
     {
+        var list = readings as IReadOnlyCollection<RadioMenuReading> ?? readings.ToList();
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("; IWC radio menu: the radio's own SET menu.")
-          .AppendLine("; Each line is: item = value as the radio shows it   ; 1A 05 item = what the radio answered")
+        if (list.Count == 0)
+            // A radio IWC has no menu table for yet: the file holds only the front panel.
+            sb.AppendLine("; IWC radio settings: the front panel settings of the radio.")
+              .AppendLine("; IWC does not save this radio's SET menu yet, only the knobs and buttons.");
+        else
+            sb.AppendLine("; IWC radio menu: the radio's own SET menu.")
+              .AppendLine("; Each line is: item = value as the radio shows it   ; 1A 05 item = what the radio answered");
+        sb
           .AppendLine("; [TX] marks items that change how or when the radio transmits.")
           .AppendLine("; To change a setting, edit the value left of the ';' and load the file in IWC.")
           .AppendLine()
@@ -87,7 +94,7 @@ public static class RadioMenuFile
           .AppendLine($"Radio = {radioModel}")
           .AppendLine($"Saved = {takenLocal:yyyy-MM-dd HH:mm}");
         string? header = null;
-        foreach (var r in readings)
+        foreach (var r in list)
         {
             var h = $"[{SectionOf(r.Item)}]";
             if (h != header)

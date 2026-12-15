@@ -52,6 +52,9 @@ namespace Icom_Web_Control.Controllers
         [HttpPost("launch")]
         public async Task<IActionResult> Launch()
         {
+            if (!OperatingSystem.IsWindows())
+                return BadRequest(new { error = "IWC can't start WSJT-X on this system yet." });
+
             // Check if WSJT-X is already running
             var existingProcesses = Process.GetProcessesByName("wsjtx");
             if (existingProcesses.Length > 0)
@@ -169,5 +172,58 @@ namespace Icom_Web_Control.Controllers
                 mode = _udpService.WsjtxMode
             });
         }
+
+        // GET api/wsjtx/station: the operator's callsign and grid as WSJT-X/WS
+        // reports them in its Status, for the Spot Map page. Read-only.
+        // Empty strings until WSJT-X has sent a Status.
+        [HttpGet("station")]
+        public IActionResult Station() => Ok(new
+        {
+            connected = _udpService.IsConnected,
+            call = _udpService.DeCall,
+            grid = _udpService.DeGrid,
+        });
+
+        // GET api/wsjtx/heard?since=N: stations WSJT-X/WS decoded since sequence
+        // number N, for the Spot Map's "I heard". PSK Reporter gets the same
+        // decodes only in batches minutes apart, so the map polls this instead
+        // of waiting. Read-only and local, like station above.
+        [HttpGet("heard")]
+        public IActionResult Heard([FromQuery] long since = 0)
+        {
+            var (seq, items) = _udpService.HeardList.Since(since);
+            return Ok(new
+            {
+                connected = _udpService.IsConnected,
+                seq,
+                items = items.Select(i => new
+                {
+                    seq = i.Seq,
+                    call = i.Call,
+                    grid = i.Grid,
+                    t = i.UnixSeconds,
+                    f = i.FrequencyHz,
+                    md = i.Mode,
+                    rp = i.Snr,
+                    dt = i.DeltaTime,
+                    st = i.State,
+                    to = i.To,
+                }),
+            });
+        }
+
+        // POST api/wsjtx/call: the Spot Map's Call button. Asks WSJT-X/WS to
+        // answer a station it decoded, as a double-click on that decode would.
+        // Like a double-click, this can make WSJT-X transmit if Enable Tx is
+        // on or WSJT-X turns it on: it is the operator's own click.
+        [HttpPost("call")]
+        public async Task<IActionResult> CallStation([FromBody] CallRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request?.Call)) return BadRequest(new { error = "No callsign" });
+            var (ok, error) = await _udpService.SendHeardReplyAsync(request.Call.Trim());
+            return ok ? Ok(new { sent = true }) : Conflict(new { error });
+        }
+
+        public record CallRequest(string Call);
     }
 }

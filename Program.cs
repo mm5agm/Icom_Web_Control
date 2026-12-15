@@ -9,7 +9,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+#if WINDOWS
 using System.Windows.Forms;
+#endif
 
 // A page named on the command line (Icom_Web_Control.exe rtty-contest) is
 // opened in place of /start, here or by the copy already running.
@@ -21,6 +23,7 @@ var mutex = new Mutex(initiallyOwned: true, name: MutexName, out bool createdNew
 
 if (!createdNew)
 {
+#if WINDOWS
     // This used to be an OK-only "already running" box, which is a dead end when
     // the running copy is a stuck one: the operator sees no window, closes
     // nothing, and every relaunch hits this same box. That is exactly what
@@ -33,7 +36,7 @@ if (!createdNew)
     catch { others = Array.Empty<Process>(); }
 
     int existingPort = LoadConfiguredHttpPort();
-    string url = $"http://localhost:{existingPort}";
+    string url = $"http://{LoadConfiguredUrlHost()}:{existingPort}";
     string who = others.Length > 0
         ? $"(process ID {string.Join(", ", others.Select(p => p.Id))})"
         : "(its window may be minimised to the system tray)";
@@ -89,12 +92,18 @@ if (!createdNew)
         return;
     }
 #pragma warning restore CA1416
+#else
+    Console.Error.WriteLine("Icom Web Control is already running.");
+    mutex.Dispose();
+    return;
+#endif
 }
 
 // Keep the mutex alive for the lifetime of the process
 AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { mutex.ReleaseMutex(); } catch { } mutex.Dispose(); };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+#if WINDOWS
 static bool IsPortInUseException(Exception ex)
 {
     var full = ex.ToString();
@@ -102,6 +111,7 @@ static bool IsPortInUseException(Exception ex)
         || full.Contains("Only one usage of each socket address", StringComparison.OrdinalIgnoreCase)
         || full.Contains("WSAEADDRINUSE", StringComparison.OrdinalIgnoreCase);
 }
+#endif
 
 static string? GetPortOwner(int port)
 {
@@ -166,6 +176,19 @@ static bool IsPortFree(int port)
     }
     return true;
 }
+
+#if WINDOWS
+// Host to put in the URL of the running copy: its bound address when it is a specific IP
+// (a server bound to 192.168.x.x does not answer on localhost). Only the Windows
+// "already running" box uses it.
+static string LoadConfiguredUrlHost()
+{
+    var path = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "MM5AGM", "Icom Web Control", "appsettings.user.json");
+    return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost";
+}
+#endif
 
 // Pre-startup helper: read the user's configured HTTP port from
 // appsettings.user.json (if it exists) without spinning up the full DI
@@ -266,7 +289,17 @@ Log.Information("Icom Web Control starting (v{Version})", Icom_Web_Control.AppVe
         targetWorker, minWorker, targetIo, minIo, Environment.ProcessorCount);
 }
 
-var builder = WebApplication.CreateBuilder(args);
+// The content root defaults to the current directory. A Mac app opened from Finder
+// starts in /, where there is no wwwroot, so use the program's own folder unless the
+// current directory has one (dotnet run does). From YWC.
+var contentRoot = Directory.Exists(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"))
+    ? Directory.GetCurrentDirectory()
+    : AppContext.BaseDirectory;
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = contentRoot,
+});
 
 // Cap the host's overall shutdown timeout. Default is 30 s (which we hit on
 // every tray Exit before adding this cap); 2 s is plenty for our user
@@ -358,8 +391,36 @@ else
     builder.Services.AddHostedService(sp => sp.GetRequiredService<CivRadioController>());
 }
 
+// Logs when IWC itself is starved of time, or the PC is busy or asleep (IWC D#51).
+builder.Services.AddSingleton<StarvationMonitor>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<StarvationMonitor>());
+
 // Register the rigctld server as a background service
+// Programs on the rigctld port (WSJT-X, loggers): while any is connected,
+// closing the last browser tab doesn't close IWC.
+builder.Services.AddSingleton<CatClientPresence>();
 builder.Services.AddHostedService<RigctldServer>();
+
+// HRD Logbook: IWC answers as HRD Rig Control's IP server (port 7809), and
+// the link to N3FJP's Amateur Contact Log (its TCP API, port 1100). Both off
+// by default; frequency and mode only, never transmit (YWC #567, #569).
+builder.Services.AddSingleton<Icom_Web_Control.Services.Hrd.HrdServer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.Hrd.HrdServer>());
+builder.Services.AddSingleton<Icom_Web_Control.Services.AcLog.AcLogClient>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.AcLog.AcLogClient>());
+
+// DXLab: IWC stands in for DXLab Commander over Windows DDE, so DXKeeper and
+// SpotCollector follow the radio. Off by default; never transmit (YWC #631).
+builder.Services.AddSingleton<Icom_Web_Control.Services.DxLab.DxLabCommanderService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.DxLab.DxLabCommanderService>());
+
+// High SWR / high ALC alert for every page (YWC Discussion #257); GET /api/txalert.
+builder.Services.AddSingleton<TxAlertService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>());
+// Web/voice TX keep-alive, last-browser and 10-minute unkey (review 2026-12-10 item 1).
+builder.Services.AddSingleton<RadioWebControl.Core.Services.TxSafety.TxWatchdog>();
+builder.Services.AddSingleton<TxWatchdogService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TxWatchdogService>());
 
 // Register your settings service
 builder.Services.AddSingleton<ISettingsService, SettingsService>();
@@ -382,6 +443,22 @@ builder.Services.AddSingleton<IRadioStateService>(sp => sp.GetRequiredService<Ra
 builder.Services.AddRazorPages(options =>
     options.Conventions.AddPageRoute("/Index", "flexui"));
 
+// ── Web address (Settings, Web / HTTP, Network Interface) ──────────────────
+// Before this, IWC ignored WebAddress and always listened on every interface.
+// On the first start of this version, any saved value other than 0.0.0.0 is
+// reset once so existing users keep network access; after that the setting is
+// honoured. Unparseable values log a warning and use 0.0.0.0 for that run.
+var userSettingsPath = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+    "MM5AGM", "Icom Web Control", "appsettings.user.json");
+var bindAddress = WebBindAddress.LoadForStartup(userSettingsPath, out var migrationNotice, out var loadWarning);
+if (migrationNotice is not null) Log.Information("{Message}", migrationNotice);
+if (loadWarning is not null) Log.Warning("{Message}", loadWarning);
+bindAddress = bindAddress.ResolveForStartup(out var bindFallbackWarning);
+if (bindFallbackWarning is not null) Log.Warning("{Message}", bindFallbackWarning);
+if (HostRuntime.IsContainer && bindAddress.Mode == WebBindMode.Localhost)
+    Log.Warning("WebAddress is set to \"localhost\" inside a container; published container ports will not be reachable from the host");
+
 // ── HTTP port resolution ────────────────────────────────────────────────────
 // Pick the port BEFORE Kestrel binds, so we can fall back gracefully if the
 // user's configured port (default 8080) is held by another program. We try
@@ -402,6 +479,7 @@ for (int candidate = basePort; candidate < basePort + 10 && candidate <= 65535; 
 }
 if (chosenPort < 0)
 {
+#if WINDOWS
 #pragma warning disable CA1416
     var diag = string.Join("\n",
         triedPorts.Select(p => $"  {p,5} — {GetPortOwner(p) ?? "unknown / Windows-reserved"}"));
@@ -416,6 +494,9 @@ if (chosenPort < 0)
         MessageBoxButtons.OK,
         MessageBoxIcon.Error);
 #pragma warning restore CA1416
+#else
+    Console.Error.WriteLine($"Icom Web Control couldn't find a free TCP port. Tried {triedPorts.First()} to {triedPorts.Last()}.");
+#endif
     return;
 }
 
@@ -436,27 +517,33 @@ if (httpsWanted)
         httpsListenPort = httpsPortCfg;
 }
 
-// Force the web host to use the chosen port on all interfaces.
+// Bind the web host to the configured WebAddress and the chosen port.
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(chosenPort);
+    bindAddress.ConfigureListener(options, chosenPort);
+    Log.Information("HTTP listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, chosenPort);
     if (httpsListenPort is int hp)
     {
-        options.ListenAnyIP(hp, listen => listen.UseHttps(
+        bindAddress.ConfigureListener(options, hp, listen => listen.UseHttps(
             HttpsCertificateService.CertificatePath, HttpsCertificateService.PfxPassword));
-        Log.Information("HTTPS listening on 0.0.0.0:{Port}", hp);
+        Log.Information("HTTPS listening on {BindAddress}:{Port}", bindAddress.DisplayLabel, hp);
     }
 });
 
-// Publish the chosen port so every consumer reads from one source of truth.
-builder.Services.AddSingleton(new HttpPortInfo(chosenPort, httpsListenPort));
+// Publish the chosen port and host so every consumer reads from one source of truth.
+builder.Services.AddSingleton(new HttpPortInfo(chosenPort, httpsListenPort, bindAddress.UrlHost));
 
 builder.Services.AddSingleton<BrowserLauncher>();
+#if WINDOWS
 // System tray icon — gives operators a visible "IWC is running" indicator
 // and a clean Exit menu. Implemented as an STA-threaded hosted service.
 builder.Services.AddHostedService<SystemTrayService>();
+#endif
 
 // Register WSJT-X UDP listener as a singleton so it can be injected into controllers
+// Each QSO WSJT-X logs, passed on to loggers that can't hear WSJT-X
+// themselves because IWC holds its UDP port (the N3FJP link).
+builder.Services.AddSingleton<Icom_Web_Control.Services.Wsjtx.WsjtxLoggedQsoFeed>();
 builder.Services.AddSingleton<WsjtxUdpService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<WsjtxUdpService>());
 
@@ -499,9 +586,72 @@ builder.Services.AddKeyedSingleton<RadioWebControl.Core.Services.Flex.IFlexLayou
 
 // Register DX cluster service — single instance shared between controllers and
 // the background hosted service so the API can read the spot buffer.
+// DX cluster password, in its own file (dxcluster-credentials.json), out of
+// appsettings.user.json, backups and logs.
+builder.Services.AddSingleton(new Icom_Web_Control.Services.DxClusterCredentialsStore(
+    Icom_Web_Control.Services.DxClusterCredentialsStore.DefaultPath()));
 builder.Services.AddSingleton<Icom_Web_Control.Services.DxClusterService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.DxClusterService>());
+// The spot feed for N1MM Logger+'s Telnet window: CW Reader calls clicked go
+// to N1MM's band map (from YWC #394). Off until turned on in Settings.
+builder.Services.AddSingleton<Icom_Web_Control.Services.N1mm.N1mmSpotFeed>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.N1mm.N1mmSpotFeed>());
+// A clicked spot's call for Log4OM's callsign box (from YWC, Rick W2JAZ 2026-12-06).
+builder.Services.AddSingleton<Icom_Web_Control.Services.Loggers.LoggerCallsignService>();
+// Propagation page: N0NBH's solar figures from hamqsl.com, fetched at most hourly.
+builder.Services.AddSingleton(_ =>
+{
+    var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
+    return new RadioWebControl.Core.Services.Propagation.SolarDataCache(http);
+});
+// Callsign lookup (core): HamQTH or QRZ.com, login kept in its own file
+// beside the app's other files. A plain HttpClient, so no request logging
+// can write the login URL to the log.
+builder.Services.AddSingleton(_ =>
+{
+    var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
+    var store = new RadioWebControl.Core.Services.Callsign.CallsignLookupSettingsStore(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Icom Web Control", "callsign-lookup.json"));
+    return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
+});
 
+// Rotator (core, GS-232): its COM port and baud rate in a file of their own.
+// Made on the first /api/rotator request, so no port is opened until the
+// Rotator page or a Turn rotator button asks. Disposed (port closed) at exit.
+builder.Services.AddSingleton(sp =>
+{
+    var store = new RadioWebControl.Core.Services.Rotator.RotatorSettingsStore(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Icom Web Control", "rotator.json"));
+    var rotatorLog = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Icom_Web_Control.Rotator");
+    var rotator = new RadioWebControl.Core.Services.Rotator.RotatorService(store, Icom_Web_Control.Services.Rotator.SerialRotatorPort.Open,
+        log: line => rotatorLog.LogInformation("{Line}", line));
+    rotator.Start();
+    return rotator;
+});
+
+// QSO recorder: the radio's RX audio to .wav files in Music\Icom Web
+// Control Recordings. Holds the receive audio only while recording.
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.QsoRecorderService>(sp =>
+    new Icom_Web_Control.Services.Audio.QsoRecorderService(
+        sp.GetRequiredService<Icom_Web_Control.Services.Audio.ReceiveAudioHold>(),
+        sp.GetRequiredService<Icom_Web_Control.Services.RadioStateService>(),
+        sp.GetRequiredService<ILogger<Icom_Web_Control.Services.Audio.QsoRecorderService>>()));
+
+// PC voice keyer: voice messages as .wav files on this PC, played by keying
+// the radio and sending the sound to its USB sound device. Windows sound
+// only for now; the Mac build says so. The hosted service unkeys at exit.
+builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.PcVoiceMessageStore>();
+#if WINDOWS
+builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.IPcVoiceAudio, Icom_Web_Control.Services.Voice.NAudioPcVoiceAudio>();
+#else
+builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.IPcVoiceAudio, Icom_Web_Control.Services.VoiceKeyer.UnavailablePcVoiceAudio>();
+#endif
+builder.Services.AddSingleton<Icom_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.VoiceKeyer.PcVoiceKeyerService>());
+
+#if WINDOWS
 // Voice control (in-process SAPI). VoiceControlService is the IHostedService
 // that owns the SpeechRecognitionEngine; IntentDispatcher maps recognised
 // intents to CAT actions; VoiceTtsService speaks confirmation phrases;
@@ -509,8 +659,12 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.S
 builder.Services.AddSingleton<Icom_Web_Control.Services.Voice.IntentDispatcher>();
 builder.Services.AddSingleton<Icom_Web_Control.Services.Voice.VoiceTtsService>();
 builder.Services.AddSingleton<Icom_Web_Control.Services.Voice.VoicePhraseStore>();
+builder.Services.AddSingleton<Icom_Web_Control.Services.Voice.VoiceSetupProgressStore>();
+builder.Services.AddSingleton<Icom_Web_Control.Services.Voice.VoiceSetupHiddenStore>();
+builder.Services.AddSingleton<Icom_Web_Control.Services.Voice.VoiceSetupClipStore>();
 builder.Services.AddSingleton<Icom_Web_Control.Services.Voice.VoiceControlService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.Voice.VoiceControlService>());
+#endif
 
 // CW reader. Singletons, all four: one recording device, one decoder, one
 // piece of decoded text however many browser tabs are open. Reader Mode in
@@ -518,7 +672,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.S
 // used to be would be per-request, which is the same bug as keeping it in the
 // browser tab. Nothing here starts until the operator presses Start - the
 // device is not opened at boot.
-builder.Services.AddSingleton<Icom_Web_Control.Services.Cw.WaveInCwAudioSource>();
+builder.Services.AddSingleton<ReceiveAudioSource>();
 // One WinMM capture device, two features that want it. The hold is what
 // lets the CW reader and the RTTY tuner run at the same time - and, more
 // to the point, stops either one's Stop from deafening the other.
@@ -553,6 +707,10 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Rtty.RttyTunerModeServic
 // analyser, on demand. It takes its own audio hold, so it works whether or
 // not the scope is running.
 builder.Services.AddSingleton<Icom_Web_Control.Services.Rtty.RttyAutoService>();
+// Optional web page password (YWC #552): the rules are in core, the hash in web-access.json.
+builder.Services.AddSingleton(_ => new RadioWebControl.Core.Services.WebAccess.WebAccessGate(
+    new RadioWebControl.Core.Services.WebAccess.WebAccessStore(Icom_Web_Control.Services.WebAccessEndpoints.DefaultStorePath()),
+    Icom_Web_Control.Services.WebAccessEndpoints.CookieName));
 
 // Route everything through Serilog (file sink configured above). The previous
 // console + filter chain is gone — it was invisible in a WinExe anyway, and
@@ -561,6 +719,9 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Rtty.RttyAutoService>();
 builder.Logging.ClearProviders();
 builder.Host.UseSerilog();
 
+// Set once the app has started. An exception after that is a shutdown
+// problem, not a startup failure, so it must not show "Startup Error".
+var appStarted = false;
 
 try
 {
@@ -588,6 +749,12 @@ try
         app.UseExceptionHandler("/Error");
         app.UseHsts();
     }
+
+    // Web page password (YWC #552): before static files, so pages, scripts and
+    // the SignalR hub are all behind it once a password is set.
+    Icom_Web_Control.Services.WebAccessEndpoints.UseWebAccessGate(app);
+    Icom_Web_Control.Services.RadioMenu.TrayExitSave.InternalKey =
+        app.Services.GetRequiredService<RadioWebControl.Core.Services.WebAccess.WebAccessGate>().InternalKey;
 
     // Static files must be REVALIDATED, not trusted from cache.
     //
@@ -634,6 +801,7 @@ try
 
     app.MapRazorPages();
     app.MapControllers();
+    Icom_Web_Control.Services.WebAccessEndpoints.MapWebAccessEndpoints(app);
 
     // The view the operator last used (ApplicationSettings.LastView). This is
     // what the app opens at start-up and from the tray, so it comes back up in
@@ -652,9 +820,13 @@ try
 
     app.MapGet("/api/ports", async (Icom_Web_Control.Services.ISettingsService settingsService) =>
     {
-        var ports = System.IO.Ports.SerialPort.GetPortNames();
+        // On Linux the stable /dev/serial/by-id names are offered as well.
+        var listed = System.IO.Ports.SerialPort.GetPortNames();
+        var byIdDir = RadioWebControl.Core.Services.SerialPortPaths.ByIdDir;
+        var ports = RadioWebControl.Core.Services.SerialPortPaths.WithById(listed,
+            OperatingSystem.IsLinux() && Directory.Exists(byIdDir) ? Directory.GetFiles(byIdDir) : Array.Empty<string>(), p => p);
         var configured = (await settingsService.GetSettingsAsync()).SerialPort;
-        return new { ports, configuredPort = configured, configuredPresent = ports.Contains(configured) };
+        return new { ports, configuredPort = configured, configuredPresent = RadioWebControl.Core.Services.SerialPortPaths.IsPresent(configured ?? "", listed) };
     });
 
     // Serve accessible labels from AppData — copy default on first run so users can find and edit it.
@@ -683,7 +855,8 @@ try
     // when each shutdown phase fires. Helps diagnose "what's the framework
     // doing for 30 s between ApplicationStopping and the first hosted-service
     // StopAsync" — see project todo memory.
-    lifetime.ApplicationStopping.Register(() => Log.Information("[Lifecycle] ApplicationStopping fired"));
+    lifetime.ApplicationStarted.Register(() => appStarted = true);
+    lifetime.ApplicationStopping.Register(() => { appStarted = true; Log.Information("[Lifecycle] ApplicationStopping fired"); });
     lifetime.ApplicationStopped.Register(()  => Log.Information("[Lifecycle] ApplicationStopped fired"));
 
     // Hard-exit watchdog. Shutdown is capped (HostOptions.ShutdownTimeout = 2 s)
@@ -708,11 +881,25 @@ try
 
     lifetime.ApplicationStarted.Register(() =>
     {
-        browserLauncher.OpenOnce(Icom_Web_Control.Services.LaunchPage.At(portInfo.RootUrl));
+        // IWC_NO_BROWSER=1: for test runs, which should not open tabs in the operator's browser.
+        if (Environment.GetEnvironmentVariable("IWC_NO_BROWSER") != "1")
+        {
+            // Builds the settings service now if nothing has yet, so a new
+            // installation is known before the page is chosen.
+            _ = app.Services.GetRequiredService<Icom_Web_Control.Services.ISettingsService>();
+            browserLauncher.OpenOnce(Icom_Web_Control.Services.LaunchPage.At(portInfo.RootUrl));
+        }
     });
 
     app.Run();
     Log.Information("app.Run() returned cleanly — flushing logs and exiting");
+    Log.CloseAndFlush();
+}
+catch (Exception ex) when (appStarted)
+{
+    // Something threw while IWC was closing. The radio side has already been
+    // handled by each service's StopAsync; log it and exit quietly.
+    Log.Warning(ex, "Error while shutting down");
     Log.CloseAndFlush();
 }
 catch (Exception ex)
@@ -723,6 +910,7 @@ catch (Exception ex)
     Log.Fatal(ex, "Application failed to start");
     Log.CloseAndFlush();
 
+#if WINDOWS
 #pragma warning disable CA1416
     if (IsPortInUseException(ex))
     {
@@ -745,6 +933,7 @@ catch (Exception ex)
             MessageBoxIcon.Error);
     }
 #pragma warning restore CA1416
+#endif
 
     throw;
 }

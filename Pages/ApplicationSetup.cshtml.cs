@@ -13,6 +13,9 @@ namespace Icom_Web_Control.Pages
             _settingsService = settingsService;
         }
 
+        /// <summary>True when this browser is not on the PC running IWC: the command lines are read-only.</summary>
+        public bool CommandLinesLocked => !ExternalAppCommandLines.FromThisPc(HttpContext);
+
         // App 1 (default: WSJT-X)
         [BindProperty]
         public bool ShowApp1Button { get; set; }
@@ -63,12 +66,33 @@ namespace Icom_Web_Control.Pages
         [BindProperty]
         public string App5CommandLine { get; set; } = string.Empty;
 
+        // App 6 (default: JS8Call)
+        [BindProperty]
+        public bool ShowApp6Button { get; set; }
+
+        [BindProperty]
+        public string App6Name { get; set; } = "JS8Call";
+
+        [BindProperty]
+        public string App6CommandLine { get; set; } = string.Empty;
+
         // WSJT-X UDP Settings
         [BindProperty]
         public string WsjtxUdpAddress { get; set; } = "127.0.0.1";
 
         [BindProperty]
         public int WsjtxUdpPort { get; set; } = 2237;
+
+        [BindProperty]
+        public bool WsjtxOnAnotherPc { get; set; }
+
+        // Logger buttons (Models/LoggerApps.cs), keyed by logger id. A Show box
+        // left unticked posts nothing, so a missing id means hidden.
+        [BindProperty]
+        public Dictionary<string, bool> LoggerShow { get; set; } = new();
+
+        [BindProperty]
+        public Dictionary<string, string> LoggerCommandLine { get; set; } = new();
 
         public async Task OnGetAsync()
         {
@@ -99,14 +123,27 @@ namespace Icom_Web_Control.Pages
             App5Name = settings.App5Name;
             App5CommandLine = settings.FldigiCommandLine;
 
+            // App 6
+            ShowApp6Button = settings.ShowJs8callButton;
+            App6Name = settings.App6Name;
+            App6CommandLine = settings.Js8callCommandLine;
+
+            foreach (var app in Models.LoggerApps.All)
+            {
+                LoggerShow[app.Id] = Models.LoggerApps.Show(settings, app);
+                LoggerCommandLine[app.Id] = Models.LoggerApps.CommandLine(settings, app);
+            }
+
             // UDP Settings
             WsjtxUdpAddress = settings.WsjtxUdpAddress;
             WsjtxUdpPort = settings.WsjtxUdpPort;
+            WsjtxOnAnotherPc = settings.WsjtxOnAnotherPc;
         }
 
         public async Task<IActionResult> OnPostAsync()
         {
             var settings = await _settingsService.GetSettingsAsync();
+            var savedCommandLines = ExternalAppCommandLines.Take(settings);
 
             // App 1
             settings.ShowWsjtxButton = ShowApp1Button;
@@ -133,13 +170,33 @@ namespace Icom_Web_Control.Pages
             settings.App5Name = App5Name;
             settings.FldigiCommandLine = App5CommandLine;
 
+            // App 6
+            settings.ShowJs8callButton = ShowApp6Button;
+            settings.App6Name = App6Name;
+            settings.Js8callCommandLine = App6CommandLine;
+
+            foreach (var app in Models.LoggerApps.All)
+            {
+                Models.LoggerApps.SetShow(settings, app, LoggerShow.TryGetValue(app.Id, out var show) && show);
+                // A box the browser didn't send (an old page) keeps what was saved.
+                if (LoggerCommandLine.TryGetValue(app.Id, out var line))
+                    Models.LoggerApps.SetCommandLine(settings, app, line);
+            }
+
             // UDP Settings
             settings.WsjtxUdpAddress = WsjtxUdpAddress;
             settings.WsjtxUdpPort = WsjtxUdpPort;
+            settings.WsjtxOnAnotherPc = WsjtxOnAnotherPc;
+
+            // Only a browser on this PC may change the programs IWC starts.
+            bool keptCommandLines = !ExternalAppCommandLines.FromThisPc(HttpContext)
+                && ExternalAppCommandLines.Restore(settings, savedCommandLines);
 
             await _settingsService.SaveSettingsAsync(settings);
 
-            TempData["Message"] = "Application settings saved successfully.";
+            TempData["Message"] = keptCommandLines
+                ? ExternalAppCommandLines.NotThisPcMessage
+                : "Application settings saved successfully.";
             return RedirectToPage();
         }
     }

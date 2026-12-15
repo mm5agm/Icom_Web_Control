@@ -22,6 +22,14 @@ on:
         required: false
         type: string
 
+# The tag being built, baked into the app as AppVersion.BuildTag so a
+# pre-release names itself ("1.7.0-pre16") on its About page, in the tray and
+# to the update check. Before this the suffix was a constant that only
+# finish-release.ps1 updated, so v1.7.0-pre13 to -pre15 all said "pre12" and
+# kept offering themselves as an update. Empty on PR builds.
+env:
+  IWC_BUILD_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || github.event.inputs.tag || '' }}
+
 jobs:
   # The core tests, and the only CI that runs them from this repo.
   #
@@ -42,6 +50,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
         with:
@@ -49,6 +61,53 @@ jobs:
 
       - name: Run unit tests
         run: dotnet test core/tests/RadioWebControl.Core.Tests/RadioWebControl.Core.Tests.csproj --configuration Release --verbosity normal
+
+      # The shared core's JavaScript tests (core/tests/js), which no .NET test runs.
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Run core JS tests
+        working-directory: core
+        run: node --test "tests/js/*.test.mjs"
+
+      # Links in USER_MANUAL.md, README.md and RELEASE_HISTORY.md that go
+      # nowhere, and manual sections missing from the contents.
+      - name: Check the docs' links
+        shell: pwsh
+        run: ./scripts/check-manual-links.ps1
+
+  # The Linux and macOS build, radio control only. Its tests are the same IWC
+  # tests as the Windows job, including the golden frames and the checks that
+  # nothing raises DTR or opens ports by itself off Windows. Nothing is published.
+  off-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run IWC tests
+        run: dotnet test Tests/IcomWebControl.Tests/IcomWebControl.Tests.csproj --framework net10.0 --configuration Release --verbosity normal
+
+      - name: Start with the simulated radio and load the pages
+        run: bash scripts/ci/off-windows-smoke.sh
 
   build:
     runs-on: windows-latest
@@ -58,6 +117,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
 
       - name: Setup .NET 10
         run: |
@@ -77,7 +140,7 @@ jobs:
       # rather than in the Linux job: CI-V framing, the controller replayed
       # against frames recorded off an IC-7300MK2, and the radio menu file.
       - name: Run IWC tests
-        run: dotnet test Tests/IcomWebControl.Tests/IcomWebControl.Tests.csproj --configuration Release --verbosity normal
+        run: dotnet test Tests/IcomWebControl.Tests/IcomWebControl.Tests.csproj --framework net10.0-windows --configuration Release --verbosity normal
         shell: pwsh
 
       - name: Install NSIS
@@ -87,10 +150,12 @@ jobs:
       - name: Publish 64-bit self-contained app
         run: |
           dotnet publish Icom_Web_Control.csproj `
+            --framework net10.0-windows `
             --configuration Release `
             --runtime win-x64 `
             --self-contained true `
-            --output publish
+            --output publish `
+            "-p:IwcBuildTag=$env:IWC_BUILD_TAG"
         shell: pwsh
 
       - name: List publish output
@@ -150,3 +215,145 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
+
+  # The Mac app, radio control only, unsigned. Built on every PR and checked by
+  # starting it. Published on every release, pre and full (Colin, 2026-12-01).
+  # macos-release-assets.yml adds the DMGs to a release made before that.
+  build-macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    env:
+      MSBUILDDISABLENODEREUSE: 1
+      DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build macOS DMG (${{ matrix.rid }})
+        run: |
+          bash scripts/macos/build-dmg.sh "${{ matrix.rid }}"
+          ls -lh publish/dmg/*.dmg
+
+      # macos-latest is arm64, so only that app can run here. It starts from / as
+      # it does when opened from Finder, with the simulated radio, so no port opens.
+      - name: Start the app and load the pages
+        if: matrix.rid == 'osx-arm64'
+        run: |
+          exe="$PWD/publish/dmg/Icom Web Control-macos-arm64.app/Contents/MacOS/Icom_Web_Control"
+          (cd / && IWC_USE_STUB_RADIO=1 IWC_NO_BROWSER=1 exec "$exe") &
+          app=$!
+          trap 'kill "$app" 2>/dev/null' EXIT
+          IWC_SMOKE_BASE=http://localhost:8080 bash scripts/ci/off-windows-smoke.sh
+
+      - name: Upload DMG to the release
+        if: github.event_name == 'release'
+        run: gh release upload "$GITHUB_REF_NAME" publish/dmg/*.dmg --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The Linux image, radio control only. A PR builds both architectures, runs the
+  # amd64 one with the simulated radio and pushes nothing. A pre-release pushes both,
+  # tagged with the version and `testing`. `latest` is never moved, and a full release
+  # pushes nothing, until Fabio has approved it.
+  build-docker:
+    if: github.event_name != 'release' || github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      actions: write  # docker buildx GHA cache
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The manual, built into wwwroot/docs so the app serves it offline.
+      - name: Build the manual
+        uses: ./.github/actions/build-manual
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name == 'release'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker metadata
+        if: github.event_name == 'release'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/mm5agm/icom_web_control
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ github.ref_name }}
+            type=raw,value=testing
+
+      - name: Build and push both architectures
+        if: github.event_name == 'release'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            IWC_BUILD_TAG=${{ env.IWC_BUILD_TAG }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build arm64, as a Raspberry Pi would use
+        if: github.event_name != 'release'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build amd64 to run here
+        if: github.event_name != 'release'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: iwc:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run the image with the simulated radio and load the pages
+        if: github.event_name != 'release'
+        run: |
+          docker run -d --name iwc-smoke -e IWC_USE_STUB_RADIO=1 -p 8080:8080 iwc:smoke
+          status=0
+          IWC_SMOKE_BASE=http://localhost:8080 bash scripts/ci/off-windows-smoke.sh || status=$?
+          if [ "$status" != 0 ]; then docker logs iwc-smoke; fi
+          docker rm -f iwc-smoke
+          exit "$status"

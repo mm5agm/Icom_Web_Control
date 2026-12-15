@@ -4,9 +4,9 @@
     Layout = null;
 }
 @* The radio panel's pop-out spectrum. Like /radio it draws its own page: no
-   Bootstrap, no site nav, no accessibility layer. *@
+   Bootstrap, no site nav. *@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="iwc">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -35,8 +35,10 @@
             popout,
             pseudoDual: @(Model.PseudoDualReceiverEnabled ? "true" : "false"),
             autoModeChangeOnTune: @(Model.AutoModeChangeOnTune ? "true" : "false"),
+            bandPlan: '@Model.BandPlan',
         });
         offerScreenPermission(root.querySelector('.rp-spop-body'));
     </script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
 </body>
 </html>
