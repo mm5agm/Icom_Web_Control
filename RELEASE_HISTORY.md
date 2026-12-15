@@ -14,7 +14,7 @@ a different and much older format.
 
 ### v1.7.1 (2026-12-15)
 
-> **A full release.** Download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.7.1 pre-releases, whose notes are below this entry in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/main/RELEASE_HISTORY.md). Like v1.7.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.
+> **A full release.** Download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings, memories, calibration and voice phrases are all kept. It includes everything in the v1.7.1 pre-releases, whose notes are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/main/RELEASE_HISTORY.md). Like v1.7.0 it is unsigned, and Edge or Defender may flag it; the README's Windows Security section says what to do.
 
 **The headlines: your logger follows the radio with no COM port splitter, IWC turns your rotator, a setup wizard gets you started, the Radio panel works with a screen reader, and transmit turns itself off if the page goes away.**
 
