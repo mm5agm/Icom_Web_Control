@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre3 (2026-12-16)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+**The Spot Map has seven maps to choose from, and a globe.**
+
+- **Seven maps.** Press **Maps** at the top and click a picture: Countries, Satellite, Dark, Terrain, Oceans, Atlas or Topographic. The page remembers your choice. It now starts with **Countries**, each country in its own colour; for the map it had before, pick **Dark**.
+- **Globe.** Press **Globe** to see any of those maps as a globe, with the paths rising off it. Drag it to turn it, use the wheel to zoom, and press **World** to bring it back to you. Click a station in the list and the globe turns to it. It needs a current version of Edge, Chrome, Firefox or Safari.
+- **Coloured maps stay bright at night.** The grey line's shading is lighter on them than on the Dark map.
+- **The high SWR and ALC warnings** now show at the foot of the map. They used to cover the buttons at the top.
+
+The manual's [Spot Map page](https://mm5agm.co.uk/Icom_Web_Control/reference/spot-map.html) has the details. I've tried it with a mouse on a PC, not on a tablet, so if you use it on a touch screen, please say on [GitHub Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions) how the globe behaves.
+
+---
+
 ### v1.7.2-pre2 (2026-12-15)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
