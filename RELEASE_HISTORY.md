@@ -12,6 +12,18 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre5 (2026-12-16)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+**Rotator: click the compass to choose a bearing**
+
+- On the Rotator page, click the compass where you want to point. A thin blue line marks the bearing and fills it in beside **Turn to**; press **Turn** and the beam goes there. The click alone never turns the beam, so a stray click does no harm. Suggested by Bruce VK2RT.
+
+I've tested this in a browser with a simulated controller, not with a real rotator. The manual's [Rotator page](https://mm5agm.co.uk/Icom_Web_Control/how-to/rotator.html) has the details.
+
+---
+
 ### v1.7.2-pre4 (2026-12-16)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
