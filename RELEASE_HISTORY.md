@@ -12,6 +12,15 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre4 (not released yet)
+
+**A less crowded Spot Map.**
+
+- **Lines: Newest or All.** On a busy band the map filled up with lines. The page now starts with **Lines** at the top set to **Newest**: only new stations get a line and a big dot, and older ones stay as small dots. New means you heard the station in the last 45 seconds, or it heard you in the last 3 minutes. Pick **All** for a line to every station, as before. The page remembers your choice.
+- **Zoom in to separate the stations.** With **Newest**, the dots are small on the whole world and grow as you zoom in, so crowded places such as Europe spread out. It works on the flat map and the globe.
+
+---
+
 ### v1.7.2-pre3 (2026-12-16)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
