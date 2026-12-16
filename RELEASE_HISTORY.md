@@ -20,7 +20,13 @@ a different and much older format.
 
 - On the Rotator page, click the compass where you want to point. A thin blue line marks the bearing and fills it in beside **Turn to**; press **Turn** and the beam goes there. The click alone never turns the beam, so a stray click does no harm. Suggested by Bruce VK2RT.
 
-I've tested this in a browser with a simulated controller, not with a real rotator. The manual's [Rotator page](https://mm5agm.co.uk/Icom_Web_Control/how-to/rotator.html) has the details.
+**Rotator: the COM port is free when you aren't using it**
+
+- IWC used to hold the rotator's COM port until IWC itself was closed. Now close the Rotator page and the port is free for PSTRotator or another program about 5 seconds later. IWC can stay running.
+- Open the Rotator page again, or turn the beam from the Spot Map or Callsign Lookup, and IWC takes the port back. After a turn with no Rotator page open, it is freed a little over a minute later.
+- Opening the Radio page, Spot Map, Callsign Lookup or Settings no longer takes the port. Asked for by Bruce VK2RT.
+
+I've tested both with a simulated controller, not with a real rotator. The manual's [Rotator page](https://mm5agm.co.uk/Icom_Web_Control/how-to/rotator.html) has the details.
 
 ---
 
