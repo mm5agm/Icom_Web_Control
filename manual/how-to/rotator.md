@@ -12,6 +12,7 @@ Saving only reads the heading. **The rotator turns only when you press a Turn bu
 
 - The compass shows the beam heading as a white needle, and where it is turning to as a dashed orange line. The heading is read once a second.
 - **Turn to**: type a bearing (0-359, or a compass point such as NE) and press **Turn**, or press one of the eight compass point buttons.
+- **Click the compass** *(new in v1.7.2-pre5)* where you want to point. A thin blue line marks the bearing and fills it in beside **Turn to**; press **Turn** to go there. The click alone never turns the beam.
 - **STOP** (or the Esc key anywhere on the page) stops the rotator at once.
 - **Point at a station**: type a callsign and press **Find heading**. The page shows the country and distance, and two buttons: **short path** and **long path**. Press one to turn. With a callbook set up ([Callsign Lookup](../reference/callsign-lookup.md#callsign-lookup)) the heading uses the station's own grid; without one, the middle of its country.
 
@@ -27,6 +28,7 @@ Once a rotator is set up:
 
 - IWC sends only three GS-232 commands: **C** (read the heading), **M** (turn to a heading) and **S** (stop).
 - The port and baud rate are kept in rotator.json in IWC's settings folder. Choose **None** to turn rotator control off and free the port.
+- *(New in v1.7.2-pre5)* IWC holds the COM port only while it is using the rotator. Close the Rotator page and another program can have the port about 5 seconds later. If you turned the beam from the Spot Map or the Callsign Lookup page, the port is freed a little over a minute after the turn was sent. Opening the Rotator page, or turning the beam, takes the port again. A beam that is still turning when the page closes carries on to its heading.
 - *(New in v1.7.1-pre13)* IWC's log says when the controller stops answering or the port can't be opened, and when it answers again. If the Rotator page stops showing a heading, look there: usually another program (a logger's rotor control, HRD Rotator, PSTRotator) has taken the COM port.
 - If the controller doesn't answer, the page says so: check it is switched on, the cable, and the baud rate.
 - On a 450° rotator, a heading in the overlap is shown as the compass heading it points at.
