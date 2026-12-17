@@ -12,6 +12,38 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre7 (2026-12-17)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+**HRD Logbook v6: the frequency and band come through**
+
+- With HRD Logbook v6 connected, its Radio pane stayed blank and HRD Alert showed the band as "infm". Logbook v6 asks for the frequency in a way IWC didn't answer. IWC now answers the way HRD Rig Control does. Found by Bruce VK2RT on Yaesu Web Control, which has the same code.
+- Tested with unit tests only, not yet with HRD Logbook itself.
+
+**Reverse Beacon Network spots in DX Spots**
+
+- DX Spots can now list CW and RTTY spots from the Reverse Beacon Network (RBN), and show them on the spectrum. Off until you switch it on.
+- A strip under the DX Spots title has the switch and the filters: continent (where the station is, or where it was heard), World Wide Award stations only, and near me (heard by a receiver within a distance you set).
+- RBN spots can be kept off the spectrum while they are still listed. They are not passed to N1MM Logger+.
+- It connects straight to the network with your DX cluster callsign. You don't need a DX cluster.
+
+**Spot Map: who hears me**
+
+- A new **RBN** button on the Spot Map shows the Reverse Beacon Network receivers that hear you calling CQ on CW or RTTY. Off by default, and separate from the DX Spots switch.
+- IWC keeps each receiver's latest report per band for 24 hours.
+
+The RBN parts were tested with unit tests, a stand-in RBN server and the simulated radio. A real login to the network and its live spots haven't been tried yet.
+
+**Spectrum fixes**
+
+- Leaving the main page and coming back with the Back button: the spectrum now comes back at once. Before, it often didn't come back at all.
+- The pop-out spectrum window stayed empty when pseudo-dual was switched off in Settings. It now starts properly.
+
+Both fixes were tested with the simulated radio only.
+
+---
+
 ### v1.7.2-pre6 (2026-12-17)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
