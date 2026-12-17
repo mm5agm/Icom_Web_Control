@@ -83,6 +83,10 @@ namespace Icom_Web_Control.Services
             return await SendAsync(id => WsjtxProtocol.BuildReply(decode, id), $"Reply to {call} (Spot Map)");
         }
 
+        /// <summary>WSJT-X's Halt Tx: stops it now, or with <paramref name="autoTxOnly"/> after this over. For SwrStopService.</summary>
+        public Task<(bool Ok, string? Error)> SendHaltTxAsync(bool autoTxOnly) =>
+            SendAsync(id => WsjtxProtocol.BuildHaltTx(id, autoTxOnly), "HaltTx");
+
         private async Task<(bool Ok, string? Error)> SendAsync(Func<string, byte[]> build, string what)
         {
             UdpClient? udp;

@@ -10,7 +10,7 @@ namespace IcomWebControl.Tests;
 
 /// <summary>
 /// The first-run setup wizard's API (/api/setup-wizard): it saves the radio
-/// model, port, baud rate and band plan and nothing else, and only values
+/// model, port, baud rate, band plan and SWR stop and nothing else, and only values
 /// the Settings page offers.
 /// </summary>
 [Collection("SetupWizard")]
@@ -76,6 +76,22 @@ public class SetupWizardControllerTests : IDisposable
         Assert.IsType<BadRequestObjectResult>(r);
         Assert.Equal(0, store.Saves);
         Assert.Equal("IC-7300MK2", store.Settings.RadioModel);
+    }
+
+    [Fact]
+    public async Task SwrStopSavesOnlyItselfAndRefusesALimitOutOfRange()
+    {
+        var store = new Store();
+        Assert.True(store.Settings.SwrStopEnabled);
+        Assert.Equal(3.0, store.Settings.SwrStopLimit);
+        Body(await Make(store).SwrStop(new(false, 2.5)));
+        Assert.False(store.Settings.SwrStopEnabled);
+        Assert.Equal(2.5, store.Settings.SwrStopLimit);
+        Assert.Equal("Region1", store.Settings.BandPlan);
+        Assert.Equal(2.5, Body(await Make(store).State()).GetProperty("swrStopLimit").GetDouble());
+        foreach (var bad in new[] { 1.0, 9.0, double.NaN })
+            Assert.IsType<BadRequestObjectResult>(await Make(store).SwrStop(new(true, bad)));
+        Assert.Equal(1, store.Saves);
     }
 
     [Fact]

@@ -29,7 +29,7 @@ Set the **AF** knob, then try the receive controls: **AGC**, **NB**, **NR**, the
 
 ## Before you transmit
 
-IWC never transmits by itself. Before you press a transmit control, check the **power** setting and that an antenna or dummy load is connected, as you would on the radio. Watch the **SWR** and **ALC** meters.
+IWC never transmits by itself. Before you press a transmit control, check the **power** setting and that an antenna or dummy load is connected, as you would on the radio. Watch the **SWR** and **ALC** meters. IWC turns transmit off if the SWR goes over your limit ([High SWR stop](../reference/settings.md#high-swr-stop)).
 
 ## Next steps
 

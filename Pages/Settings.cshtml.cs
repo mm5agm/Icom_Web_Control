@@ -237,6 +237,8 @@ namespace Icom_Web_Control.Pages
                 current.TxAlertSwrLimit   = TxAlertLimits.ClampSwr(Settings.TxAlertSwrLimit);
                 current.TxAlertAlcEnabled = Settings.TxAlertAlcEnabled;
                 current.TxAlertAlcPercent = TxAlertLimits.ClampAlcPercent(Settings.TxAlertAlcPercent);
+                current.SwrStopEnabled    = Settings.SwrStopEnabled;
+                current.SwrStopLimit      = RadioWebControl.Core.Services.TxSafety.SwrStopLimits.Clamp(Settings.SwrStopLimit);
                 // External-SDR spectrum config was removed from the Settings page
                 // (the IC-7300's scope comes over CI-V, not an IF-tapped SDR).
                 // The Sdr* fields are left untouched here so their persisted
