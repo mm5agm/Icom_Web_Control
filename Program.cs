@@ -417,6 +417,9 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.S
 // High SWR / high ALC alert for every page (YWC Discussion #257); GET /api/txalert.
 builder.Services.AddSingleton<TxAlertService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TxAlertService>());
+// Transmit off when the SWR goes over the user's limit, whichever program keyed the radio.
+builder.Services.AddSingleton(_ => new RadioWebControl.Core.Services.TxSafety.SwrStop());
+builder.Services.AddHostedService<SwrStopService>();
 // Web/voice TX keep-alive, last-browser and 10-minute unkey (review 2026-12-10 item 1).
 builder.Services.AddSingleton<RadioWebControl.Core.Services.TxSafety.TxWatchdog>();
 builder.Services.AddSingleton<TxWatchdogService>();

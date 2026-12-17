@@ -93,6 +93,7 @@ namespace Icom_Web_Control.Services
 
         public Task SetTransmitAsync(bool transmit, CancellationToken cancellationToken = default)
         {
+            if (!transmit && Environment.GetEnvironmentVariable("IWC_STUB_TX") == "held") return Task.CompletedTask;
             _transmit = transmit;
             _state.IsTransmitting = transmit;
             return Task.CompletedTask;
@@ -604,6 +605,10 @@ namespace Icom_Web_Control.Services
             // Slow sine so the S-meter needle drifts instead of sitting dead —
             // enough to see the whole SignalR→calibration→gauge path move.
             double phase = 0;
+            string? stubTx = Environment.GetEnvironmentVariable("IWC_STUB_TX");
+            int stubSwr = int.TryParse(Environment.GetEnvironmentVariable("IWC_STUB_SWR"), out int raw) ? raw : 0;
+            bool startedTx = false;
+            long openedAt = Environment.TickCount64;
             while (!stoppingToken.IsCancellationRequested)
             {
                 phase += 0.15;
@@ -615,8 +620,16 @@ namespace Icom_Web_Control.Services
                     _state.SMeterB = (int)(120 + 60 * Math.Sin(phase + 1.7));
 
                 // Not transmitting in the idle stub → TX-only meters read zero.
+                // For testing the high SWR stop: IWC_STUB_SWR is the raw SWR
+                // (0-255) while transmitting; IWC_STUB_TX=once or held starts
+                // transmitting 15 s after opening (held ignores PTT off).
+                if (stubTx is not null && !startedTx && Environment.TickCount64 - openedAt > 15_000)
+                {
+                    startedTx = true;
+                    _transmit = _state.IsTransmitting = true;
+                }
                 _state.PowerMeter = 0;
-                _state.SWRMeter = 0;
+                _state.SWRMeter = _transmit ? stubSwr : 0;
                 _state.ALCMeter = 0;
                 _state.CompressionMeter = 0;
 

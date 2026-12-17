@@ -27,8 +27,9 @@ Start IWC from its desktop shortcut. The first time, the browser opens on the se
 3. **Which baud rate?** It suggests the right one for your radio.
 4. **Test the connection.** Press **Save and test**. Nothing is transmitted.
 5. **Which band plan?** Region 1 (Europe, Africa), Region 2 (the Americas), Region 3 (Asia-Pacific) or Japan.
-6. **About you.** Your callsign and grid square. Both optional.
-7. **What else do you want to use?** Tick FT8, DX spots, a logger, CW, voice control or the rotator, and the wizard shows a short page for each. Or tick nothing and finish.
+6. **Stop on high SWR?** IWC turns transmit off above the SWR you choose. I suggest **3.0**.
+7. **About you.** Your callsign and grid square. Both optional.
+8. **What else do you want to use?** Tick FT8, DX spots, a logger, CW, voice control or the rotator, and the wizard shows a short page for each. Or tick nothing and finish.
 
 If the test fails, press **Back** and try another port or rate. You can run the wizard again later from the green **Setup wizard** tab on **Settings** or the tray icon. All the steps are described in [Setup wizard](first-setup.md#setup-wizard).
 

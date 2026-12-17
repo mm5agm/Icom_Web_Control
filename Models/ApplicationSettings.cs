@@ -65,6 +65,13 @@
         public bool TxAlertAlcEnabled { get; set; } = true;
         public double TxAlertAlcPercent { get; set; } = 50;
 
+        // Turn transmit off when the SWR goes over the limit (1.5-5.0),
+        // whichever program keyed the radio. On at 3.0 by default, so a
+        // settings file from an older version gets it too. The setup wizard
+        // asks for it. See SwrStopService and core Services/TxSafety/SwrStop.
+        public bool SwrStopEnabled { get; set; } = true;
+        public double SwrStopLimit { get; set; } = 3.0;
+
         public string RadioModel { get; set; } = "IC-7300MK2"; // Icom single-receiver HF+6m(+4m EU)
 
         // Off Windows only: the port and model the operator has confirmed the

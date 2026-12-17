@@ -45,6 +45,9 @@ namespace Icom_Web_Control.Services
 
         public TxAlertSnapshot Snapshot => _monitor.Snapshot;
 
+        /// <summary>The calibrated SWR, or null when the radio hasn't given one.</summary>
+        public double? CurrentSwr => _state.SWRMeter is int raw ? Interpolate(_swrTable, raw) : null;
+
         // The shipped IC-7300 table, for when the calibration file can't be read.
         internal static readonly (double Raw, double Value)[] DefaultSwrTable =
             { (0, 1.0), (51, 1.5), (77, 2.0), (128, 3.0), (173, 5.0), (242, 9.9) };

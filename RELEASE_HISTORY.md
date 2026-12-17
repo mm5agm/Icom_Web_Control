@@ -12,6 +12,21 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre6 (2026-12-17)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
+
+**High SWR stop: on when you update, at 3.0 : 1**
+
+- When the SWR goes over your limit, IWC turns transmit off, whichever program keyed the radio: WSJT-X, N1MM, a logger or IWC. It doesn't need an IWC page open. It also tells WSJT-X to halt. Until now IWC only showed a warning.
+- A red box gives the SWR, your limit and the time.
+- The limit is 3.0 : 1 unless you change it, from 1.5 to 5.0. The setup wizard asks for it, and it is in **Settings**, **Transmit alerts and high SWR stop**, where you can also turn it off. If your antenna is normally near 3 : 1 on a band you use, set it higher.
+- It leaves the radio's antenna tuner alone when you start a tune from IWC, and any transmission with the power set to 10 W or less, so you can still tune up.
+- It can't release a microphone PTT or footswitch you are holding down; the box tells you to let go. Keep the radio's own protection as well.
+- Tested with the simulated radio only, not yet with a real radio and a real mismatch. The manual has the details: [High SWR stop](https://mm5agm.co.uk/Icom_Web_Control/reference/settings.html#high-swr-stop).
+
+---
+
 ### v1.7.2-pre5 (2026-12-16)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
