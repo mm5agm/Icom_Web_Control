@@ -77,6 +77,16 @@ export class SdrSpectrumPipeline {
     }
 
     /**
+     * Close the connection now, when the page is being left. Safe to call
+     * when there is none; connect() opens a new one afterwards.
+     */
+    disconnect() {
+        const conn = this._connection;
+        this._connection = null;
+        if (conn) { try { conn.stop(); } catch { /* may already be closed */ } }
+    }
+
+    /**
      * Register a handler for spectrum bin data for a specific VFO.
      * @param {string} sdrId   "A" or "B"
      * @param {function({ sdrId, bins, centreHz, spanHz })} handler
