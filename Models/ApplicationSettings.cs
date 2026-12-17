@@ -448,6 +448,9 @@
         // Lines starting with # are ignored. Empty = feature off.
         public string? DxClusterWatchedCallsigns { get; set; } = "";
 
+        /// <summary>Reverse Beacon Network spots: on/off and filters, set in the DX Spots list.</summary>
+        public RadioWebControl.Core.Services.Spots.Rbn.RbnSettings? Rbn { get; set; } = new();
+
         // The spot feed for N1MM Logger+'s Telnet window (from YWC #394): a
         // call clicked in the CW Reader is spotted for N1MM's band map. Off by
         // default. RelayCluster passes the DX cluster's spots on as well,

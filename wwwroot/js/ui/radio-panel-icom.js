@@ -33,6 +33,7 @@ import { ICOM_WINDOWS, startIcomWindows } from '/js/ui/radio-panel-icom-windows.
 import { PopoutHost } from '/js/popout/popout.js';
 import { reportSpectrumPanes } from '/js/ui/spectrum-panes-report.js';
 import { MODES, spectrumTarget as clickTarget } from '/js/ui/spectrum-tune-icom.js';
+import { SpectrumSpotList } from '/js/dx/rbn-spots.js';
 
 const BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m'];
 // The IC-7300's modes as IWC shows them (CW-L is CW-R, RTTY-U is RTTY-R,
@@ -246,7 +247,6 @@ export function startIcomRadioPanel(root, cfg) {
     if (!STEPS_HZ.includes(stepHz)) stepHz = 100;
     panel.setStep(stepText(stepHz));
     panel.setSelected('A');
-    const spots = new Map();       // callsign -> { call, hz, at }
 
     win = startIcomWindows(panel.windows, {
         maxPowerW, maxHz, post, wattsHere,
@@ -1003,20 +1003,8 @@ export function startIcomRadioPanel(root, cfg) {
         panel.setSpectrumSource({ label: 'SCOPE', status: text }, pane);
     }
 
-    function addSpot(sp) {
-        const call = sp?.callsign ?? sp?.Callsign;
-        const hz = num(sp?.frequencyHz ?? sp?.FrequencyHz);
-        if (!call || !hz) return;
-        const at = Date.parse(sp.receivedUtc ?? sp.ReceivedUtc ?? '') || Date.now();
-        spots.set(call, { call, hz, at });
-        publishSpots();
-    }
-    function publishSpots() {
-        const cutoff = Date.now() - SPOT_MAX_AGE_MS;
-        for (const [k, sp] of spots) if (sp.at < cutoff) spots.delete(k);
-        panel.setSpots([...spots.values()].sort((a, b) => b.at - a.at).slice(0, SPOTS_KEPT));
-    }
-    setInterval(publishSpots, 60_000);
+    const spots = new SpectrumSpotList(list => panel.setSpots(list), { maxAgeMs: SPOT_MAX_AGE_MS, keep: SPOTS_KEPT });
+    setInterval(() => spots.publish(), 60_000);
 
     // ---- one hub, one router ---------------------------------------------
     // The receiver-wide settings arrive as A and B with the same value (the
@@ -1131,7 +1119,8 @@ export function startIcomRadioPanel(root, cfg) {
             }
             if (!specAway) panel.pushSpectrum(bins, pane);
         },
-        DxSpot: addSpot,
+        DxSpot: sp => spots.add(sp),
+        DxSpotsChanged: () => spots.load(),
         DxClusterStatus: v => {
             const st = String(v?.status ?? '').toLowerCase();
             panel.setLamp('dx', st === 'connected' ? 'on' : st === 'connecting' ? 'warn' : st === 'off' || !st ? 'off' : 'bad');
@@ -1139,7 +1128,7 @@ export function startIcomRadioPanel(root, cfg) {
     };
 
     loadFromBackend({ 'S-Meter': ['SMETER', 'SMETER_LABELS'] });
-    fetch('/api/dxcluster/spots').then(x => (x.ok ? x.json() : [])).then(list => { for (const sp of list ?? []) addSpot(sp); }).catch(() => {});
+    spots.load();
     fetch('/api/dxcluster/status').then(x => (x.ok ? x.json() : null)).then(s => { if (s) handlers.DxClusterStatus(s); }).catch(() => {});
     showIdlePane();
     readPbt();
