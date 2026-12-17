@@ -8,19 +8,20 @@ This directory holds the AI-assistant configuration for IWC.
 |---|---|
 | `rules.md` | **The enforceable specification.** Strict subsystem boundaries, the radio seam, and the non-negotiable release / voice / update-banner rules. |
 | `project-overview.md` | Intent and domain background — what the app is for, why the architecture is shaped this way, what CI-V concepts matter. |
+| `reference.md` | The detail: service layout, SignalR envelope, frontend module map, domain facts, releases, known dead/stale code. Read the section you need. |
 | `settings.json` | Claude Code permissions for this project. |
 
-The repository-root **`CLAUDE.md`** is the working map: build and run, service
-layout, SignalR envelope, frontend module map, domain facts, and a list of known
-dead/stale code. Claude Code loads it automatically; it points at the two files
-above.
+The repository-root **`CLAUDE.md`** is the short list of rules for every session:
+safety, how to work, build, release, traps. Claude Code loads it automatically,
+so keep it short; detail goes in `reference.md`.
 
 ## Reading order
 
-1. `CLAUDE.md` — where everything is.
+1. `CLAUDE.md` — the rules for every session.
 2. `.claude/rules.md` — what you may and may not do.
 3. `.claude/project-overview.md` — why.
-4. `docs/design/iwc-clone-split-plan.md` — the roadmap, including the phases
+4. `.claude/reference.md` — the section for the part you are changing.
+5. `docs/design/iwc-clone-split-plan.md` — the roadmap, including the phases
    still open (CW decode, skins, settings backup over CI-V).
 
 ## Architecture in one screen
@@ -49,5 +50,5 @@ Ic7300Meters → MeterPanel.update() → gaugeFactory/update-engine → canvas
 
 These files are version controlled, and they go stale silently — nothing fails
 when a rule names a file that has been renamed. If you rename a module, move a
-responsibility, or drop a subsystem, update `rules.md` and `CLAUDE.md` in the
+responsibility, or drop a subsystem, update `rules.md` and `reference.md` in the
 same commit. A rule that cannot be satisfied is worse than no rule.
