@@ -59,6 +59,13 @@ export function startIcomSpectrumPopout(root, cfg) {
 
     // The tab collapseWatch chose, and the one it replaced: { was, now }.
     let forcedView = null;
+    // Cross-band watch off with the VFOs on different bands: the watch pane
+    // could only say it was out of range, so only the VFO you hear shows,
+    // and your own tab comes back when the bands meet or X-WATCH comes on.
+    // Above the feed, which asks for the status text as it starts.
+    const watchVfo = () => (r.sel === 'A' ? 'B' : 'A');
+    const crossBand = () => pseudoDual && !!r.band.A && !!r.band.B && r.band.A !== r.band.B;
+    const watchCollapsed = () => crossBand() && !r.xwatch && !r.noScope;
     const feed = startIcomSpectrumFeed({
         conn: cfg.conn,
         pseudoDual,
@@ -77,12 +84,6 @@ export function startIcomSpectrumPopout(root, cfg) {
         maxHz: num(cfg.maxHz) || 74_800_000,
     });
 
-    // Cross-band watch off with the VFOs on different bands: the watch pane
-    // could only say it was out of range, so only the VFO you hear shows,
-    // and your own tab comes back when the bands meet or X-WATCH comes on.
-    const watchVfo = () => (r.sel === 'A' ? 'B' : 'A');
-    const crossBand = () => pseudoDual && !!r.band.A && !!r.band.B && r.band.A !== r.band.B;
-    const watchCollapsed = () => crossBand() && !r.xwatch && !r.noScope;
     // The VFO you are not hearing is refreshed only by the peeks, on one band
     // or two, one waterfall row each: its pane shows the trace alone.
     const watchPeeked = () => (pseudoDual ? watchVfo() : null);
