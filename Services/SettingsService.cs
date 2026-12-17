@@ -336,6 +336,7 @@ namespace Icom_Web_Control.Services
             to.DxSpotAgeMinutes           = from.DxSpotAgeMinutes;
             to.DxClusterPostLoginCommands = from.DxClusterPostLoginCommands;
             to.DxClusterWatchedCallsigns  = from.DxClusterWatchedCallsigns;
+            to.Rbn                        = from.Rbn;
 
             // CW keyer message memories (user text macros; radio-agnostic)
             to.CwMessages = from.CwMessages;

@@ -11,6 +11,7 @@ import { autoModeForHz } from '../ui/band-plan.js';
 import { tuningStep } from '../ui/tuning-step.js';
 import { formatTuningStep } from '../tuning/tuning-step-store.js';
 import { sendCallToLogger } from '/js/loggers/logger-callsign.js';
+import { forSpectrum, capSpots, onRbnSpectrumChange } from '/js/dx/rbn-spots.js';
 
 // Drag-to-tune: CSS pixels a press may wander and still count as a click,
 // and the shortest gap between frequency writes while dragging.
@@ -99,6 +100,7 @@ export class SpectrumPanel {
         // comment, receivedUtc }. Only spots within the current span are
         // drawn; clicks within a few pixels of a spot QSY to it precisely.
         this._spots = [];
+        onRbnSpectrumChange(() => this.redraw());
 
         // DX cluster connection status — shown as a small badge in the
         // top-right of the spectrum canvas. Updated by setDxStatus().
@@ -1016,12 +1018,13 @@ export class SpectrumPanel {
         if (!spot || !spot.callsign) return;
         // De-duplicate by callsign + frequency: a re-spot replaces the older entry.
         const i = this._spots.findIndex(s =>
-            s.callsign === spot.callsign && Math.abs(s.frequencyHz - spot.frequencyHz) < 100);
+            s.callsign === spot.callsign && Math.abs(s.frequencyHz - spot.frequencyHz) < 100 && !s.isRbn === !spot.isRbn);
         if (i >= 0) this._spots[i] = spot;
         else        this._spots.unshift(spot);
-        // Cap memory: don't accumulate more than 500 spots client-side.
-        if (this._spots.length > 500) this._spots.length = 500;
-        if (this._lastBins) this._render();
+        // Cap memory: no more than 500 cluster and 500 RBN spots client-side.
+        capSpots(this._spots, 500);
+        // The next sweep draws an RBN spot; they come too fast to draw each.
+        if (this._lastBins && !spot.isRbn) this._render();
     }
 
     /** Receive the current VFO frequency so the axis labels stay accurate. */
@@ -1334,7 +1337,7 @@ export class SpectrumPanel {
         // If the click is within 8 internal-pixels of a spot's marker, snap
         // to that spot's exact frequency. Otherwise tune to the click x.
         let targetHz = clickHz;
-        for (const s of this._spots) {
+        for (const s of forSpectrum(this._spots)) {
             const sx = ((s.frequencyHz - leftHz) / this._lastSpanHz) * W;
             if (Math.abs(sx - canvasX) <= 8) {
                 targetHz = s.frequencyHz;
@@ -1978,7 +1981,7 @@ export class SpectrumPanel {
 
         // Build a list of (x, spot) for spots in range, sorted left-to-right.
         const drawList = [];
-        for (const s of this._spots) {
+        for (const s of forSpectrum(this._spots)) {
             if (s.frequencyHz < leftHz || s.frequencyHz > rightHz) continue;
             if (onlyWatched && !s.isWatched) continue;
             const x = ((s.frequencyHz - leftHz) / this._lastSpanHz) * W;
