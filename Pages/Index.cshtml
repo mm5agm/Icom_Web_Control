@@ -3201,6 +3201,13 @@
                 .catch(() => { /* ignore */ });
 
             spectrumPipeline.connect();
+            // Close the spectrum connection as the page is left. Otherwise the
+            // server goes on sending large frames to the old page's half-open
+            // socket, and a reloaded page waits about 7 s for its first trace.
+            window.addEventListener('pagehide', () => spectrumPipeline.disconnect());
+            // Back/forward can restore this page as it was, without running any
+            // of this again; load it afresh so it reconnects.
+            window.addEventListener('pageshow', e => { if (e.persisted) window.location.reload(); });
             // Expose both panels globally for cross-module access (overlay redraws,
             // band-plan reloads, etc.). window.spectrumPanel kept pointing at the
             // A panel as a backward-compatible alias for code that may still expect
