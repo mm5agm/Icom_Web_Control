@@ -131,7 +131,7 @@ developable with no radio attached.
    - **Remote Video and VC Tune will never exist in IWC.** Both are
      Yaesu-specific subsystems in YWC (VC Tune is Yaesu's external tuner
      protocol; has no CI-V equivalent) and are permanently YWC-only. This is
-     also recorded in this repo's own `CLAUDE.md`, under "Known dead/stale
+     also recorded in `.claude/reference.md`, under "Known dead/stale
      code," which notes the VC Tune UI was deliberately removed during the
      carve.
 
