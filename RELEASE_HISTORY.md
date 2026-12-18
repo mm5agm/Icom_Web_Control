@@ -12,6 +12,24 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre8 (2026-12-18)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre7 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**Spot Map: RBN stations calling CQ**
+
+- A new **RBN stations** button on the Spot Map shows the stations the Reverse Beacon Network hears calling CQ on CW and RTTY, as small dots. Off until you click it.
+- It uses the same filters as the RBN strip in DX Spots: continent, World Wide Award stations only, and near me.
+- A station's position is approximate, worked out from its callsign.
+- Click a dot and press **Tune** to put VFO A on its frequency and mode.
+- Tested in Yaesu Web Control, which shares this code, with live RBN spots. Not yet tried in IWC.
+
+**Spot Map: close the "No spots yet" notice**
+
+- The notice now has an **×** at its top right. It stays closed until you open the Spot Map again.
+
+---
+
 ### v1.7.2-pre7 (2026-12-17)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Earlier versions are in the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md).
