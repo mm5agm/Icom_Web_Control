@@ -34,6 +34,8 @@
     </script>
     <script type="module">
         import { startSpotMap } from "/js/spotmap/spot-map-page.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { spotTuner } from "/js/dx/spot-tuner.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { autoModeForSpot } from "/js/ui/band-plan.js?v=@Icom_Web_Control.AppVersion.Current";
         startSpotMap(document.getElementById('spotMap'), {
             app: 'iwc',
             stationUrl: '/api/wsjtx/station',
@@ -41,6 +43,8 @@
             callUrl: '/api/wsjtx/call',
             rotatorApi: '/api/rotator',
             rbnUrl: '/api/dxcluster/rbn/heard-me',
+            rbnStationsUrl: '/api/dxcluster/rbn/stations',
+            tune: spotTuner({ autoModeForSpot, flag: 'iwcAutoModeChangeOnTune' }),
             programName: 'WSJT-X',
             propagationUrl: '/propagation',
             lookupUrl: '/lookup',
