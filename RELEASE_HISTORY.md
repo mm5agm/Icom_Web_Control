@@ -33,7 +33,7 @@ a different and much older format.
 - A new **RBN** button on the Spot Map shows the Reverse Beacon Network receivers that hear you calling CQ on CW or RTTY. Off by default, and separate from the DX Spots switch.
 - IWC keeps each receiver's latest report per band for 24 hours.
 
-The RBN parts were tested with unit tests, a stand-in RBN server and the simulated radio. A real login to the network and its live spots haven't been tried yet.
+The RBN parts were tested with unit tests, a stand-in RBN server and the simulated radio. A real login to the network and live spots in DX Spots have been tried in YWC, which shares this code, not yet in IWC. "Who hears me" hasn't been tried with real reports yet.
 
 **Spectrum fixes**
 
