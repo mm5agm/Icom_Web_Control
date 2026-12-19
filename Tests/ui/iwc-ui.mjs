@@ -587,7 +587,8 @@ const radioPage = async (channels = RADIO_CHANNELS) => {
 };
 const writesTo = (ws, prefix) => ws.filter(w => w.path.toLowerCase().startsWith(prefix));
 // Anything that keys the radio, or switches it off.
-const FORBIDDEN = /\/api\/cat\/(tx|vox|atu|cw\/send|radiopower)\b/i;
+// atu/tune transmits a carrier; plain atu only puts the tuner in line or through.
+const FORBIDDEN = /\/api\/cat\/(tx|vox|atu\/tune|cw\/send|radiopower)\b/i;
 
 test('/radio: live state reaches the VFO box', async () => {
     const page = await radioPage();
@@ -973,20 +974,40 @@ for (const size of ['fit', '50'])
         } finally { await page.close(); }
     });
 
-test('/radio: has no key that transmits, and nothing clicked here wrote one', async () => {
+// TUNE (two presses, Paul VK2AHB D#51) and TX (port of YWC #613) are the
+// keys that transmit, on purpose; the sweep leaves both alone. Every other
+// key, clicked once, must write nothing that transmits; ATU alone (in line or
+// through) does not transmit.
+const TUNE_KEY = `[...document.querySelectorAll('button')].find(b => (b.title || '').startsWith('ATU TUNE'))`;
+const TX_KEY = `[...document.querySelectorAll('button')].find(b => (b.title || '').startsWith('Transmit on / off'))`;
+test('/radio: only TUNE and TX transmit, and nothing else clicked here wrote one', async () => {
     const page = await radioPage();
     try {
         const labels = await page.eval(`[...document.querySelectorAll('button')].map(b => b.textContent.trim())`);
-        for (const bad of ['TUNE', 'VOX', 'MOX', 'PTT', 'TX'])
+        for (const bad of ['VOX', 'MOX', 'PTT'])
             expect(!labels.includes(bad), `a "${bad}" key is on the page`);
-        // Every key, not the menus or view links (those navigate away).
+        // Every key but TUNE and TX, not the menus or view links (those navigate away).
         const keys = '.rp-gkeys button, .rp-top button.rp-key, .rp-mem-keys button, button.rp-key';
-        const n = await page.eval(`document.querySelectorAll(${JSON.stringify(keys)}).length`);
+        const list = `[...document.querySelectorAll(${JSON.stringify(keys)})].filter(b => b !== ${TUNE_KEY} && b !== ${TX_KEY})`;
+        const n = await page.eval(`${list}.length`);
         expect(n > 15, `only ${n} keys found`);
         for (let i = 0; i < n; i++)
-            await page.eval(`document.querySelectorAll(${JSON.stringify(keys)})[${i}].click()`);
+            await page.eval(`${list}[${i}].click()`);
         const bad = (await page.writes()).filter(w => FORBIDDEN.test(w.path));
         expect(bad.length === 0, `transmit writes: ${JSON.stringify(bad)}`);
+    } finally { await page.close(); }
+});
+
+test('/radio: TUNE sends nothing on the first press, the tune on the second (stubbed)', async note => {
+    const page = await radioPage();
+    try {
+        if (!await page.eval(`!!${TUNE_KEY}`)) { note('no TUNE key: this model is under test'); return; }
+        await page.clearWrites();
+        await page.eval(`${TUNE_KEY}.click()`);
+        expect(writesTo(await page.writes(), '/api/cat/atu/tune').length === 0, `one press wrote ${JSON.stringify(await page.writes())}`);
+        expect(/AGAIN/.test(await page.eval(`${TUNE_KEY}.textContent`)), 'after one press the key does not say AGAIN');
+        await page.eval(`${TUNE_KEY}.click()`);
+        expect(writesTo(await page.writes(), '/api/cat/atu/tune').length === 1, `two presses wrote ${JSON.stringify(await page.writes())}`);
     } finally { await page.close(); }
 });
 
@@ -1087,12 +1108,22 @@ test('/radio: opening the CW window switches to CW, RTTY to RTTY-L', async () =>
     } finally { await page.close(); }
 });
 
+// The page remembers an open window, so the CW key is pressed only if the
+// window is shut: pressed again it would close. Then wait until the keyer
+// shows the speed the test set, or a click can land before the keys exist.
+async function openKeyer(page) {
+    if (!await winShown(page, 'cw'))
+        await page.eval(`document.querySelector('.rp-skey[data-group="cw"]').click()`);
+    await page.waitFor(`document.querySelector('[data-panel="keyer"] .rp-wrow')?.textContent.includes('20 wpm')`,
+        { what: 'the CW keyer showing 20 wpm' });
+}
+
 test('/radio: the CW keyer sets speed and pitch, never sends', async () => {
     const page = await radioPage();
     try {
         await page.state('CwSpeed', 20);
         await page.state('CwPitch', 600);
-        await page.eval(`document.querySelector('.rp-skey[data-group="cw"]').click()`);
+        await openKeyer(page);
         await page.clearWrites();
         // The keyer's two "+" keys: speed first, then pitch.
         await page.eval(`[...document.querySelectorAll('[data-panel="keyer"] button')].filter(b => b.textContent.trim() === '+').forEach(b => b.click())`);
@@ -1109,7 +1140,7 @@ test('/radio: the mouse wheel steps the CW keyer speed and pitch', async () => {
     try {
         await page.state('CwSpeed', 20);
         await page.state('CwPitch', 600);
-        await page.eval(`document.querySelector('.rp-skey[data-group="cw"]').click()`);
+        await openKeyer(page);
         await page.clearWrites();
         // Wheel up over SPEED, down over PITCH (rows 1 and 2 of the keyer).
         await page.eval(`(() => {
@@ -1230,13 +1261,18 @@ test('/RadioSpectrum: the mouse wheel steps the dial by the board STEP', async (
     } finally { await page.eval(`localStorage.removeItem('iwc.radioPanel.stepHz')`).catch(() => {}); await page.close(); }
 });
 
+// The pop-out shows both panes even with pseudo-dual off (B then says the
+// scope follows the selected VFO), so read the setting the page was given.
+const pseudoDualOn = page => page.eval(`[...document.scripts].some(s => /pseudoDual:\\s*true/.test(s.textContent))`);
+
 test('/RadioSpectrum: with X-WATCH off and the VFOs on different bands, only the heard VFO shows', async note => {
     const page = await open('/RadioSpectrum', { settleMs: 1500 });
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the spectrum hub handler' });
         const shown = () => page.eval(`[...document.querySelectorAll('.rp-spop-body [data-pane]')].filter(h => h.style.display !== 'none').map(h => h.dataset.pane).join()`);
+        if (!await pseudoDualOn(page)) { note('pseudo-dual is off in Settings'); return; }
         await page.eval(`[...document.querySelectorAll('.rp-spop-tab')].find(t => /both/i.test(t.textContent))?.click()`);
-        if (await shown() !== 'A,B') { note(`no Both view (${await shown()}): pseudo-dual is off in Settings`); return; }
+        expect(await shown() === 'A,B', `the Both view shows panes ${await shown()}`);
         await page.state('ActiveVfo', 0);
         await page.state('CrossBandWatch', { enabled: true, intervalSeconds: 15 });
         await page.state('BandA', '20m');
@@ -1259,9 +1295,10 @@ test('/RadioSpectrum: the watch pane shows its trace without the waterfall', asy
     const page = await open('/RadioSpectrum', { settleMs: 1500 });
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the spectrum hub handler' });
+        if (!await pseudoDualOn(page)) { note('pseudo-dual is off in Settings'); return; }
         await page.eval(`[...document.querySelectorAll('.rp-spop-tab')].find(t => /both/i.test(t.textContent))?.click()`);
         const shown = await page.eval(`[...document.querySelectorAll('.rp-spop-body [data-pane]')].filter(h => h.style.display !== 'none').map(h => h.dataset.pane).join()`);
-        if (shown !== 'A,B') { note(`no Both view (${shown}): pseudo-dual is off in Settings`); return; }
+        expect(shown === 'A,B', `the Both view shows panes ${shown}`);
         const bare = () => page.eval(`['A', 'B'].filter(v => document.querySelector('.rp-spop-body [data-pane="' + v + '"] .rp-pane')?.classList.contains('no-wf')).join()`);
         await page.state('ActiveVfo', 0);
         await page.state('BandA', '20m');
@@ -1283,9 +1320,10 @@ test('/RadioSpectrum: out of range with X-WATCH on says Waiting for data', async
     const page = await open('/RadioSpectrum', { settleMs: 1500 });
     try {
         await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the spectrum hub handler' });
+        if (!await pseudoDualOn(page)) { note('pseudo-dual is off in Settings'); return; }
         await page.eval(`[...document.querySelectorAll('.rp-spop-tab')].find(t => /both/i.test(t.textContent))?.click()`);
         const shown = await page.eval(`[...document.querySelectorAll('.rp-spop-body [data-pane]')].filter(h => h.style.display !== 'none').map(h => h.dataset.pane).join()`);
-        if (shown !== 'A,B') { note(`no Both view (${shown}): pseudo-dual is off in Settings`); return; }
+        expect(shown === 'A,B', `the Both view shows panes ${shown}`);
         const msg = () => page.eval(`document.querySelector('.rp-spop-body [data-pane="B"] .rp-spec-empty')?.textContent ?? 'none'`);
         await page.state('ActiveVfo', 0);
         await page.state('BandA', '20m');
