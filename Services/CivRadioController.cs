@@ -405,7 +405,8 @@ namespace Icom_Web_Control.Services
         {
             _load = load;
             _state = state;
-            _bus = new CivFrameGuard(bus, () => ModelId, logger, () => _chosenModel);
+            ChangeWatch = new RadioChangeWatch(logger);
+            _bus = new CivFrameGuard(bus, () => ModelId, logger, () => _chosenModel, ChangeWatch.NoteSent);
             _settings = settings;
             _hubContext = hubContext;
             _finder = finder;
@@ -417,6 +418,21 @@ namespace Icom_Web_Control.Services
             // pending transaction), so they arrive here rather than through the
             // request/reply path.
             _bus.UnsolicitedFrame += OnUnsolicitedFrame;
+            _state.PropertyChanged += OnRadioStateChanged;
+        }
+
+        /// <summary>Logs transmit, split and TX VFO changes, and whether IWC caused them (YWC #666).</summary>
+        internal RadioChangeWatch ChangeWatch { get; }
+
+        private void OnRadioStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (!_bus.IsOpen) return;
+            switch (e.PropertyName)
+            {
+                case nameof(RadioStateService.IsTransmitting): ChangeWatch.OnTransmitChanged(_state.IsTransmitting); break;
+                case nameof(RadioStateService.SplitMode): ChangeWatch.OnSplitChanged(_state.SplitMode != 0); break;
+                case nameof(RadioStateService.TxVfo): ChangeWatch.OnTxVfoChanged(_state.TxVfo); break;
+            }
         }
 
         public bool IsConnected => _bus.IsOpen;
@@ -996,6 +1012,7 @@ namespace Icom_Web_Control.Services
         /// </summary>
         private void OnUnsolicitedFrame(object? sender, CivFrame frame)
         {
+            ChangeWatch.NoteUnasked(frame);
             if (frame.Cmd != CivProtocol.CmdScope)
                 return;
             if (frame.Data.Length > 0 && frame.Data[0] == CivProtocol.SubScopeWaveform)
@@ -4038,6 +4055,8 @@ namespace Icom_Web_Control.Services
         {
             _state.IsConnected = connected;
             _state.RadioPowerOn = connected;
+            // The first reads after connecting aren't changes.
+            if (connected) ChangeWatch.Arm(); else ChangeWatch.Disarm();
 
             // Leave the frontend's "connecting…" overlay once we have a link, in
             // the same way the Phase 1 stub did.

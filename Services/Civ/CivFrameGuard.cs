@@ -23,6 +23,7 @@ namespace Icom_Web_Control.Services.Civ
         private readonly ILogger _logger;
         private readonly Func<string?> _chosenModel;
         private readonly HashSet<string> _logged = new();
+        private readonly Action<byte[]>? _onSend;
 
         /// <param name="chosenModel">
         /// The model chosen in Settings. A frame that transmits is refused when
@@ -30,8 +31,10 @@ namespace Icom_Web_Control.Services.Civ
         /// or, when IWC didn't recognise it, this one is: an IC-9700 whose CI-V
         /// address has been changed still can't be keyed.
         /// </param>
-        public CivFrameGuard(ICivClient inner, Func<string?> model, ILogger logger, Func<string?>? chosenModel = null)
+        /// <param name="onSend">Told of every frame that passes, for the radio change log.</param>
+        public CivFrameGuard(ICivClient inner, Func<string?> model, ILogger logger, Func<string?>? chosenModel = null, Action<byte[]>? onSend = null)
         {
+            _onSend = onSend;
             _inner = inner;
             _model = model;
             _logger = logger;
@@ -54,12 +57,18 @@ namespace Icom_Web_Control.Services.Civ
         public Task CloseAsync() => _inner.CloseAsync();
 
         public Task<CivFrame?> TransactAsync(byte[] frame, byte expectedCmd, int timeoutMs = 500, CancellationToken cancellationToken = default)
-            => Allowed(frame)
+            => Allowed(frame) && Sent(frame)
                 ? _inner.TransactAsync(frame, expectedCmd, timeoutMs, cancellationToken)
                 : Task.FromResult<CivFrame?>(null);
 
         public Task SendRawAsync(byte[] bytes, CancellationToken cancellationToken = default)
-            => Allowed(bytes) ? _inner.SendRawAsync(bytes, cancellationToken) : Task.CompletedTask;
+            => Allowed(bytes) && Sent(bytes) ? _inner.SendRawAsync(bytes, cancellationToken) : Task.CompletedTask;
+
+        private bool Sent(byte[] frame)
+        {
+            try { _onSend?.Invoke(frame); } catch { /* the log must never stop a frame */ }
+            return true;
+        }
 
         private bool Allowed(byte[] frame)
         {
