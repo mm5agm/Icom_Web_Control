@@ -66,14 +66,17 @@ namespace Icom_Web_Control.Services.Civ
         /// <summary>A frame from the radio that answered no request of IWC's.</summary>
         public void NoteUnasked(CivFrame frame)
         {
-            // Scope waveform frames stream all the time; they'd drown the rest.
-            if (frame.Cmd == CivProtocol.CmdScope && frame.Data.Length > 0 && frame.Data[0] == CivProtocol.SubScopeWaveform)
-                return;
-            string key = ReplyKey(frame.Body);
+            // Scope waveform frames stream all the time; they'd drown the rest,
+            // so they aren't counted, but they still bring the summary round.
+            bool scope = frame.Cmd == CivProtocol.CmdScope && frame.Data.Length > 0 && frame.Data[0] == CivProtocol.SubScopeWaveform;
             string? line;
             lock (_lock)
             {
-                _unasked[key] = _unasked.TryGetValue(key, out int n) ? n + 1 : 1;
+                if (!scope)
+                {
+                    string key = ReplyKey(frame.Body);
+                    _unasked[key] = _unasked.TryGetValue(key, out int n) ? n + 1 : 1;
+                }
                 line = TakeSummaryLocked(force: false);
             }
             if (line != null) _logger.LogInformation("{Line}", line);

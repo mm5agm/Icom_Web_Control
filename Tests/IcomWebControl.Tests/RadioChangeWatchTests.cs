@@ -112,4 +112,14 @@ public class RadioChangeWatchTests
         Assert.Contains("in the last 60 s: 00 x2, 01 x1, 1C00 x1.", line);
         Assert.DoesNotContain("27", line);
     }
+
+    [Fact]
+    public void Scope_frames_bring_the_summary_round()
+    {
+        var w = Armed();
+        w.NoteUnasked(Unasked(0x00, 0x00, 0x00, 0x07, 0x14, 0x00));
+        _now += RadioChangeWatch.SummaryEveryMs;
+        w.NoteUnasked(Unasked(0x27, 0x00, 0x00, 0x01));
+        Assert.Contains(": 00 x1.", Assert.Single(_log.Lines).Text);
+    }
 }
