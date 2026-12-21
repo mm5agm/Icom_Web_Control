@@ -12,6 +12,44 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre9 (2026-12-21)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre8 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**Memories: the same controls in every window**
+
+- The floating Memories panel gains **Save VFO-A**, **Save VFO-B** and **Save to Bank…**. Loading a bank now asks first.
+- The buttons are now called **Import (Replace)**, **Import (Add)**, **Export to Radio** and **Export to Radio (Add)**, in the panel and on the Memories page. Buttons the radio can't use are hidden.
+- The Memories window on the radio page gains a **RADIO** card with Import and Export. Each needs two presses.
+- A long message in the Memories panel now wraps onto its own line instead of being cut off.
+- Tried on an IC-7300MK2.
+
+**Export to Radio (Add) doesn't write a memory twice**
+
+- Export to Radio (Add) now reads the radio's channels first. A memory with the same frequency and mode as one the radio already has is not written again, and the message says how many were left out.
+- Before, pressing it twice filled empty channels with copies.
+- Tested on an IC-7300MK2: Import then Export to Radio (Add) wrote nothing and left out all 13 memories.
+
+**M.CLR: empty one of the radio's own memory channels**
+
+- A new **M.CLR** key among the radio panel's memory keys. Pick a used channel, then press again within 4 seconds to empty it. If the channel has changed on the radio since the list was shown, it is left alone.
+- The IC-7300's own memory screen closes too quickly to clear a channel from the front panel. This is for that.
+- Tested on an IC-7300MK2 by writing a spare channel and clearing it. The key on the panel itself has not been pressed on a real radio yet.
+
+**The log says when another program changes the radio**
+
+- When the radio goes into transmit, or split or the TX VFO changes, the log says whether IWC or a program connected through it sent a command that could have done it. If none did, it says another program sharing the port, or the radio's own controls, made the change.
+- Once a minute the log lists the messages from the radio that IWC didn't ask for.
+- Unit tests only. Not yet tried on a radio.
+
+**Smaller changes**
+
+- Application Setup: the Log4OM hint now says port 2237 multicast, which is where WSJT-X sends. It said 2236.
+- The manual says what the radio keeps in a memory channel, and what IWC keeps.
+- The bug report form asks which radio firmware you have, official or modified.
+
+---
+
 ### v1.7.2-pre8 (2026-12-18)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre7 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
