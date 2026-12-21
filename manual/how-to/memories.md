@@ -8,13 +8,20 @@ The **Mem** button in the toolbar (bold black text) opens a floating memory pane
 
 *On the IC-7100, IWC can read the radio's own memory channels (495 channels in 5 banks, though not its scan edges or call channels) but can't write them yet ([I have an IC-7100: what works, and what should I avoid?](../reference/radios.md#i-have-an-ic-7100-what-works-and-what-should-i-avoid)).*
 
-![Floating memory panel with the Banks dropdown open — tile grid on the left, banks list on the right, plus the four Load-from-Rig / Save-to-Rig action buttons across the top](../pictures/Memories_Floating_Panel.png)
+![Floating memory panel with the Banks dropdown open — tile grid on the left, banks list on the right, plus the Import and Export buttons across the top](../pictures/Memories_Floating_Panel.png)
 
 The panel is non-modal — it stays open while you use the rest of the app. Drag the title bar to reposition it anywhere on screen. Its position is remembered between sessions. Press **Esc** to close it.
 
-**The toolbar at the top of the floating panel** carries the four rig-transfer actions and the Banks dropdown:
+**The toolbar at the top of the floating panel** carries:
 
-![Floating memory panel toolbar — Load from Rig (Replace all / Add new), Save to Rig (Replace all / Add new), and Banks dropdown](../pictures/Memories_Banks_Bar.png)
+- **Import (Replace)**, **Import (Add)**, **Export to Radio** and **Export to Radio (Add)**: the same as the buttons on the Memories page. Buttons your radio can't use are hidden; the IC-7100, for example, has no Export.
+- **Save VFO-A** and **Save VFO-B**: save that VFO as a new memory.
+- **Save to Bank…**: saves the memories you have now as a bank. Type a name; if a bank already has that name you are asked before it is replaced.
+- The **Banks** dropdown.
+
+The messages after an Import or Export appear at the right of the toolbar, and wrap onto a second line when they are long.
+
+![Floating memory panel toolbar — Import, Export to Radio, Save VFO, Save to Bank and the Banks dropdown](../pictures/Memories_Banks_Bar.png)
 
 **Right-click any tile** to get a context menu with **Recall**, **Rename**, **Change Mode** and **Delete** — quick edits without having to open the full editor:
 
@@ -24,7 +31,9 @@ The panel is non-modal — it stays open while you use the rest of the app. Drag
 
 ![The Save to Mem button on a VFO panel, sitting next to the Segment dropdown](../pictures/Memories_Save_To_Mem_Button.png)
 
-**Banks dropdown** — a **Banks** dropdown sits in the floating panel's toolbar alongside the Save to Rig buttons. The first entry is always **📥 IWC Starter Bank (built-in)** — the bundled set of common watering-hole memories shipped with the app ([Memory Banks](#memory-banks)). Below that, any banks you've saved yourself appear ([Exporting to the Radio](#exporting-to-the-radio)). Select any entry to switch — the memory list is replaced with that bank's contents and the tiles refresh automatically. The dropdown resets to its placeholder after loading.
+**Banks dropdown** — a **Banks** dropdown sits in the floating panel's toolbar alongside the Import and Export buttons. The first entry is always **📥 IWC Starter Bank (built-in)** — the bundled set of common watering-hole memories shipped with the app ([Memory Banks](#memory-banks)). Below that, any banks you've saved yourself appear ([Exporting to the Radio](#exporting-to-the-radio)). Select any entry and you are asked first, because loading a bank replaces the memories you have now with the bank's. Say yes and the tiles refresh. The dropdown resets to its placeholder after loading.
+
+**Same controls everywhere.** The Memories window on the Radio page (`/radio`) has the same controls: Import and Export to the radio (the **RADIO** card; each button needs two presses, the second one marked **SURE?**), saving each VFO, Save to Bank and loading a bank. The RTTY Contest page's **MEM** key only tunes to a memory and opens the editor.
 
 For full memory management — editing labels and frequencies, reordering, importing from and exporting to the radio, and memory banks — see [Use radio memories](#).
 

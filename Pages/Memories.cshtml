@@ -97,6 +97,11 @@
                         title="Write app memories to radio channels 001 onwards">
                     <i class="bi bi-cloud-upload" aria-hidden="true"></i> Export to Radio
                 </button>
+                <button type="button" class="btn btn-sm btn-outline-warning" id="exportAddBtn"
+                        onclick="exportToRadio('add')"
+                        title="Write app memories into the radio's empty channels only">
+                    <i class="bi bi-cloud-upload" aria-hidden="true"></i> Export to Radio (Add)
+                </button>
                 <span id="radioProgress" class="text-muted small ms-2" style="display:none;">
                     <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                     <span id="radioProgressText">Working…</span>
@@ -719,13 +724,13 @@
         });
     })();
 
-    const _allBtns = () => ['importReplaceBtn','importMergeBtn','exportBtn']
+    const _allBtns = () => ['importReplaceBtn','importMergeBtn','exportBtn','exportAddBtn']
         .map(id => document.getElementById(id));
 
     async function importFromRadio(mode) {
         const msg = mode === 'replace'
-            ? 'Load from Rig (Replace all):\n\nThis will replace ALL app memories with channels read from the radio. Your current app memories will be lost.\n\nContinue?'
-            : 'Load from Rig (Add new):\n\nThis will add radio channels to your existing app memories. Nothing will be deleted.\n\nContinue?';
+            ? 'Import (Replace):\n\nThis will replace ALL app memories with channels read from the radio. Your current app memories will be lost.\n\nContinue?'
+            : 'Import (Add):\n\nThis will add radio channels to your existing app memories. Nothing will be deleted.\n\nContinue?';
         if (!await pageConfirm(msg)) return;
 
         const btns = _allBtns();
@@ -749,7 +754,7 @@
                     statusEl.textContent = `⚠ ${data.warning}`;
                 } else {
                     statusEl.className = 'alert alert-success';
-                    statusEl.innerHTML = `✓ Loaded ${data.imported} from rig.` + _reloadLink();
+                    statusEl.innerHTML = `✓ Loaded ${data.imported} from the radio.` + _reloadLink();
                 }
             } else {
                 statusEl.className = 'alert alert-danger';
@@ -765,10 +770,15 @@
         }
     }
 
-    async function exportToRadio() {
+    async function exportToRadio(how) {
         const count = document.querySelectorAll('#memoriesTable tbody tr').length;
-        if (!await pageConfirm(
-            `Save to Rig (Replace all):\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio, replacing ALL existing radio channels.\n\nAny memories on the rig that are not in the app will be lost.\n\nContinue?`))
+        const add = how === 'add';
+        if (add) {
+            if (!await pageConfirm(
+                `Export to Radio (Add):\n\nThis writes ${count} app ${count === 1 ? 'memory' : 'memories'} into the radio's empty channels only. Channels that already hold something are left as they are.\n\nContinue?`))
+                return;
+        } else if (!await pageConfirm(
+            `Export to Radio:\n\nThis will write ${count} app ${count === 1 ? 'memory' : 'memories'} to the radio, replacing ALL existing radio channels.\n\nAny memories on the radio that are not in the app will be lost.\n\nContinue?`))
             return;
 
         const btns = _allBtns();
@@ -780,11 +790,11 @@
         statusEl.classList.remove('d-none');
 
         try {
-            const resp = await fetch('/api/memory/export-radio', { method: 'POST' });
+            const resp = await fetch(add ? '/api/memory/export-radio-add' : '/api/memory/export-radio', { method: 'POST' });
             if (resp.ok) {
                 const data = await resp.json();
                 statusEl.className = 'alert alert-success';
-                statusEl.textContent = `✓ Saved ${data.written} to rig.`;
+                statusEl.textContent = `✓ Saved ${data.written} to the radio.`;
             } else {
                 statusEl.className = 'alert alert-danger';
                 statusEl.textContent = resp.status === 409

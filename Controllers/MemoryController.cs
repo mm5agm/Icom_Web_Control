@@ -70,6 +70,21 @@ namespace Icom_Web_Control.Controllers
         [HttpGet]
         public IActionResult GetAll() => Ok(_memoryService.GetAll());
 
+        // What the connected radio's memories can do, so every memory window
+        // hides the Import/Export buttons it can't use.
+        [HttpGet("radio-support")]
+        public async Task<IActionResult> RadioSupport()
+        {
+            var model = (await _settingsService.GetSettingsAsync()).RadioModel;
+            return Ok(new
+            {
+                canImport = !NoRadioMemories,
+                canExport = !NoRadioMemories && !NoMemoryWrites,
+                lastChannel = RadioChannelCount,
+                dual = RadioCapabilities.IsDualReceiver(model),
+            });
+        }
+
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] AppMemory memory)
         {
