@@ -303,21 +303,53 @@ namespace Icom_Web_Control.Controllers
             if (!_radio.IsConnected)
                 return StatusCode(503, new { error = "Radio is not connected." });
 
-            // Add into the radio's empty channels only, leaving programmed ones
-            // untouched. Walk the channels, filling blanks from the app list.
-            var memories = _memoryService.GetAll().Where(m => m.FrequencyHz > 0).ToList();
-            int written = 0, next = 0;
-            for (int ch = 1; ch <= RadioChannelCount && next < memories.Count; ch++)
+            // Read every channel first: which are empty, and what the others
+            // hold. A memory the radio already has (same frequency and mode) is
+            // not written again, so Import followed by Export (Add) no longer
+            // copies every channel a second time. The rest go into the empty
+            // channels, lowest first, in list order.
+            var empty = new List<int>();
+            var onRadio = new List<(long, string)>();
+            int misses = 0;
+            for (int ch = 1; ch <= RadioChannelCount; ch++)
             {
                 var existing = await _radio.ReadMemoryChannelAsync(ch, CancellationToken.None);
-                if (existing == null || !existing.IsEmpty) continue;   // skip misses and occupied channels
-                if (await _radio.WriteMemoryChannelAsync(ToRadioChannel(memories[next], ch), CancellationToken.None))
-                    written++;
-                next++;
+                if (existing == null)
+                {
+                    // A radio that never answers isn't worth waiting out, channel by channel.
+                    if (++misses == ch && ch >= 5)
+                        return StatusCode(504, new { error = "The radio did not respond to memory reads." });
+                    continue;   // unknown: neither written to nor compared
+                }
+                if (existing.IsEmpty || existing.FrequencyHz <= 0) empty.Add(ch);
+                else onRadio.Add((existing.FrequencyHz, existing.Mode ?? ""));
             }
 
-            _logger.LogInformation("Added {Written} memories into the radio's empty channels", written);
-            return Ok(new { written });
+            var (toWrite, skipped) = SkipAlreadyOnRadio(_memoryService.GetAll().Where(m => m.FrequencyHz > 0).ToList(), onRadio);
+            int written = 0, placed = Math.Min(toWrite.Count, empty.Count);
+            for (int i = 0; i < placed; i++)
+                if (await _radio.WriteMemoryChannelAsync(ToRadioChannel(toWrite[i], empty[i]), CancellationToken.None))
+                    written++;
+            int noRoom = toWrite.Count - placed;
+
+            _logger.LogInformation("Added {Written} memories into the radio's empty channels; {Skipped} already on the radio, {NoRoom} had no room, {Misses} channels unread",
+                written, skipped, noRoom, misses);
+            return Ok(new { written, skipped, noRoom });
+        }
+
+        /// <summary>
+        /// The app memories Export (Add) writes: those the radio doesn't
+        /// already hold with the same frequency and mode. Modes are compared
+        /// as the names IWC reads and writes (LSB, DATA-L ...), ignoring case;
+        /// a memory with no mode is written as USB, so it is compared as USB.
+        /// </summary>
+        internal static (List<AppMemory> ToWrite, int Skipped) SkipAlreadyOnRadio(
+            IReadOnlyList<AppMemory> memories, IEnumerable<(long FrequencyHz, string Mode)> onRadio)
+        {
+            var have = new HashSet<(long, string)>(onRadio.Select(o => (o.FrequencyHz, o.Mode.Trim().ToUpperInvariant())));
+            var toWrite = memories.Where(m => !have.Contains((m.FrequencyHz,
+                (string.IsNullOrWhiteSpace(m.Mode) ? "USB" : m.Mode).Trim().ToUpperInvariant()))).ToList();
+            return (toWrite, memories.Count - toWrite.Count);
         }
 
         // ── The radio's own channels, one at a time (Radio panel M▸VFO / VFO▸M) ─
@@ -427,6 +459,36 @@ namespace Icom_Web_Control.Controllers
 
             _logger.LogInformation("VFO-{Vfo} to radio channel {Ch}: {Freq} Hz {Mode} FIL{Fil}", isA ? "A" : "B", ch, hz, mode, fil);
             return Ok(new { channel = ch, frequencyHz = hz, mode, name = nowEmpty ? "" : now.Name.Trim() });
+        }
+
+        /// <summary>
+        /// Empties one of the radio's own channels (Radio panel M.CLR). The
+        /// IC-7300's memory screen closes before a channel can be cleared at
+        /// the front panel. As with VFO▸M, the channel is read again first and
+        /// left alone if it no longer holds what the list showed.
+        /// </summary>
+        [HttpPost("radio-channel/{ch:int}/clear")]
+        public async Task<IActionResult> ClearRadioChannel(int ch, [FromBody] ChannelSeen? seen)
+        {
+            if (NoRadioMemories) return Conflict(new { error = NoRadioMemoriesText });
+            if (NoMemoryWrites) return Conflict(new { error = NoMemoryWritesText });
+            if (ch < 1 || ch > RadioChannelCount) return BadRequest(new { error = "No such channel." });
+            if (seen == null) return BadRequest(new { error = "Say what the channel held when it was chosen." });
+            if (seen.IsEmpty) return BadRequest(new { error = $"Channel {ch} is already empty." });
+            if (!_radio.IsConnected)
+                return StatusCode(503, new { error = "Radio is not connected." });
+
+            var now = await _radio.ReadMemoryChannelAsync(ch, CancellationToken.None);
+            if (now == null) return StatusCode(504, new { error = "The radio did not answer the memory read." });
+            bool nowEmpty = now.IsEmpty || now.FrequencyHz <= 0;
+            if (nowEmpty || now.FrequencyHz != seen.FrequencyHz || !string.Equals(now.Mode, seen.Mode, StringComparison.Ordinal))
+                return Conflict(new { error = $"Channel {ch} changed on the radio. Open the list again." });
+
+            if (!await _radio.ClearMemoryChannelAsync(ch, CancellationToken.None))
+                return StatusCode(504, new { error = "The radio did not accept the clear." });
+
+            _logger.LogInformation("Cleared radio channel {Ch} (was {Freq} Hz {Mode} \"{Name}\")", ch, now.FrequencyHz, now.Mode, now.Name?.Trim());
+            return Ok(new { channel = ch });
         }
 
         /// <summary>Map an app memory onto a radio channel (label→name capped at 16, split off, TX mirrors RX).</summary>

@@ -127,7 +127,7 @@ If a record has no frequency it's skipped silently — most loggers always inclu
 | Button | What it does |
 |--------|-------------|
 | **Export to Radio** | Writes your app memories to the radio starting at channel 001, overwriting ALL existing radio channels. |
-| **Export to Radio (Add)** | Scans the radio for empty channels and writes your app memories into those slots only. Existing radio channels are not touched. |
+| **Export to Radio (Add)** | Scans the radio for empty channels and writes your app memories into those slots only. Existing radio channels are not touched. A memory the radio already has, with the same frequency and mode, is not written again, so Import followed by Export to Radio (Add) doesn't make a second copy of every channel. The message after the export says how many were left out. |
 
 > **Warning:** Export to Radio (Replace) overwrites all 99 radio memory channels. Make sure you have imported or backed up anything you want to keep first.
 
