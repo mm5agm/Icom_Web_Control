@@ -2,6 +2,46 @@
 
 The app maintains its own list of memory channels, independent of the radio's built-in memories. You can store as many channels as you like, organised with labels, and recall any of them at a click from the floating Mem panel (see [Memory Panel](#memory-panel)).
 
+## What the radio keeps, and what IWC keeps
+
+**A memory saved in the radio holds only part of your setup. A memory saved in IWC holds much more.** This matters when you choose where to save, and when you export to the radio: everything in the second list below stays on your PC and never reaches the radio.
+
+**The radio's own memory channel** holds:
+
+| Kept in the radio | Notes |
+|---|---|
+| Frequency | |
+| Mode | Including the DATA setting |
+| Filter | FIL1, FIL2 or FIL3 - the filter number, not a width |
+| Split, with its transmit frequency and mode | |
+| Tone settings | Repeater tone and tone squelch, for FM |
+| Name | |
+
+**Export to Radio writes only part of that:** the name (from the label), the frequency and the mode. It always writes FIL1, split off and tone off.
+
+**An IWC memory** - saved with **Save to Mem**, the Memories editor or a memory bank - holds:
+
+| Kept in IWC | |
+|---|---|
+| Label | Up to 12 characters, shown on the tile |
+| Frequency and mode | |
+| Clarifier offset, and RX and TX clarifier on or off | The radio's memory channels have no room for these |
+| IF Width | The filter width itself |
+| Noise blanker | On or off, and its level |
+| Noise reduction | Off, NR1 or NR2 |
+| AGC | Off, Fast, Mid, Slow or Auto |
+| Transmit power | In watts |
+| Notes | Free text, up to 100 characters |
+| Its place in the list | The order of the tiles, and the order Export uses |
+
+Clicking an IWC memory sets the radio to all of these that you have filled in, and leaves the rest as they are ([Memories Editor](#memories-editor)). Memory banks keep every field too ([Memory Banks](#memory-banks)).
+
+So:
+
+- **Export to Radio** sends only the label, frequency and mode. The clarifier, IF width, NB, NR, AGC, power and notes stay in IWC.
+- **Import from the radio** brings in the name, frequency and mode. The other fields of an imported memory are empty until you fill them in, or until you save the same frequency again with **Save to Mem**.
+- To keep a full setup - "20 m FT8, 2.4 kHz filter, NR2, AGC Slow, 25 W" - save it in IWC, not in the radio.
+
 ## Memory Panel
 
 The **Mem** button in the toolbar (bold black text) opens a floating memory panel showing all your saved memory channels as clickable tiles. Each tile shows the label, frequency, and mode. **Click a tile to QSY VFO A to that frequency** — and any of the memory's saved advanced settings (mode, AGC, NB, NR, power, IF Width) are sent to the radio at the same time. Fields that aren't set in the memory are left as-is on the radio.
@@ -59,7 +99,7 @@ The editor shows all your saved memories in a table. For each memory you can edi
 
 **Each advanced field is applied on recall only if you have set a value.** Leave any field blank and the radio's current value for that setting is left alone. This means you can save a memory that only changes frequency and mode (the simple use case), or one that fully configures the radio (e.g. "20m FT8" with IF Width 2.4 kHz, NR2, 50 W, AGC Auto).
 
-> **Important:** Advanced fields are **app-side only**. They are stored in `memories.json` on your PC. The radio's own memory channels (used by the Import/Export buttons) hold only a channel name, frequency and mode, so **Export to Radio** writes just the label, frequency and mode of each memory; the advanced fields stay in the app.
+> **Important:** Advanced fields are **app-side only**. They are stored in `memories.json` on your PC. The radio's own memory channels (used by the Import/Export buttons) have no room for them, so **Export to Radio** writes just the label, frequency and mode of each memory; the advanced fields stay in the app. See [What the radio keeps, and what IWC keeps](#what-the-radio-keeps-and-what-iwc-keeps).
 
 Click **Save** to save all changes. Click **Add Memory** to append a blank row. Click the **trash** icon on any row to delete that memory.
 
