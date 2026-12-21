@@ -189,6 +189,7 @@ export function startIcomRadioPanel(root, cfg) {
             // is on, so each key lists them and the operator picks.
             { id: 'mtovfo', label: 'M▸VFO', title: "Pick one of the radio's own memory channels and tune the selected VFO to it" },
             { id: 'vfotom', label: 'VFO▸M', title: "Pick one of the radio's own memory channels, then press again to write the selected VFO over it (not IWC's Memories)" },
+            { id: 'mclr', label: 'M.CLR', title: "Pick one of the radio's own memory channels, then press again to empty it (not IWC's Memories)" },
         ],
         // CLR zeroes the offset and leaves RIT / ΔTX as they are.
         clarKeys: [
@@ -601,6 +602,43 @@ export function startIcomRadioPanel(root, cfg) {
         panel.openKeyList('vfotom', items, 'mem');
     }
 
+    // M.CLR empties one of the radio's channels, two presses like VFO▸M.
+    // The IC-7300's memory screen closes too fast to clear one there.
+    let memClrArm = null;
+    function memClrDisarm() {
+        memClrArm = null;
+        memKeySays('mclr', '');
+    }
+    async function memoryClear() {
+        if (cfg.canWriteMemories === false) return memKeySays('mclr', 'NOT YET');
+        if (memClrArm) {
+            const c = memClrArm;
+            memClrDisarm();
+            const res = await post(`/api/memory/radio-channel/${c.channel}/clear`,
+                { isEmpty: false, frequencyHz: c.frequencyHz, mode: c.mode });
+            return memKeySays('mclr', res?.ok ? 'CLEARED ' + chName(c.channel) : res?.status === 409 ? 'CHANGED' : 'FAILED');
+        }
+        if (closeIfListed('mclr')) return;
+        const list = await radioChannels('mclr');
+        if (!list) return;
+        const used = list.filter(c => !c.isEmpty);
+        const items = [{ group: 'EMPTY A RADIO CHANNEL' }];
+        for (const c of used) {
+            items.push({
+                label: chLine(c),
+                title: `Choose ${chName(c.channel)} - press M.CLR again to empty it`,
+                run: () => {
+                    memClrArm = c;
+                    clearTimeout(memSays.mclr);
+                    panel.setKey('mclr', { on: true, sub: chName(c.channel) + '?' }, 'mem');
+                    memSays.mclr = setTimeout(memClrDisarm, 4000);
+                },
+            });
+        }
+        if (!used.length) items.push({ group: list.length ? 'NO CHANNELS PROGRAMMED ON THE RADIO' : 'THE RADIO DID NOT ANSWER' });
+        panel.openKeyList('mclr', items, 'mem');
+    }
+
     function act(kind, id, vfo, dir) {
         if (kind === 'entry') return win.entry(id);
         // The digit wheel, the dial and the spectrum panes tune either VFO.
@@ -706,6 +744,7 @@ export function startIcomRadioPanel(root, cfg) {
                     return post(`/api/memory/save-vfo/${rx}`, { label: '' }).then(res => mstoreSays(res?.ok ? 'SAVED' : 'FAILED'));
                 if (id === 'mtovfo') return memoryToVfo(rx);
                 if (id === 'vfotom') return vfoToMemory(rx);
+                if (id === 'mclr') return memoryClear();
         }
     }
 
