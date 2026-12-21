@@ -15,7 +15,7 @@ on:
 jobs:
   build-macos:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     permissions:
       contents: write
     strategy:

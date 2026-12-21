@@ -221,7 +221,7 @@ jobs:
   # macos-release-assets.yml adds the DMGs to a release made before that.
   build-macos:
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     permissions:
       contents: write
     strategy:
