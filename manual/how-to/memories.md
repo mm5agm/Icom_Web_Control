@@ -55,6 +55,7 @@ The panel is non-modal — it stays open while you use the rest of the app. Drag
 **The toolbar at the top of the floating panel** carries:
 
 - **Import (Replace)**, **Import (Add)**, **Export to Radio** and **Export to Radio (Add)**: the same as the buttons on the Memories page. Buttons your radio can't use are hidden; the IC-7100, for example, has no Export.
+- **Scan**: tunes to each memory in your list and stops on the first with a signal; press it again (**Stop scan**) to stop. The list beside it sets the stop level. See [Scanning Your Memories](#scanning-your-memories).
 - **Save VFO-A** and **Save VFO-B**: save that VFO as a new memory.
 - **Save to Bank…**: saves the memories you have now as a bank. Type a name; if a bank already has that name you are asked before it is replaced.
 - The **Banks** dropdown.
@@ -172,6 +173,17 @@ If a record has no frequency it's skipped silently — most loggers always inclu
 > **Warning:** Export to Radio (Replace) overwrites all 99 radio memory channels. Make sure you have imported or backed up anything you want to keep first.
 
 The radio has only 99 channels and the app can hold more, so if your list is longer than the radio, **Export to Radio** writes the first 99 in list order and stops. To choose which 99 go, put them at the top of the list first - sort by a column heading or use the row buttons ([Memories Editor](#memories-editor)) - and press **Save** before you export.
+
+## Scanning Your Memories
+
+**Scan** (on the Memories page and the Memory Panel toolbar) and **SCAN** (in the Memories window of the new radio panel) scan your memory list in IWC. IWC tunes the radio to each memory in turn, listens for about a second, and stops on the first memory with a signal. Press the button again (**Stop scan** or **STOP SCAN**) to stop. Scanning only receives; it never transmits.
+
+- **The stop level.** The list beside the button sets how strong a signal must be to stop the scan, from **S1** to **S9+20**. IWC reads the S-meter, so the radio's squelch doesn't matter. Set it above the band noise: if the scan stops on noise, choose a higher level. Your [S-meter calibration](calibrate-meters.md#calibrating-the-s-meter-receive) is used, so the level matches the meter you see.
+- **One loud reading isn't enough.** The signal has to reach the level on two readings in a row, so a burst of static doesn't stop the scan.
+- **Frequency and mode only.** Each step sets the frequency and the mode on the VFO you're using, as clicking a memory does.
+- **To carry on**, press **Scan** again. The scan starts from the memory after the one where it stopped.
+- **The scan stops by itself** if the radio transmits, if you tune the radio away from the memory, or if the radio disconnects. The message under the buttons says why it stopped.
+- The scan uses your list in IWC, not the memory channels on the radio, and you need at least two memories with a frequency.
 
 ## Memory Banks
 

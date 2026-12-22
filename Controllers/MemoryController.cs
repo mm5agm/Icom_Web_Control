@@ -35,6 +35,7 @@ namespace Icom_Web_Control.Controllers
         private readonly IWebHostEnvironment _env;
         private readonly MemoryBankService _bankService;
         private readonly IRadioController _radio;
+        private readonly MemoryListScanner _scanner;
 
         // A 7300's record written to another radio's layout would corrupt the channel.
         private const string NoMemoryWritesText =
@@ -54,7 +55,8 @@ namespace Icom_Web_Control.Controllers
             ILogger<MemoryController> logger,
             IWebHostEnvironment env,
             MemoryBankService bankService,
-            IRadioController radio)
+            IRadioController radio,
+            MemoryListScanner scanner)
         {
             _memoryService = memoryService;
             _settingsService = settingsService;
@@ -63,6 +65,7 @@ namespace Icom_Web_Control.Controllers
             _env = env;
             _bankService = bankService;
             _radio = radio;
+            _scanner = scanner;
         }
 
         // ── CRUD ─────────────────────────────────────────────────────────────
@@ -82,7 +85,52 @@ namespace Icom_Web_Control.Controllers
                 canExport = !NoRadioMemories && !NoMemoryWrites,
                 lastChannel = RadioChannelCount,
                 dual = RadioCapabilities.IsDualReceiver(model),
+                canScan = true,
+                scanning = _scanner.Status.Scanning,
             });
+        }
+
+        // ── List scan ───────────────────────────────────────────────────────
+        // Scans IWC's own memory list (MemoryListScanner, in the core): tunes
+        // to each memory in turn and stops on a signal, measured on the
+        // S-meter, so the radio's squelch and scan commands don't matter.
+        public class ScanRequest
+        {
+            public string Action { get; set; } = "";   // "start" or "stop"
+            /// <summary>Raw S-meter value to stop at; the page works it out
+            /// from the operator's S-level and their meter calibration.</summary>
+            public int ThresholdRaw { get; set; }
+        }
+
+        [HttpGet("scan")]
+        public IActionResult ScanStatus() => Ok(ScanStatusBody());
+
+        private object ScanStatusBody()
+        {
+            var st = _scanner.Status;
+            return new
+            {
+                scanning = st.Scanning,
+                stoppedBy = st.StoppedBy.ToString().ToLowerInvariant(),
+                memoryId = st.MemoryId,
+                label = st.Label,
+                frequencyHz = st.FrequencyHz,
+            };
+        }
+
+        [HttpPost("scan")]
+        public IActionResult Scan([FromBody] ScanRequest request)
+        {
+            bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
+            if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { error = "action must be 'start' or 'stop'" });
+            if (!start)
+            {
+                _scanner.Stop();
+                return Ok(ScanStatusBody());
+            }
+            var why = _scanner.Start(request!.ThresholdRaw);
+            return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
         }
 
         [HttpPost]
