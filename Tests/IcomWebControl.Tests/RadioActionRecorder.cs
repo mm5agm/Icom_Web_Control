@@ -106,6 +106,7 @@ internal static class RadioActionRecorder
         if (t == typeof(double)) return 7.5;
         if (t == typeof(string)) return p.Name == "message" ? "CQ" : "USB";
         if (t == typeof(RadioVfo)) return RadioVfo.A;
+        if (t == typeof(RadioScanAction)) return RadioScanAction.Memory;   // 0E 22: a scan never transmits
         if (t == typeof(byte[])) return new byte[] { 0x01 };
         if (t == typeof(IReadOnlyList<byte>)) return new byte[] { 0x03 };
         if (t == typeof(RadioMemoryChannel))
