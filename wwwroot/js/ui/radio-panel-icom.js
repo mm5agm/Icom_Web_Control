@@ -190,6 +190,9 @@ export function startIcomRadioPanel(root, cfg) {
             { id: 'mtovfo', label: 'M▸VFO', title: "Pick one of the radio's own memory channels and tune the selected VFO to it" },
             { id: 'vfotom', label: 'VFO▸M', title: "Pick one of the radio's own memory channels, then press again to write the selected VFO over it (not IWC's Memories)" },
             { id: 'mclr', label: 'M.CLR', title: "Pick one of the radio's own memory channels, then press again to empty it (not IWC's Memories)" },
+            // Like turning the radio's M-CH knob, but the VFO tunes and the radio stays in VFO mode (IWC D#318).
+            { id: 'mchdn', label: '\u25C2M.CH', title: "Tune the selected VFO to the radio's previous programmed memory channel (empty ones are skipped)" },
+            { id: 'mchup', label: 'M.CH\u25B8', title: "Tune the selected VFO to the radio's next programmed memory channel (empty ones are skipped)" },
         ],
         // CLR zeroes the offset and leaves RIT / ΔTX as they are.
         clarKeys: [
@@ -560,11 +563,44 @@ export function startIcomRadioPanel(root, cfg) {
                 label: chLine(c),
                 title: `Tune ${who(rx)} to ${chName(c.channel)}`,
                 run: () => post(`/api/memory/radio-channel/${c.channel}/to-vfo/${rx}`)
-                    .then(res => memKeySays('mtovfo', res?.ok ? chName(c.channel) : 'FAILED')),
+                    .then(res => {
+                        if (res?.ok) { chAt = c.channel; memKeySays('mchup', ''); memKeySays('mchdn', ''); }
+                        memKeySays('mtovfo', res?.ok ? chName(c.channel) : 'FAILED');
+                    }),
             });
         }
         if (!used.length) items.push({ group: 'NO CHANNELS PROGRAMMED ON THE RADIO' });
         panel.openKeyList('mtovfo', items, 'mem');
+    }
+
+    // ◂M.CH / M.CH▸ step the selected VFO through the radio's programmed
+    // channels, skipping empty ones, and wrap at the ends (Toine, IWC D#318).
+    // The list is read on the first press and kept; VFO▸M and M.CLR drop it,
+    // as does a channel that turns out to be empty. Each step tunes the VFO
+    // as M▸VFO does, so the radio stays in VFO mode.
+    let chCache = null, chAt = 0, chStepping = false;
+    async function memoryStep(rx, dir) {
+        const id = dir > 0 ? 'mchup' : 'mchdn', other = dir > 0 ? 'mchdn' : 'mchup';
+        if (chStepping || memReading) return;
+        chStepping = true;
+        try {
+            if (!chCache) {
+                const list = await radioChannels(id);
+                if (!list) return;
+                chCache = list.filter(c => !c.isEmpty);
+            }
+            if (!chCache.length) return memKeySays(id, 'NONE');
+            const c = dir > 0
+                ? (chCache.find(x => x.channel > chAt) ?? chCache[0])
+                : ([...chCache].reverse().find(x => x.channel < chAt) ?? chCache[chCache.length - 1]);
+            const res = await post(`/api/memory/radio-channel/${c.channel}/to-vfo/${rx}`);
+            memKeySays(other, '');
+            if (res?.ok) { chAt = c.channel; return memKeySays(id, chName(c.channel), true, 0); }
+            if (res?.status === 409) chCache = null;   // emptied on the radio since the list was read
+            memKeySays(id, res?.status === 409 ? 'CHANGED' : 'FAILED');
+        } finally {
+            chStepping = false;
+        }
     }
 
     let vfoToMemArm = null;
@@ -579,6 +615,7 @@ export function startIcomRadioPanel(root, cfg) {
             vfoToMemDisarm();
             const res = await post(`/api/memory/radio-channel/${c.channel}/from-vfo/${armedRx}`,
                 { isEmpty: !!c.isEmpty, frequencyHz: c.frequencyHz, mode: c.mode });
+            if (res?.ok) chCache = null;
             return memKeySays('vfotom', res?.ok ? 'WROTE ' + chName(c.channel) : res?.status === 409 ? 'CHANGED' : 'FAILED');
         }
         if (closeIfListed('vfotom')) return;
@@ -616,6 +653,7 @@ export function startIcomRadioPanel(root, cfg) {
             memClrDisarm();
             const res = await post(`/api/memory/radio-channel/${c.channel}/clear`,
                 { isEmpty: false, frequencyHz: c.frequencyHz, mode: c.mode });
+            if (res?.ok) chCache = null;
             return memKeySays('mclr', res?.ok ? 'CLEARED ' + chName(c.channel) : res?.status === 409 ? 'CHANGED' : 'FAILED');
         }
         if (closeIfListed('mclr')) return;
@@ -745,6 +783,8 @@ export function startIcomRadioPanel(root, cfg) {
                 if (id === 'mtovfo') return memoryToVfo(rx);
                 if (id === 'vfotom') return vfoToMemory(rx);
                 if (id === 'mclr') return memoryClear();
+                if (id === 'mchup') return memoryStep(rx, 1);
+                if (id === 'mchdn') return memoryStep(rx, -1);
         }
     }
 
