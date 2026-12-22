@@ -88,6 +88,7 @@ namespace Icom_Web_Control.Pages
         public int AntiVoxGain { get; set; } = 50;
         public int CwSpeed { get; set; } = 20;
         public string CwBreakIn { get; set; } = "0";
+        public int CwWeight { get; set; }
         public int CwBreakInDelay { get; set; } = 200;
         public int CwPitch { get; set; } = 30;
         public List<string> CwMessages { get; set; } = new() { "CQ CQ DE {CALL}", "TU 73", "QRZ?", "UR 5NN", "DE {CALL}" };
@@ -249,6 +250,7 @@ namespace Icom_Web_Control.Pages
             AntiVoxGain = _radioStateService.AntiVoxGain;
             CwSpeed = _radioStateService.CwSpeed;
             CwBreakIn = _radioStateService.CwBreakIn;
+            CwWeight = _radioStateService.CwWeight;
             CwBreakInDelay = _radioStateService.CwBreakInDelay;
             CwPitch = _radioStateService.CwPitch;
             CwMessages = settings.CwMessages;

@@ -1818,6 +1818,16 @@
                    onchange="setCwBreakInDelay(this.value)"
                    aria-label="CW break-in delay" title="Semi break-in delay in dots (2.0–13.0)">
         </div>
+        @* Shown by the CW Send panel once the radio says it has a Dot/Dash Ratio item. *@
+        <div id="cwWeightRow" class="d-flex align-items-center gap-2" style="display:none !important">
+            @{ int cwWeightShown = Model.CwWeight == 0 ? 30 : Model.CwWeight; }
+            <label class="mb-0 text-nowrap" style="min-width:100px;" for="cwWeightSlider">Ratio: 1:1:<span id="cwWeightValue">@((cwWeightShown / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))</span></label>
+            <input type="range" id="cwWeightSlider" min="28" max="45" step="1" value="@cwWeightShown"
+                   style="flex:1; height:18px;"
+                   oninput="document.getElementById('cwWeightValue').textContent = (this.value / 10).toFixed(1)"
+                   onchange="window.cwSendPanel?.setWeightFromControl?.(this.value)"
+                   aria-label="CW dot to dash ratio" title="The radio's Dot/Dash Ratio (CW-KEY SET): 1:1:2.8 to 1:1:4.5, 1:1:3.0 is textbook">
+        </div>
         <div class="d-flex align-items-center gap-2">
             <label class="mb-0 text-nowrap" style="min-width:100px;">Pitch: <span id="cwPitchHz">@Model.CwPitch</span> Hz</label>
             <input type="range" id="cwPitchSlider" min="300" max="900" step="10" value="@Model.CwPitch"

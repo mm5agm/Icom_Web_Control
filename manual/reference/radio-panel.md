@@ -87,7 +87,7 @@ Each part is described below.
 
 **The windows.** The keys under the meter open windows on top of the panel. Drag a window by its title bar and resize it from its corner. Each part of a window can be closed (**×**), or torn off into a window of its own and put back into its group again. A key is lit while anything it opened is showing, torn-off parts included; press it then to close them all at once *(new in v1.7.1-pre11)*. Press it again and they all come back, anything you closed with **×** too, and torn-off parts come back torn off. A window opened in a browser window of its own with **⇱** stays open. Where each window was, and which were open, is remembered by this browser.
 
-- **CW** (switches to CW): the keyer, the CW Reader ([CW Reader](cw-reader.md)) and CW Send ([CW Send](cw-send.md)). The keyer's **SPEED** and **PITCH** step with their **−** / **+** keys or with the mouse wheel over them — 1 WPM, or 10 Hz, a notch.
+- **CW** (switches to CW): the keyer, the CW Reader ([CW Reader](cw-reader.md)) and CW Send ([CW Send](cw-send.md)). The keyer's **SPEED** and **PITCH** step with their **−** / **+** keys or with the mouse wheel over them — 1 WPM, or 10 Hz, a notch. **RATIO** is the radio's dot/dash ratio and steps 0.1 a notch, from 1:1:2.8 to 1:1:4.5; it is shown only on a radio IWC can read it from (IC-7300MK2, IC-7300, IC-9700).
 - **RTTY** (switches to RTTY): the RTTY tuner and reader ([RTTY tuner and reader](rtty.md)). Its send part only explains why sending is not offered yet.
 - **MEMORIES**: IWC's own memories and banks ([Use radio memories](../how-to/memories.md)), not the radio's channels.
 - **DX**: the DX spots list and the watch list ([DX Spots List](dx-spots.md#dx-spots-list)).

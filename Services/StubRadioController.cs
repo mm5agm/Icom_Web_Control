@@ -306,6 +306,18 @@ namespace Icom_Web_Control.Services
         public Task<int> GetCwPitchHzAsync(CancellationToken ct = default) => Task.FromResult(_cwPitchHz);
         public Task SetCwPitchHzAsync(int hz, CancellationToken ct = default) { _cwPitchHz = Math.Clamp(hz, 300, 900); return Task.CompletedTask; }
         public Task<double> GetCwBreakInDelayDotsAsync(CancellationToken ct = default) => Task.FromResult(_cwDelayDots);
+        // 1A 05 menu items the stub keeps: only the Dot/Dash Ratio items (1:1:3.0).
+        // Anything else reads as no reply, as before.
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte[]> _menu = new(
+            new[] { 221, 161, 224 }.ToDictionary(i => i, _ => new byte[] { 0x30 }));
+        public Task<byte[]?> ReadMenuItemAsync(int number, CancellationToken cancellationToken = default)
+            => Task.FromResult(_menu.TryGetValue(number, out var v) ? (byte[]?)v.ToArray() : null);
+        public Task<bool?> WriteMenuItemAsync(int number, byte[] data, CancellationToken cancellationToken = default)
+        {
+            if (data.Length == 0 || !_menu.ContainsKey(number)) return Task.FromResult<bool?>(null);
+            _menu[number] = data.ToArray();
+            return Task.FromResult<bool?>(true);
+        }
         public Task SetCwBreakInDelayDotsAsync(double dots, CancellationToken ct = default) { _cwDelayDots = Math.Clamp(dots, 2.0, 13.0); return Task.CompletedTask; }
         public Task<int> GetCwBreakInAsync(CancellationToken ct = default) => Task.FromResult(_cwBreakIn);
         public Task SetCwBreakInAsync(int mode, CancellationToken ct = default) { _cwBreakIn = Math.Clamp(mode, 0, 2); _state.CwBreakIn = _cwBreakIn.ToString(); return Task.CompletedTask; }

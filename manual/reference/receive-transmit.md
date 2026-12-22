@@ -231,6 +231,7 @@ Click the **CW** button to open the CW Keyer pop-up panel.
 | *(no ZIN here)* | The IC-7300 has no CI-V command to zero-beat a signal for you — that is a Yaesu feature, and earlier versions of this manual described it here in error. IWC works the correction out itself instead, from the tone the CW reader is hearing, and offers it as the **ZIN** button in the CW Reader panel (see [ZIN - zero in on the signal](cw-reader.md#zin---zero-in-on-the-signal)). |
 | Break-in | **Off** (keyer only), **Semi** (semi break-in), or **Full** (QSK full break-in) |
 | Delay | Semi break-in delay (0–2500 ms) — only relevant in Semi mode |
+| Ratio | Dot/dash ratio, 1:1:2.8 to 1:1:4.5 (3.0 is textbook Morse). The radio's own **Dot/Dash Ratio** menu setting, read on connect and written when you move it. A longer ratio makes each dash longer, so CW Send waits longer between pieces. Shown on the IC-7300MK2, IC-7300 and IC-9700; the IC-7100 has no CI-V command for it. *New in v1.7.2-pre10.* |
 | Pitch | CW sidetone pitch frequency (300–1050 Hz in 10 Hz steps). Also sets the CW receive offset so the radio zero-beats at this tone. Read from the radio on connect. |
 | M1–M5 buttons | Sends the corresponding stored CW memory message |
 | Stop | Halts a message part way through (CI-V `17 FF`) |

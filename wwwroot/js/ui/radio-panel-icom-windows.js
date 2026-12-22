@@ -116,6 +116,14 @@ export function startIcomWindows(windows, ctx) {
         const pitch = row(body, 'PITCH');
         keys(body, [['−', () => setPitch(-10)], ['+', () => setPitch(10)]]);
         const bk = row(body, 'BREAK-IN');
+        // The Dot/Dash Ratio (1:1:2.8 - 1:1:4.5), hidden until the radio
+        // reports one: the IC-7100's item is not mapped.
+        const ratio = row(body, 'RATIO');
+        ratio.textContent = '1:1:--';
+        const ratioKeys = keys(body, [['−', () => setRatio(-1)], ['+', () => setRatio(1)]]);
+        const showRatio = on => [ratio.parentElement, ratioKeys].forEach(e => { e.style.display = on ? '' : 'none'; });
+        showRatio(false);
+        wheelSteps(ratio.parentElement, d => setRatio(d));
         // The mouse wheel over SPEED or PITCH steps it, as the - / + keys do.
         wheelSteps(speed.parentElement, d => setSpeed(d));
         wheelSteps(pitch.parentElement, d => setPitch(d * 10));
@@ -130,6 +138,14 @@ export function startIcomWindows(windows, ctx) {
             if (!state.CwSpeed || wpm === num(state.CwSpeed)) return;
             state.CwSpeed = wpm;
             ctx.post('/api/cat/cw/speed', { speed: wpm });
+        }
+        function setRatio(d) {
+            const cur = num(state.CwWeight);
+            if (!cur) return;
+            const w = Math.max(28, Math.min(45, cur + d));
+            if (w === cur) return;
+            state.CwWeight = w;
+            ctx.post('/api/cat/cw/weight', { weight: w });
         }
         function setPitch(d) {
             const hz = Math.max(300, Math.min(900, num(state.CwPitch) + d));
@@ -147,6 +163,11 @@ export function startIcomWindows(windows, ctx) {
             CwSpeed: v => { speed.textContent = num(v) + ' wpm'; },
             CwPitch: v => { pitch.textContent = num(v) + ' Hz'; },
             CwBreakIn: v => { bk.textContent = { 0: 'OFF', 1: 'SEMI', 2: 'FULL' }[String(v)] ?? String(v); },
+            CwWeight: v => {
+                const n = num(v);
+                showRatio(n >= 28 && n <= 45);
+                ratio.textContent = n ? '1:1:' + (n / 10).toFixed(1) : '1:1:--';
+            },
         };
     })();
 

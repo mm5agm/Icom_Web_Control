@@ -12,6 +12,17 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre10 (2026-12-22)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre9 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**CW dot/dash ratio**
+
+- The CW Keyer panel, CW Send and the CW window on the radio page gain a **Ratio** control (1:1:2.8 to 1:1:4.5). It is the radio's own Dot/Dash Ratio menu setting: IWC reads it on connect and writes it when you move it. All three follow each other.
+- CW Send now times each piece with the ratio, so with a long ratio the next piece no longer starts before the last has finished. If the ratio can't be read, it allows for the longest.
+- On the IC-7300MK2, IC-7300 and IC-9700. The IC-7100 has no CI-V command for it, so the control is hidden there.
+- Not yet tried on a radio: the menu numbers come from the CI-V manuals.
+
 ### v1.7.2-pre9 (2026-12-21)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre8 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

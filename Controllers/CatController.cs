@@ -2024,6 +2024,63 @@ namespace Icom_Web_Control.Controllers
             finally { _requestSemaphore.Release(); }
         }
 
+        // --- CW WEIGHT (Dot/Dash Ratio) ---
+        // The keyer's dash length against a dot, a 1A 05 menu item (28-45 for
+        // 1:1:2.8 to 1:1:4.5). CW Send times its pieces by it: at a heavier
+        // ratio every dash is longer, and timed at 1:1:3 the next piece went
+        // out while the last was still keying (YWC D#686, on a Yaesu). Weight
+        // is the name both apps use; the tenths are the radio's own figure.
+        public class CwWeightRequest { public int Weight { get; set; } = 30; }
+        public const int CwWeightMin = 28, CwWeightMax = 45;
+
+        private static int? DecodeCwWeight(byte[]? data)
+        {
+            if (data is not { Length: 1 }) return null;
+            int v = ((data[0] >> 4) & 0x0F) * 10 + (data[0] & 0x0F);
+            return v is >= CwWeightMin and <= CwWeightMax ? v : null;
+        }
+
+        [HttpGet("cw/weight")]
+        public async Task<IActionResult> GetCwWeight()
+        {
+            var item = Profile.CwRatioItem;
+            int? Known() => _radioStateService.CwWeight == 0 ? null : _radioStateService.CwWeight;
+            if (item == null) return Ok(new { supported = false, weight = (int?)null });
+            if (!await _requestSemaphore.WaitAsync(2000)) return Ok(new { supported = true, weight = Known() });
+            try
+            {
+                if (_radio.IsConnected && DecodeCwWeight(await _radio.ReadMenuItemAsync(item.Value, CancellationToken.None)) is int w)
+                    _radioStateService.CwWeight = w;
+                return Ok(new { supported = true, weight = Known() });
+            }
+            catch (Exception ex) { _logger.LogDebug(ex, "CW weight read failed"); return Ok(new { supported = true, weight = Known() }); }
+            finally { _requestSemaphore.Release(); }
+        }
+
+        [HttpPost("cw/weight")]
+        public async Task<IActionResult> SetCwWeight([FromBody] CwWeightRequest request)
+        {
+            if (request.Weight < CwWeightMin || request.Weight > CwWeightMax)
+                return BadRequest(new { error = "CW weight 28-45 (1:1:2.8 to 1:1:4.5)" });
+            var item = Profile.CwRatioItem;
+            if (item == null) return BadRequest(new { error = "IWC can't set the dot/dash ratio on this radio" });
+            if (!await _requestSemaphore.WaitAsync(2000))
+                return StatusCode(503, new { error = "Radio busy" });
+            try
+            {
+                if (!_radio.IsConnected)
+                    return StatusCode(503, new { error = "Radio not connected" });
+                byte bcd = (byte)(((request.Weight / 10) << 4) | (request.Weight % 10));
+                var ok = await _radio.WriteMenuItemAsync(item.Value, new[] { bcd }, CancellationToken.None);
+                if (ok == false) return StatusCode(409, new { error = "The radio refused the dot/dash ratio" });
+                var read = DecodeCwWeight(await _radio.ReadMenuItemAsync(item.Value, CancellationToken.None));
+                _radioStateService.CwWeight = read ?? request.Weight;
+                return Ok(new { weight = _radioStateService.CwWeight, readBack = read != null });
+            }
+            catch (Exception ex) { _logger.LogError(ex, "Error setting CW weight"); return StatusCode(500, new { error = "Failed" }); }
+            finally { _requestSemaphore.Release(); }
+        }
+
         public class CwMessageRequest { public string Message { get; set; } = ""; }
 
         [HttpPost("cw/send")]
