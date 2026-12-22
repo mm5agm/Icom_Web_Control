@@ -164,9 +164,6 @@ namespace Icom_Web_Control.Services.Civ
         public string ChannelLabel(int channel) =>
             MemoryBanks > 0 ? Ic7100MemoryCodec.Label(channel) : $"CH {channel:000}";
 
-        /// <summary>True when IWC can start and stop the radio's memory scan (08, then 0E 22; 0E 00).</summary>
-        public bool HasMemoryScan => AllowsCommand(0x0E, 0x22) && AllowsCommand(0x0E, 0x00);
-
         /// <summary>True when the radio can offset its transmit frequency (21 02).</summary>
         public bool HasDeltaTx => AllowsCommand(0x21, 0x02);
 
@@ -262,8 +259,6 @@ namespace Icom_Web_Control.Services.Civ
                 [0x05] = CommandRule.Any,                                   // set frequency
                 [0x06] = CommandRule.Any,                                   // set mode
                 [0x07] = CommandRule.Subs(0x00, 0x01, 0xA0, 0xD0),          // VFO A, B, A=B, select Main band
-                [0x08] = CommandRule.ReadOrSubs(),                          // memory mode (bare 08 only)
-                [0x0E] = CommandRule.Subs(0x00, 0x22),                      // scan: cancel, memory scan
                 [0x0F] = CommandRule.ReadOrSubs(0x00, 0x01),                // split
                 [0x11] = CommandRule.ReadOrSubs(0x00, 0x10),                // attenuator: off, 10 dB
                 [0x14] = CommandRule.Subs(0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
@@ -298,8 +293,6 @@ namespace Icom_Web_Control.Services.Civ
                 [0x05] = CommandRule.Any,                                   // set frequency
                 [0x06] = CommandRule.Any,                                   // set mode
                 [0x07] = CommandRule.Subs(0x00, 0x01, 0xA0, 0xB0),          // VFO A, B, A=B, A/B
-                [0x08] = CommandRule.ReadOrSubs(),                          // memory mode (bare 08 only)
-                [0x0E] = CommandRule.Subs(0x00, 0x22),                      // scan: cancel, memory scan
                 [0x0F] = CommandRule.ReadOrSubs(0x00, 0x01),                // split
                 [0x11] = CommandRule.ReadOrSubs(0x00, 0x12),                // attenuator: off, 12 dB
                 [0x14] = CommandRule.Subs(0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,

@@ -604,19 +604,6 @@ namespace Icom_Web_Control.Services
         /// <summary>Clear (blank) memory channel <paramref name="channel"/> (1–99) via CI-V 1A 00 … FF. Returns false if not acknowledged.</summary>
         Task<bool> ClearMemoryChannelAsync(int channel, CancellationToken cancellationToken = default);
 
-        // -- Radio memory scan (CI-V 08, 0E) ------------------------------------
-
-        /// <summary>
-        /// Start (08 then 0E 22) or stop (0E 00) the radio's own memory scan.
-        /// Returns null when the radio took it, else the reason for the user.
-        /// Scanning only receives. Default: no radio, no scan.
-        /// </summary>
-        Task<string?> SetMemoryScanAsync(bool on, CancellationToken cancellationToken = default)
-            => Task.FromResult<string?>("No radio to scan.");
-
-        /// <summary>True from a scan started by IWC until IWC stops it.</summary>
-        bool MemoryScanning => false;
-
         // -- Radio menu save and load (CI-V 1A 05) ------------------------------
         // The SET menu walked item by item for Settings → Radio Menu. The write
         // is only for Load and Change radio settings, which check each value

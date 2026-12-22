@@ -513,15 +513,6 @@ namespace Icom_Web_Control.Services
         public Task<bool> WriteMemoryChannelAsync(RadioMemoryChannel memory, CancellationToken cancellationToken = default)
             => Task.FromResult(true);
 
-        // The memory scan: no radio, so it only remembers the button's state.
-        public bool MemoryScanning { get; private set; }
-
-        public Task<string?> SetMemoryScanAsync(bool on, CancellationToken cancellationToken = default)
-        {
-            MemoryScanning = on;
-            return Task.FromResult<string?>(null);
-        }
-
         public Task<bool> ClearMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
             => Task.FromResult(true);
 
