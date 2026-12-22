@@ -624,7 +624,8 @@ export function startIcomRadioPanel(root, cfg) {
         if (!await setMemMode(true)) return;
         const res = await post(`/api/memory/radio-scan/${id === 'sscan' ? 'select' : 'memory'}`);
         if (res?.ok) { scanning = id; panel.setKey(id, { on: true, sub: 'STOP' }, 'mem'); }
-        else memKeySays(id, res?.status === 503 ? 'NO RADIO' : 'FAILED', false);
+        // The radio refuses a select memory scan with fewer than 2 channels marked SEL.
+        else memKeySays(id, res?.status === 503 ? 'NO RADIO' : id === 'sscan' && res?.status === 504 ? 'NO SEL' : 'FAILED', false);
     }
     async function toggleResume() {
         const on = resumeOn !== true;

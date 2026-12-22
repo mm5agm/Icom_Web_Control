@@ -137,12 +137,13 @@ namespace Icom_Web_Control.Controllers
             return RadioAck(() => _radio.SelectMemoryBankAsync(bank, CancellationToken.None), $"bank {bank}");
         }
 
-        [HttpPost("radio-scan/{action}")]
-        public Task<IActionResult> RadioScan(string action)
+        // Not {action}: that name is reserved for MVC's own route token.
+        [HttpPost("radio-scan/{what}")]
+        public Task<IActionResult> RadioScan(string what)
         {
             if (!RadioProfile.OrDefault(_radio.ModelId).HasRadioScan)
                 return Task.FromResult<IActionResult>(Conflict(new { error = "IWC can't start this radio's own scans." }));
-            RadioScanAction? a = action.ToLowerInvariant() switch
+            RadioScanAction? a = what.ToLowerInvariant() switch
             {
                 "stop" => RadioScanAction.Stop,
                 "memory" => RadioScanAction.Memory,
