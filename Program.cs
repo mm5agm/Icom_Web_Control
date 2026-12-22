@@ -564,6 +564,15 @@ builder.Services.AddSingleton(new RadioWebControl.Core.Services.MemoryService(
 builder.Services.AddSingleton(sp => new RadioWebControl.Core.Services.MemoryBankService(
     sp.GetRequiredService<RadioWebControl.Core.Services.MemoryService>(),
     Path.Combine(memoriesFolder, "memory-banks.json")));
+builder.Services.AddSingleton<Icom_Web_Control.Services.IcomListScanRadio>();
+builder.Services.AddSingleton(sp =>
+{
+    var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("ListScan");
+    return new RadioWebControl.Core.Services.MemoryListScanner(
+        sp.GetRequiredService<RadioWebControl.Core.Services.MemoryService>(),
+        sp.GetRequiredService<Icom_Web_Control.Services.IcomListScanRadio>())
+    { Log = m => log.LogInformation("[Memories] {Message}", m) };
+});
 
 // Named Experimental UI (/flexui) layouts - flex-layouts.json in the same
 // folder. The store is in core (shared with Yaesu Web Control); the
