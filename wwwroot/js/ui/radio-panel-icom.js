@@ -190,9 +190,23 @@ export function startIcomRadioPanel(root, cfg) {
             { id: 'mtovfo', label: 'M▸VFO', title: "Pick one of the radio's own memory channels and tune the selected VFO to it" },
             { id: 'vfotom', label: 'VFO▸M', title: "Pick one of the radio's own memory channels, then press again to write the selected VFO over it (not IWC's Memories)" },
             { id: 'mclr', label: 'M.CLR', title: "Pick one of the radio's own memory channels, then press again to empty it (not IWC's Memories)" },
-            // Like turning the radio's M-CH knob, but the VFO tunes and the radio stays in VFO mode (IWC D#318).
-            { id: 'mchdn', label: '\u25C2M.CH', title: "Tune the selected VFO to the radio's previous programmed memory channel (empty ones are skipped)" },
-            { id: 'mchup', label: 'M.CH\u25B8', title: "Tune the selected VFO to the radio's next programmed memory channel (empty ones are skipped)" },
+            // Like turning the radio's M-CH knob. In VFO mode the VFO tunes; after
+            // MEMO the radio itself moves to the channel (IWC D#318).
+            { id: 'mchdn', label: '\u25C2M.CH', title: "The radio's previous programmed memory channel (empty ones are skipped). In VFO mode the selected VFO tunes to it; after MEMO the radio selects it" },
+            { id: 'mchup', label: 'M.CH\u25B8', title: "The radio's next programmed memory channel (empty ones are skipped). In VFO mode the selected VFO tunes to it; after MEMO the radio selects it" },
+            // The radio's own memory mode and scans (CI-V 07, 08, 0E): IC-7100 and IC-7300 family.
+            ...(cfg.hasMemoryMode ? [
+                { id: 'vfomode', label: 'VFO', title: 'Put the radio in VFO mode' },
+                { id: 'memomode', label: 'MEMO', title: "Put the radio in memory mode, on its own memory channels. The M.CH keys then step the radio's channels" },
+            ] : []),
+            ...(cfg.hasMemoryMode && cfg.memoryBanks ? [
+                { id: 'bank', label: 'BANK', title: 'Pick memory bank A to E. The radio goes to memory mode' },
+            ] : []),
+            ...(cfg.hasRadioScan ? [
+                { id: 'rscan', label: 'SCAN', title: "Start the radio's memory scan (memory mode). Press again to stop" },
+                { id: 'sscan', label: 'S.SCAN', title: "Start the radio's select memory scan: only channels marked SEL on the radio. Press again to stop" },
+                { id: 'resume', label: 'RESUME', title: 'Scan resume on / off. On: the scan moves on after a pause on a signal. Off: it stops on a signal' },
+            ] : []),
         ],
         // CLR zeroes the offset and leaves RIT / ΔTX as they are.
         clarKeys: [
@@ -579,6 +593,60 @@ export function startIcomRadioPanel(root, cfg) {
     // as does a channel that turns out to be empty. Each step tunes the VFO
     // as M▸VFO does, so the radio stays in VFO mode.
     let chCache = null, chAt = 0, chStepping = false;
+    // memMode is what IWC last put the radio in: the radio doesn't say, and
+    // a turn of its own VFO/MEMO key goes unseen, so VFO and MEMO are always
+    // there to set it again. null means not known yet.
+    let memMode = null, scanning = '', resumeOn = null;
+    function showMemMode() {
+        panel.setKey('vfomode', { on: memMode === false }, 'mem');
+        panel.setKey('memomode', { on: memMode === true }, 'mem');
+    }
+    async function setMemMode(memory) {
+        const res = await post(`/api/memory/radio-mode/${memory ? 'memory' : 'vfo'}`);
+        if (res?.ok) { memMode = memory; if (!memory) scanStopped(); showMemMode(); }
+        else memKeySays(memory ? 'memomode' : 'vfomode', res?.status === 503 ? 'NO RADIO' : 'FAILED', false);
+        return !!res?.ok;
+    }
+    function scanStopped() {
+        scanning = '';
+        panel.setKey('rscan', { on: false, sub: '' }, 'mem');
+        panel.setKey('sscan', { on: false, sub: '' }, 'mem');
+    }
+    // SCAN and S.SCAN: memory mode first, as the radio scans its channels
+    // there. A press while either runs stops it.
+    async function radioScan(id) {
+        if (scanning) {
+            const res = await post('/api/memory/radio-scan/stop');
+            if (res?.ok) scanStopped();
+            else memKeySays(scanning, 'FAILED', true);
+            return;
+        }
+        if (!await setMemMode(true)) return;
+        const res = await post(`/api/memory/radio-scan/${id === 'sscan' ? 'select' : 'memory'}`);
+        if (res?.ok) { scanning = id; panel.setKey(id, { on: true, sub: 'STOP' }, 'mem'); }
+        else memKeySays(id, res?.status === 503 ? 'NO RADIO' : 'FAILED', false);
+    }
+    async function toggleResume() {
+        const on = resumeOn !== true;
+        const res = await post(`/api/memory/radio-scan/${on ? 'resume-on' : 'resume-off'}`);
+        if (res?.ok) { resumeOn = on; panel.setKey('resume', { on, sub: on ? 'ON' : 'OFF' }, 'mem'); }
+        else memKeySays('resume', res?.status === 503 ? 'NO RADIO' : 'FAILED', false);
+    }
+    function bankList() {
+        if (closeIfListed('bank')) return;
+        const items = [{ group: 'MEMORY BANK' }];
+        [...'ABCDE'].forEach((b, i) => items.push({
+            label: 'Bank ' + b, title: `Memory mode, bank ${b}`,
+            run: async () => {
+                if (!await setMemMode(true)) return;
+                const res = await post(`/api/memory/radio-bank/${i + 1}`);
+                memKeySays('bank', res?.ok ? b : 'FAILED', !!res?.ok, 0);
+                if (res?.ok) { chAt = i * 99; memKeySays('mchup', ''); memKeySays('mchdn', ''); }
+            },
+        }));
+        panel.openKeyList('bank', items, 'mem');
+    }
+
     async function memoryStep(rx, dir) {
         const id = dir > 0 ? 'mchup' : 'mchdn', other = dir > 0 ? 'mchdn' : 'mchup';
         if (chStepping || memReading) return;
@@ -593,7 +661,12 @@ export function startIcomRadioPanel(root, cfg) {
             const c = dir > 0
                 ? (chCache.find(x => x.channel > chAt) ?? chCache[0])
                 : ([...chCache].reverse().find(x => x.channel < chAt) ?? chCache[chCache.length - 1]);
-            const res = await post(`/api/memory/radio-channel/${c.channel}/to-vfo/${rx}`);
+            // In memory mode the radio itself moves to the channel; a scan stops there.
+            const onRadio = memMode === true && cfg.hasMemoryMode;
+            const res = await post(onRadio ? `/api/memory/radio-select/${c.channel}`
+                : `/api/memory/radio-channel/${c.channel}/to-vfo/${rx}`);
+            if (onRadio && res?.ok) scanStopped();
+            if (onRadio && res?.ok && cfg.memoryBanks) memKeySays('bank', 'ABCDE'[Math.floor((c.channel - 1) / 99)], true, 0);
             memKeySays(other, '');
             if (res?.ok) { chAt = c.channel; return memKeySays(id, chName(c.channel), true, 0); }
             if (res?.status === 409) chCache = null;   // emptied on the radio since the list was read
@@ -785,6 +858,11 @@ export function startIcomRadioPanel(root, cfg) {
                 if (id === 'mclr') return memoryClear();
                 if (id === 'mchup') return memoryStep(rx, 1);
                 if (id === 'mchdn') return memoryStep(rx, -1);
+                if (id === 'vfomode') return setMemMode(false);
+                if (id === 'memomode') return setMemMode(true);
+                if (id === 'bank') return bankList();
+                if (id === 'rscan' || id === 'sscan') return radioScan(id);
+                if (id === 'resume') return toggleResume();
         }
     }
 

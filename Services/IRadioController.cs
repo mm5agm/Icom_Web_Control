@@ -16,6 +16,21 @@ namespace Icom_Web_Control.Services
         B
     }
 
+    /// <summary>The radio's own scan actions IWC can start (CI-V 0E). None of them transmits.</summary>
+    public enum RadioScanAction
+    {
+        /// <summary>Stop scanning (0E 00).</summary>
+        Stop,
+        /// <summary>Memory scan (0E 22).</summary>
+        Memory,
+        /// <summary>Select memory scan: only channels marked SEL (0E 23).</summary>
+        SelectMemory,
+        /// <summary>Scan resume off: the scan stops on a signal (0E D0).</summary>
+        ResumeOff,
+        /// <summary>Scan resume on: the scan moves on after a pause (0E D3).</summary>
+        ResumeOn,
+    }
+
     /// <summary>
     /// One of the radio's own internal memory channels (1–99), in protocol-free
     /// terms. Frequencies are Hz; <see cref="Mode"/> is the app's display string.
@@ -597,6 +612,18 @@ namespace Icom_Web_Control.Services
 
         /// <summary>Read the full content of memory channel <paramref name="channel"/> (1–99) via CI-V 1A 00. Returns a channel flagged <see cref="RadioMemoryChannel.IsEmpty"/> when blank, or null on a transaction miss.</summary>
         Task<RadioMemoryChannel?> ReadMemoryChannelAsync(int channel, CancellationToken cancellationToken = default);
+
+        /// <summary>Put the radio in memory mode (CI-V bare 08) or back in VFO mode (bare 07). Returns false if not acknowledged.</summary>
+        Task<bool> SetMemoryModeAsync(bool memory, CancellationToken cancellationToken = default);
+
+        /// <summary>Select one of the radio's memory channels in memory mode (CI-V 08 00 cc; on the IC-7100 the bank first, 08 A0 0b). Numbered as <see cref="ReadMemoryChannelAsync"/>. Returns false if not acknowledged.</summary>
+        Task<bool> SelectMemoryChannelAsync(int channel, CancellationToken cancellationToken = default);
+
+        /// <summary>Select memory bank 1–5 (A–E) on a radio with banks (CI-V 08 A0 0b). Returns false if not acknowledged.</summary>
+        Task<bool> SelectMemoryBankAsync(int bank, CancellationToken cancellationToken = default);
+
+        /// <summary>Start or stop one of the radio's own scans, or set scan resume (CI-V 0E). Returns false if not acknowledged.</summary>
+        Task<bool> RadioScanAsync(RadioScanAction action, CancellationToken cancellationToken = default);
 
         /// <summary>Write the full content of a memory channel via CI-V 1A 00. Returns false if the write was not acknowledged.</summary>
         Task<bool> WriteMemoryChannelAsync(RadioMemoryChannel memory, CancellationToken cancellationToken = default);

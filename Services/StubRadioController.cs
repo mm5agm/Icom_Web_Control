@@ -513,6 +513,34 @@ namespace Icom_Web_Control.Services
         public Task<bool> WriteMemoryChannelAsync(RadioMemoryChannel memory, CancellationToken cancellationToken = default)
             => Task.FromResult(true);
 
+        public Task<bool> SetMemoryModeAsync(bool memory, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("[StubRadioController] {Mode} mode accepted (no hardware)", memory ? "Memory" : "VFO");
+            return Task.FromResult(true);
+        }
+
+        public async Task<bool> SelectMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
+        {
+            var ch = await ReadMemoryChannelAsync(channel, cancellationToken);
+            if (ch == null) return false;
+            if (!ch.IsEmpty)
+            {
+                if (_state.ActiveVfo == 1) { _freqB = ch.FrequencyHz; _state.FrequencyB = _freqB; }
+                else                       { _freqA = ch.FrequencyHz; _state.FrequencyA = _freqA; }
+            }
+            _logger.LogInformation("[StubRadioController] Memory channel {Channel} accepted (no hardware)", channel);
+            return true;
+        }
+
+        public Task<bool> SelectMemoryBankAsync(int bank, CancellationToken cancellationToken = default)
+            => Task.FromResult(bank >= 1 && bank <= 5);
+
+        public Task<bool> RadioScanAsync(RadioScanAction action, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("[StubRadioController] Scan {Action} accepted (no hardware)", action);
+            return Task.FromResult(true);
+        }
+
         public Task<bool> ClearMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
             => Task.FromResult(true);
 
