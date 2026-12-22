@@ -1671,6 +1671,7 @@ connection.on("RadioStateUpdate", function (update) {
     if (update.property === "CwBreakIn") {
         const el = document.getElementById('cwBreakInSelect'); if (el) el.value = update.value;
     }
+    if (update.property === "CwWeight") window.cwSendPanel?.setWeight?.(update.value);
     if (update.property === "CwBreakInDelay") {
         // CwBreakInDelay is broadcast as dots×10 (30 = 3.0 dots); slider is in dots (2.0–13.0).
         const dots = parseInt(update.value) / 10;

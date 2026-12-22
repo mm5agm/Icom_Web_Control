@@ -128,6 +128,20 @@ namespace Icom_Web_Control.Services.Civ
             _ => null,
         };
 
+        /// <summary>
+        /// The 1A 05 item holding the keyer's Dot/Dash Ratio (CW-KEY SET), one BCD
+        /// byte 28-45 for 1:1:2.8 to 1:1:4.5. CW Send times its pieces by it. From
+        /// each radio's CI-V manual; not yet read on a radio. Null where IWC has
+        /// no item for it (the IC-7100's could not be found in its manual).
+        /// </summary>
+        public int? CwRatioItem => Model switch
+        {
+            "IC-7300MK2" => 221,
+            "IC-7300" => 161,
+            "IC-9700" => 224,
+            _ => null,
+        };
+
         /// <summary>The attenuator's size. The CI-V value is the dB figure in BCD.</summary>
         public int AttenuatorDb => (AttenuatorOn >> 4) * 10 + (AttenuatorOn & 0x0F);
 
@@ -262,7 +276,7 @@ namespace Icom_Web_Control.Services.Civ
                 [0x26] = CommandRule.Any,                                   // VFO mode
                 [0x27] = CommandRule.Subs(0x00, 0x10, 0x11, 0x12, 0x14, 0x15), // scope: data, on, output, Main/Sub, mode, span
             },
-            new HashSet<int> { 115, 116, 120, 121, 122 });
+            new HashSet<int> { 115, 116, 120, 121, 122, 224 });
 
         /// <summary>
         /// IC-7100, from section 20 of its manual. It has no scope commands (27) and

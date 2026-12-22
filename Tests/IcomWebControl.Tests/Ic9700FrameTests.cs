@@ -88,6 +88,8 @@ public class Ic9700FrameTests
     [Theory]
     [InlineData("FE FE A2 E0 1A 05 01 20 FD", true)]    // USB SEND
     [InlineData("FE FE A2 E0 1A 05 01 22 FD", true)]    // USB Keying (RTTY)
+    [InlineData("FE FE A2 E0 1A 05 02 24 FD", true)]    // Dot/Dash Ratio read
+    [InlineData("FE FE A2 E0 1A 05 02 24 35 FD", true)] // Dot/Dash Ratio 1:1:3.5
     [InlineData("FE FE A2 E0 1A 05 00 96 FD", false)]   // the MkII's USB SEND: something else here
     [InlineData("FE FE A2 E0 1A 05 01 FD", false)]      // item cut short
     [InlineData("FE FE A2 E0 1A 00 01 00 01 FD", false)] // memory read: not yet

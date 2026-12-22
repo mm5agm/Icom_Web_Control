@@ -585,6 +585,9 @@ namespace Icom_Web_Control.Services
         public string CwBreakIn { get => _cwBreakIn; set => SetField(ref _cwBreakIn, value); }
         private int _cwBreakInDelay = 30; // dots×10 → 3.0 dots
         public int CwBreakInDelay { get => _cwBreakInDelay; set => SetField(ref _cwBreakInDelay, value); }
+        // Keyer Dot/Dash Ratio in tenths (30 = 1:1:3.0), 0 until read.
+        private int _cwWeight;
+        public int CwWeight { get => _cwWeight; set => SetField(ref _cwWeight, value); }
 
         private bool _radioPowerOn = true; // Assume on when app starts
         public bool RadioPowerOn { get => _radioPowerOn; set => SetField(ref _radioPowerOn, value); }
@@ -698,6 +701,7 @@ namespace Icom_Web_Control.Services
                 new("CwSpeed", CwSpeed),
                 new("CwBreakIn", CwBreakIn),
                 new("CwBreakInDelay", CwBreakInDelay),
+                new("CwWeight", CwWeight),
                 new("FmShiftDir", FmShiftDir),
                 new("FmOffsetHz", FmOffsetHz),
                 new("CtcssMode", CtcssMode),

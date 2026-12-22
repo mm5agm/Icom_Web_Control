@@ -32,6 +32,12 @@ const CURSOR_MS = 40;
 // here is silence between pieces, so it is small on purpose.
 const TIMING_MARGIN_MS = 250;
 const TIMING_MARGIN_FRAC = 0.03;
+// The radio's Dot/Dash Ratio lengthens every dash, so a piece keyed at
+// 1:1:3.5 runs longer than the textbook 1:1:3; timed at 1:1:3 the next
+// piece would go out while the last was still keying (YWC D#686, seen on a
+// Yaesu). The ratio is read at the start of each line; until it is known
+// the wait assumes the heaviest the radio allows.
+const WEIGHT_UNKNOWN_DASH = 4.5;
 // A pause this long in the paddle's text starts a new line in the log.
 const PADDLE_LINE_GAP_MS = 3000;
 
@@ -79,6 +85,9 @@ export class CwSendPanel {
             clearInputBtn: 'cwSendClearInputBtn',
             speedSlider: 'cwSendSpeedSlider',
             speedValue: 'cwSendSpeedValue',
+            weightRow: 'cwSendWeightRow',
+            weightSlider: 'cwSendWeightSlider',
+            weightValue: 'cwSendWeightValue',
             modeWarn: 'cwSendModeWarn',
             modeWarnText: 'cwSendModeWarnText',
             switchCwBtn: 'cwSendSwitchCwBtn',
@@ -87,6 +96,7 @@ export class CwSendPanel {
         this._current = null;      // the item whose chunks are going out
         this._running = false;
         this._breakIn = null;      // '0' | '1' | '2' | null unknown
+        this._weight = null;       // Dot/Dash Ratio in tenths (35 = 1:1:3.5), null unknown
         this._txVfo = null;        // 'A' | 'B' | null unknown
         this._modes = { A: null, B: null };
         this._lineNo = 0;
@@ -110,6 +120,9 @@ export class CwSendPanel {
         this._banner = $(this._ids.banner);
         this._speedSlider = $(this._ids.speedSlider);
         this._speedValue = $(this._ids.speedValue);
+        this._weightRow = $(this._ids.weightRow);
+        this._weightSlider = $(this._ids.weightSlider);
+        this._weightValue = $(this._ids.weightValue);
         this._modeWarn = $(this._ids.modeWarn);
         this._modeWarnText = $(this._ids.modeWarnText);
         this._switchCwBtn = $(this._ids.switchCwBtn);
@@ -126,6 +139,12 @@ export class CwSendPanel {
             });
             this._speedSlider.addEventListener('change', () => this._postSpeed(this._speedSlider.value));
         }
+        if (this._weightSlider) {
+            this._weightSlider.addEventListener('input', () => {
+                if (this._weightValue) this._weightValue.textContent = (this._weightSlider.value / 10).toFixed(1);
+            });
+            this._weightSlider.addEventListener('change', () => this._postWeight(this._weightSlider.value));
+        }
         // The keyer dialog's own controls are the source of truth for what
         // the radio said last; copy them so the box is right before the
         // radio has been asked.
@@ -133,6 +152,7 @@ export class CwSendPanel {
         if (ks) this.setSpeed(ks.value);
         const bi = document.getElementById('cwBreakInSelect');
         if (bi) this.setBreakIn(bi.value);
+        this._loadWeight();
         this._say('Type a line and press Enter to send it. Escape or Stop halts the keying.');
     }
 
@@ -184,6 +204,20 @@ export class CwSendPanel {
         const kv = document.getElementById('cwSpeedValue');
         if (ks) ks.value = n;
         if (kv) kv.textContent = n;
+    }
+
+    /** Dot/Dash Ratio in tenths (28-45); 0 or null = not known. */
+    setWeight(v) {
+        const n = parseInt(v, 10);
+        this._weight = n >= 28 && n <= 45 ? n : null;
+        if (this._weight == null) return;
+        const text = (this._weight / 10).toFixed(1);
+        if (this._weightSlider) this._weightSlider.value = this._weight;
+        if (this._weightValue) this._weightValue.textContent = text;
+        const ks = document.getElementById('cwWeightSlider');
+        const kv = document.getElementById('cwWeightValue');
+        if (ks) ks.value = this._weight;
+        if (kv) kv.textContent = text;
     }
 
     setBreakIn(v) {
@@ -383,6 +417,9 @@ export class CwSendPanel {
 
     async _sendItem(item) {
         const n = item.chunks.length;
+        // Read the ratio once a line, so a change on the radio's own menu
+        // counts from the next line.
+        await this._loadWeight();
         for (let i = 0; i < n; i++) {
             if (item.stopped) {
                 this._tag(item.el, 'dropped', i ? `stopped after part ${i} of ${n}` : 'not sent');
@@ -450,7 +487,7 @@ export class CwSendPanel {
     // about where it is in the text, so this is the textbook time at the
     // speed the slider shows. Stop resolves it early.
     _follow(sent, wpm) {
-        const keying = Math.max(300, durationMs(sent, wpm));
+        const keying = Math.max(300, durationMs(sent, wpm, this._dash()));
         const margin = TIMING_MARGIN_MS + keying * TIMING_MARGIN_FRAC;
         return new Promise(resolve => {
             const id = setTimeout(() => { this._wait = null; resolve(); }, keying + margin);
@@ -474,7 +511,7 @@ export class CwSendPanel {
         if (from < 0) return;
         item.pos = from + chunk.length;
         const spans = el.querySelectorAll('.cws-ch');
-        const timeline = charTimeline(chunk, wpm);
+        const timeline = charTimeline(chunk, wpm, this._dash());
         const t0 = Date.now();
         let shown = null;   // the span last scrolled into view
         const tick = () => {
@@ -538,6 +575,41 @@ export class CwSendPanel {
                 body: JSON.stringify({ speed: n }),
             });
         } catch (e) { this._say(`Speed change failed: ${e.message}`, true); }
+    }
+
+    // ── Weight (Dot/Dash Ratio) ──────────────────────────────────────────
+
+    // Dash length in dot units.
+    _dash() {
+        return this._weight != null ? this._weight / 10 : WEIGHT_UNKNOWN_DASH;
+    }
+
+    // Shows the Weight row only on a radio IWC can read the ratio from.
+    async _loadWeight() {
+        try {
+            const r = await fetch('/api/cat/cw/weight');
+            const d = await r.json();
+            if (this._weightRow) this._weightRow.hidden = !d.supported;
+            // The CW keyer dialog's Ratio row, on the same page.
+            const kr = document.getElementById('cwWeightRow');
+            if (kr) kr.style.setProperty('display', d.supported ? 'flex' : 'none', 'important');
+            if (d.weight != null) this.setWeight(d.weight);
+        } catch { /* timing falls back to the heaviest */ }
+    }
+
+    /** The CW keyer dialog's Ratio slider writes through the panel. */
+    setWeightFromControl(v) { return this._postWeight(v); }
+
+    async _postWeight(v) {
+        try {
+            const r = await fetch('/api/cat/cw/weight', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ weight: parseInt(v, 10) }),
+            });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) this.setWeight(d.weight);
+            else this._say(d.error || `Weight change failed (HTTP ${r.status}).`, true);
+        } catch (e) { this._say(`Weight change failed: ${e.message}`, true); }
     }
 
     // ── Display ──────────────────────────────────────────────────────────
