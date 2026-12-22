@@ -625,6 +625,9 @@ namespace Icom_Web_Control.Services
         /// <summary>Start or stop one of the radio's own scans, or set scan resume (CI-V 0E). Returns false if not acknowledged.</summary>
         Task<bool> RadioScanAsync(RadioScanAction action, CancellationToken cancellationToken = default);
 
+        /// <summary>Send one CI-V 0E sub-command (scan start, stop, ΔF span or resume). Returns false if not acknowledged.</summary>
+        Task<bool> RadioScanCodeAsync(byte sub, CancellationToken cancellationToken = default);
+
         /// <summary>Write the full content of a memory channel via CI-V 1A 00. Returns false if the write was not acknowledged.</summary>
         Task<bool> WriteMemoryChannelAsync(RadioMemoryChannel memory, CancellationToken cancellationToken = default);
 

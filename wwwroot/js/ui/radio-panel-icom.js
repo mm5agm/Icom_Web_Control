@@ -26,6 +26,7 @@
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
 import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
+import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
 import { alignBins, txMeterFraction, rangeLegends, pbtShiftHz } from '/js/radio-panel/panel-math.js';
 import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSegments, segmentForHz } from '/js/ui/band-plan.js';
 import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-engine.js';
@@ -202,10 +203,11 @@ export function startIcomRadioPanel(root, cfg) {
             ...(cfg.hasMemoryMode && cfg.memoryBanks ? [
                 { id: 'bank', label: 'BANK', title: 'Pick memory bank A to E. The radio goes to memory mode' },
             ] : []),
+            // SCAN lists the list scan's levels and every scan this radio has
+            // (core scan-keys.js, as YWC). S.SCAN is a one-press select memory scan.
+            ...scanKeyDefs(!!cfg.hasRadioScan),
             ...(cfg.hasRadioScan ? [
-                { id: 'rscan', label: 'SCAN', title: "Start the radio's memory scan (memory mode). Press again to stop" },
                 { id: 'sscan', label: 'S.SCAN', title: "Start the radio's select memory scan: only channels marked SEL on the radio. Press again to stop" },
-                { id: 'resume', label: 'RESUME', title: 'Scan resume on / off. On: the scan moves on after a pause on a signal. Off: it stops on a signal' },
             ] : []),
         ],
         // CLR zeroes the offset and leaves RIT / ΔTX as they are.
@@ -596,42 +598,34 @@ export function startIcomRadioPanel(root, cfg) {
     // memMode is what IWC last put the radio in: the radio doesn't say, and
     // a turn of its own VFO/MEMO key goes unseen, so VFO and MEMO are always
     // there to set it again. null means not known yet.
-    let memMode = null, scanning = '', resumeOn = null;
+    let memMode = null;
     function showMemMode() {
         panel.setKey('vfomode', { on: memMode === false }, 'mem');
         panel.setKey('memomode', { on: memMode === true }, 'mem');
     }
     async function setMemMode(memory) {
         const res = await post(`/api/memory/radio-mode/${memory ? 'memory' : 'vfo'}`);
-        if (res?.ok) { memMode = memory; if (!memory) scanStopped(); showMemMode(); }
+        if (res?.ok) { memMode = memory; scanStopped(); showMemMode(); }
         else memKeySays(memory ? 'memomode' : 'vfomode', res?.status === 503 ? 'NO RADIO' : 'FAILED', false);
         return !!res?.ok;
     }
+    // The radio's memory, select and mode select scans put it in memory
+    // mode, programmed scans in VFO mode; ΔF scans leave it as it was.
+    const MEMORY_SCANS = ['memory', 'select', 'mode-select'];
+    const VFO_SCANS = ['programmed', 'fine-programmed'];
+    const scan = scanKeys(panel, {
+        onStart: kind => {
+            if (MEMORY_SCANS.includes(kind)) memMode = true;
+            else if (VFO_SCANS.includes(kind)) memMode = false;
+            showMemMode();
+        },
+    });
+    // A mode, channel or bank change stops the radio's scan (IWC tells the
+    // server, and the scan watch clears the key; this clears it at once).
     function scanStopped() {
-        scanning = '';
-        panel.setKey('rscan', { on: false, sub: '' }, 'mem');
-        panel.setKey('sscan', { on: false, sub: '' }, 'mem');
-    }
-    // SCAN and S.SCAN: memory mode first, as the radio scans its channels
-    // there. A press while either runs stops it.
-    async function radioScan(id) {
-        if (scanning) {
-            const res = await post('/api/memory/radio-scan/stop');
-            if (res?.ok) scanStopped();
-            else memKeySays(scanning, 'FAILED', true);
-            return;
-        }
-        if (!await setMemMode(true)) return;
-        const res = await post(`/api/memory/radio-scan/${id === 'sscan' ? 'select' : 'memory'}`);
-        if (res?.ok) { scanning = id; panel.setKey(id, { on: true, sub: 'STOP' }, 'mem'); }
-        // The radio refuses a select memory scan with fewer than 2 channels marked SEL.
-        else memKeySays(id, res?.status === 503 ? 'NO RADIO' : id === 'sscan' && res?.status === 504 ? 'NO SEL' : 'FAILED', false);
-    }
-    async function toggleResume() {
-        const on = resumeOn !== true;
-        const res = await post(`/api/memory/radio-scan/${on ? 'resume-on' : 'resume-off'}`);
-        if (res?.ok) { resumeOn = on; panel.setKey('resume', { on, sub: on ? 'ON' : 'OFF' }, 'mem'); }
-        else memKeySays('resume', res?.status === 503 ? 'NO RADIO' : 'FAILED', false);
+        if (!scan.running) return;
+        panel.setKey(scan.running, { on: false, sub: '' }, 'mem');
+        panel.setKey('scan', { on: false, sub: '' }, 'mem');
     }
     function bankList() {
         if (closeIfListed('bank')) return;
@@ -862,8 +856,8 @@ export function startIcomRadioPanel(root, cfg) {
                 if (id === 'vfomode') return setMemMode(false);
                 if (id === 'memomode') return setMemMode(true);
                 if (id === 'bank') return bankList();
-                if (id === 'rscan' || id === 'sscan') return radioScan(id);
-                if (id === 'resume') return toggleResume();
+                if (scan.press(id)) return;
+                if (id === 'sscan') return scan.startRadio('select', 'sscan');
         }
     }
 

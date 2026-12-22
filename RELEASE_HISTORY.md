@@ -12,6 +12,33 @@ a different and much older format.
 
 ---
 
+### v1.7.2-pre11 (2026-12-22)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre10 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**Scanning: your memory list, and every scan the radio has**
+
+- **Scan** on the Memories page and the Memory Panel, and **SCAN** in the radio panel's Memories window, scan your memory list in IWC. IWC tunes to each memory, listens, and stops on the first with a signal at the level you pick (S1 to S9+20). It reads the S-meter, so the radio's squelch doesn't matter.
+- The same list has the radio's own scans: memory, select memory (SEL channels), programmed, fine programmed, ΔF (±5 kHz to ±1 MHz) and fine ΔF, plus mode select on the IC-7100. A **Scan resume** list sets on or off. They are on Classic, Experimental and both radio panel layouts, as in Yaesu Web Control.
+- On the radio panel, **SCAN** opens that list. **S.SCAN** starts the select memory scan in one press, and **RESUME** sets scan resume.
+- The radio doesn't report its scan, so a scan stopped on the radio's front panel isn't seen: press Stop to clear it.
+- The IC-9700 has the list scan but none of the radio's own scans yet.
+- Tried on an IC-7300MK2 (receive only): the list scan, and the memory, programmed, fine programmed, ΔF and fine ΔF scans. Not yet tried: select memory scan with channels marked SEL, and anything on the IC-7100.
+
+**Radio panel: the radio's memory channels and modes** (asked for on [D#318](https://github.com/mm5agm/Icom_Web_Control/discussions/318))
+
+- **◂M.CH** and **M.CH▸** step through the radio's programmed memory channels. On the VFO they tune the VFO to each channel; after **MEMO** they move the radio itself to the channel.
+- **VFO** and **MEMO** put the radio on the VFO or in memory mode. On the IC-7100, **BANK** picks memory bank A to E.
+- Tried on an IC-7300MK2.
+
+**Import (Add) skips memories already in the list**
+
+- Pressing Import (Add) twice used to give two copies of every channel. Now a channel whose frequency and mode are already in the list is left out, and the message says how many.
+
+**CW Send: more room for heavy weights**
+
+- With a long dot/dash ratio, CW Send leaves a little more time between pieces, so the end of one doesn't clip the next. Not yet tried on air.
+
 ### v1.7.2-pre10 (2026-12-22)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre9 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

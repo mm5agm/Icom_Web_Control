@@ -573,6 +573,15 @@ builder.Services.AddSingleton(sp =>
         sp.GetRequiredService<Icom_Web_Control.Services.IcomListScanRadio>())
     { Log = m => log.LogInformation("[Memories] {Message}", m) };
 });
+builder.Services.AddSingleton(sp =>
+{
+    var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("RadioScan");
+    var state = sp.GetRequiredService<Icom_Web_Control.Services.RadioStateService>();
+    return new Icom_Web_Control.Services.IcomRadioScan(
+        sp.GetRequiredService<Icom_Web_Control.Services.IRadioController>(),
+        () => state.IsTransmitting, () => state.FrequencyA)
+    { Log = m => log.LogInformation("[Memories] {Message}", m) };
+});
 
 // Named Experimental UI (/flexui) layouts - flex-layouts.json in the same
 // folder. The store is in core (shared with Yaesu Web Control); the

@@ -541,6 +541,12 @@ namespace Icom_Web_Control.Services
             return Task.FromResult(true);
         }
 
+        public Task<bool> RadioScanCodeAsync(byte sub, CancellationToken cancellationToken = default)
+        {
+            _logger.LogInformation("[StubRadioController] Scan 0E {Sub:X2} accepted (no hardware)", sub);
+            return Task.FromResult(true);
+        }
+
         public Task<bool> ClearMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
             => Task.FromResult(true);
 

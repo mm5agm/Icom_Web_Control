@@ -145,6 +145,8 @@ PlayVoiceMemoryAsync(5)
   FE FE 94 E0 28 00 05 FD
 RadioScanAsync(Memory)
   FE FE 94 E0 0E 22 FD
+RadioScanCodeAsync(2)
+  FE FE 94 E0 0E 02 FD
 ReadMemoryChannelAsync(5)
   FE FE 94 E0 1A 00 00 05 FD
 ReadMenuItemAsync(5)
