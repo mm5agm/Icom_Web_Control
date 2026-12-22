@@ -82,7 +82,32 @@ namespace Icom_Web_Control.Controllers
                 canExport = !NoRadioMemories && !NoMemoryWrites,
                 lastChannel = RadioChannelCount,
                 dual = RadioCapabilities.IsDualReceiver(model),
+                canScan = RadioProfile.OrDefault(_radio.ModelId).HasMemoryScan,
+                scanning = _radio.MemoryScanning,
             });
+        }
+
+        // ── Memory scan (the radio's own; receive only) ─────────────────────
+
+        public class ScanRequest
+        {
+            public string Action { get; set; } = "";   // "start" or "stop"
+        }
+
+        [HttpPost("scan")]
+        public async Task<IActionResult> Scan([FromBody] ScanRequest request, CancellationToken cancellationToken)
+        {
+            bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
+            if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { error = "action must be 'start' or 'stop'" });
+            if (!RadioProfile.OrDefault(_radio.ModelId).HasMemoryScan)
+                return Conflict(new { error = "IWC can't start this radio's memory scan." });
+            if (!_radio.IsConnected)
+                return StatusCode(503, new { error = "Radio is not connected." });
+            var refused = await _radio.SetMemoryScanAsync(start, cancellationToken);
+            if (refused != null)
+                return Conflict(new { error = refused });
+            return Ok(new { scanning = start });
         }
 
         [HttpPost]

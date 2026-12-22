@@ -156,6 +156,12 @@ namespace Icom_Web_Control.Services
         // refreshed on the same slow poll phase as _pseudoDual. _peekWatchId is
         // non-null only while a borrow is in flight (read by the reader thread).
         private volatile bool _crossBandPeek;
+        // Set when IWC starts a memory scan and cleared when the app next tunes
+        // or selects a VFO. While set, cross-band peek and width borrowing stay
+        // off: their 07 selects would cancel the scan, and after it stops they
+        // would take the radio out of Memory mode (07 00 switches to VFO mode).
+        private volatile bool _memoryHold;
+        private volatile bool _memoryScanning;
         private volatile int _peekIntervalMs = 15000;
         private volatile string? _peekWatchId;
         private long _peekLastTicks;
@@ -1677,6 +1683,8 @@ namespace Icom_Web_Control.Services
 
         public async Task SetFrequencyHzAsync(RadioVfo vfo, long frequencyHz, CancellationToken cancellationToken = default)
         {
+            _memoryHold = false;
+            _memoryScanning = false;
             var bcd = CivProtocol.EncodeBcd(frequencyHz, 5);
             byte[] body;
             if (vfo == ActiveVfo)
@@ -3170,6 +3178,8 @@ namespace Icom_Web_Control.Services
 
         public async Task SelectVfoAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
         {
+            _memoryHold = false;
+            _memoryScanning = false;
             // Command 07 00/01 — set-only; no read of the active VFO exists, so
             // we mirror the change into RadioStateService.ActiveVfo, which is the
             // source of truth SelectorFor / ActiveVfo read back.
@@ -3400,6 +3410,46 @@ namespace Icom_Web_Control.Services
 
         private const int MemoryNameLength = 16;
         private static readonly byte[] DefaultToneFreq = { 0x00, 0x08, 0x85 }; // 88.5 Hz
+
+        public bool MemoryScanning => _memoryScanning;
+
+        /// <summary>
+        /// The radio's memory scan runs in Memory mode (IC-7300 manual, section
+        /// 10), so Start selects it (bare 08) and then starts the scan (0E 22).
+        /// Stop cancels it (0E 00) and leaves the radio on the channel where it
+        /// stopped, as the radio's own key does. The radio refuses 0E 22 when
+        /// fewer than two channels hold something.
+        /// </summary>
+        public async Task<string?> SetMemoryScanAsync(bool on, CancellationToken cancellationToken = default)
+        {
+            if (!RadioProfile.OrDefault(ModelId).HasMemoryScan)
+                return "IWC can't start this radio's memory scan.";
+            if (on)
+            {
+                _memoryHold = true;    // before the first frame, so no peek slips in between
+                var memoryMode = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                    CivProtocol.CmdSelectMemory);
+                var ack = await TransactAsync(memoryMode, CivProtocol.AckOk, cancellationToken: cancellationToken);
+                if (ack == null || ack.Cmd != CivProtocol.AckOk)
+                {
+                    _logger.LogWarning("[CivRadioController] Memory mode (08) was not acknowledged");
+                    return "The radio would not change to Memory mode.";
+                }
+            }
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                CivProtocol.CmdScan, on ? CivProtocol.ScanMemory : CivProtocol.ScanCancel);
+            var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
+            if (reply == null || reply.Cmd != CivProtocol.AckOk)
+            {
+                _logger.LogWarning("[CivRadioController] Memory scan {Action} was not acknowledged", on ? "start (0E 22)" : "stop (0E 00)");
+                return on
+                    ? "The radio would not start the scan. It needs at least two memory channels with something in them."
+                    : "The radio would not stop the scan.";
+            }
+            _memoryScanning = on;
+            _logger.LogInformation("[CivRadioController] Memory scan {Action}", on ? "started (08, 0E 22)" : "stopped (0E 00)");
+            return null;
+        }
 
         public async Task<RadioMemoryChannel?> ReadMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
         {
@@ -3959,7 +4009,7 @@ namespace Icom_Web_Control.Services
                     // Cross-band peek: briefly borrow the receiver to refresh a
                     // watch VFO on a different band. Internally rate-limited and a
                     // no-op unless the operator enabled it; never during TX.
-                    if (!transmitting)
+                    if (!transmitting && !_memoryHold)
                     {
                         Beat("peeking at the watch VFO");
                         await MaybePeekWatchBandAsync(stoppingToken);

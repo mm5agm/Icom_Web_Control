@@ -57,6 +57,7 @@ The panel is non-modal — it stays open while you use the rest of the app. Drag
 - **Import (Replace)**, **Import (Add)**, **Export to Radio** and **Export to Radio (Add)**: the same as the buttons on the Memories page. Buttons your radio can't use are hidden; the IC-7100, for example, has no Export.
 - **Save VFO-A** and **Save VFO-B**: save that VFO as a new memory.
 - **Save to Bank…**: saves the memories you have now as a bank. Type a name; if a bank already has that name you are asked before it is replaced.
+- **Scan radio**: starts the radio's own memory scan; press it again (**Stop scan**) to stop. See [Scanning the Radio's Memories](#scanning-the-radios-memories).
 - The **Banks** dropdown.
 
 The messages after an Import or Export appear at the right of the toolbar, and wrap onto a second line when they are long.
@@ -172,6 +173,17 @@ If a record has no frequency it's skipped silently — most loggers always inclu
 > **Warning:** Export to Radio (Replace) overwrites all 99 radio memory channels. Make sure you have imported or backed up anything you want to keep first.
 
 The radio has only 99 channels and the app can hold more, so if your list is longer than the radio, **Export to Radio** writes the first 99 in list order and stops. To choose which 99 go, put them at the top of the list first - sort by a column heading or use the row buttons ([Memories Editor](#memories-editor)) - and press **Save** before you export.
+
+## Scanning the Radio's Memories
+
+**Scan radio** (on the Memories page and the Memory Panel toolbar) and **SCAN** (in the Memories window of the new radio panel) start the radio's own memory scan. IWC puts the radio in Memory mode and starts the scan; the radio steps through the memory channels that hold something. Press the button again (**Stop scan** or **STOP SCAN**) to stop. Scanning only receives; it never transmits.
+
+- **Two channels or more.** The radio won't start a memory scan unless at least two memory channels hold something. IWC says so if the radio refuses.
+- **Close the squelch.** The scan stops on a signal only when the squelch is closed on a quiet channel. With the squelch open it keeps going. Whether it then waits and carries on is the radio's **Scan Resume** setting.
+- **When you stop**, the radio stays in Memory mode on the channel where it stopped, as when you stop it with the radio's own key. Press **V/M** on the radio to go back to the VFO.
+- **Cross-band peek** waits while you scan, and after you stop, until you next tune or choose a VFO in IWC. It works by switching VFOs, which would end the scan and take the radio out of Memory mode.
+- If you stop the scan on the radio itself, the button still says **Stop scan**. Press it once to put it back.
+- The scan uses the channels on the radio, not your list in IWC. Use [Export to Radio](#exporting-to-the-radio) first if you want your IWC memories scanned (not on the IC-7100 yet).
 
 ## Memory Banks
 

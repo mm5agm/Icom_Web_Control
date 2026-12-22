@@ -356,6 +356,14 @@ namespace Icom_Web_Control.Services.Civ
         // IC-9700 only: 07 D0 selects the Main band. (Its 07 B0 swaps Main and Sub.)
         public const byte SelectMainBand = 0xD0;
 
+        // Memory mode (command 08 with no data) and scan (command 0E):
+        //   0E 00 = cancel the scan, 0E 22 = start a Memory scan.
+        // The same on the IC-7300/MK2, IC-7100, IC-9700, IC-705 and IC-7610.
+        public const byte CmdSelectMemory = 0x08;
+        public const byte CmdScan = 0x0E;
+        public const byte ScanCancel = 0x00;
+        public const byte ScanMemory = 0x22;
+
         // Split (command 0F):
         //   0F        (no data) → reply 0F <00=OFF | 01=ON>   (read)
         //   0F 00 / 0F 01                                     (set OFF / ON)
