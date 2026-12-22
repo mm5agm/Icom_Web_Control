@@ -256,12 +256,18 @@ namespace Icom_Web_Control.Controllers
                 return Ok(new { imported = 0, warning = reason });
             }
 
-            if (replace) await _memoryService.ReplaceAllAsync(imported);
-            else         await _memoryService.MergeAsync(imported);
+            if (replace)
+            {
+                await _memoryService.ReplaceAllAsync(imported);
+                _logger.LogInformation("Imported {Count} memory channels from the radio (replace)", imported.Count);
+                return Ok(new { imported = imported.Count, skipped = 0 });
+            }
 
-            _logger.LogInformation("Imported {Count} memory channels from the radio ({Mode})",
-                imported.Count, replace ? "replace" : "merge");
-            return Ok(new { imported = imported.Count });
+            // Add: a memory already in the list (same frequency and mode) isn't added again.
+            int added = await _memoryService.MergeNewAsync(imported);
+            _logger.LogInformation("Imported {Count} memory channels from the radio (add; {Skipped} already in the list)",
+                added, imported.Count - added);
+            return Ok(new { imported = added, skipped = imported.Count - added });
         }
 
         // ── Export to Radio ──────────────────────────────────────────────────

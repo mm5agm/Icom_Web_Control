@@ -129,10 +129,10 @@ The radio's built-in memory channels can be read into the app using the **Import
 
 | Button | What it does |
 |--------|-------------|
-| **Import (Replace)** | Reads channels 001–099 from the radio and replaces ALL app memories with what is found. Your existing app memories are lost. |
-| **Import (Add)** | Reads channels 001–099 from the radio and adds them to your existing app memories without deleting anything. |
+| **Import (Replace)** | Reads the radio's memory channels (001–099; on the IC-7100, all five banks A–E) and replaces ALL app memories with what is found. Your existing app memories are lost. |
+| **Import (Add)** | Reads the radio's memory channels and adds them to your existing app memories without deleting anything. A channel whose frequency and mode are already in your list is left out, so pressing it twice doesn't make a second copy. The message after the import says how many were left out. |
 
-Import reads up to 99 channels and takes up to 30 seconds. A progress indicator is shown while it runs. Channels that are empty on the radio are skipped automatically.
+Import reads up to 99 channels and takes up to 30 seconds; on the IC-7100 it reads all 495 (five banks of 99), which takes longer. A progress indicator is shown while it runs. Channels that are empty on the radio are skipped automatically.
 
 > **Note:** Importing does not affect the radio — it only reads from it.
 
