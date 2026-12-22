@@ -87,7 +87,73 @@ namespace Icom_Web_Control.Controllers
                 dual = RadioCapabilities.IsDualReceiver(model),
                 canScan = true,
                 scanning = _scanner.Status.Scanning,
+                memoryMode = RadioProfile.OrDefault(_radio.ModelId).HasMemoryMode,
+                banks = RadioProfile.OrDefault(_radio.ModelId).MemoryBanks,
+                radioScan = RadioProfile.OrDefault(_radio.ModelId).HasRadioScan,
             });
+        }
+
+        // ── The radio's own memory mode and scans ───────────────────────────
+        // For the Radio Panel's VFO, MEMO, BANK, SCAN, S.SCAN and RESUME keys
+        // and memory-mode M.CH steps. Plain CI-V 07, 08 and 0E: none transmits.
+        // The radio doesn't report its scan state, so the page keeps track.
+
+        private async Task<IActionResult> RadioAck(Func<Task<bool>> send, string what)
+        {
+            if (!_radio.IsConnected) return StatusCode(503, new { error = "Radio is not connected." });
+            if (!await send()) return StatusCode(504, new { error = $"The radio did not accept {what}." });
+            return Ok(new { ok = true });
+        }
+
+        [HttpPost("radio-mode/{mode}")]
+        public Task<IActionResult> RadioMode(string mode)
+        {
+            if (!RadioProfile.OrDefault(_radio.ModelId).HasMemoryMode)
+                return Task.FromResult<IActionResult>(Conflict(new { error = "IWC can't switch this radio to memory mode." }));
+            bool memory = string.Equals(mode, "memory", StringComparison.OrdinalIgnoreCase);
+            if (!memory && !string.Equals(mode, "vfo", StringComparison.OrdinalIgnoreCase))
+                return Task.FromResult<IActionResult>(BadRequest(new { error = "Mode is memory or vfo." }));
+            return RadioAck(() => _radio.SetMemoryModeAsync(memory, CancellationToken.None), memory ? "memory mode" : "VFO mode");
+        }
+
+        [HttpPost("radio-select/{ch:int}")]
+        public Task<IActionResult> RadioSelectChannel(int ch)
+        {
+            if (!RadioProfile.OrDefault(_radio.ModelId).HasMemoryMode)
+                return Task.FromResult<IActionResult>(Conflict(new { error = "IWC can't switch this radio to memory mode." }));
+            if (ch < 1 || ch > RadioChannelCount)
+                return Task.FromResult<IActionResult>(BadRequest(new { error = "No such channel." }));
+            return RadioAck(() => _radio.SelectMemoryChannelAsync(ch, CancellationToken.None), $"channel {ch}");
+        }
+
+        [HttpPost("radio-bank/{bank:int}")]
+        public Task<IActionResult> RadioSelectBank(int bank)
+        {
+            var profile = RadioProfile.OrDefault(_radio.ModelId);
+            if (!profile.HasMemoryMode || profile.MemoryBanks == 0)
+                return Task.FromResult<IActionResult>(Conflict(new { error = "This radio has no memory banks IWC can select." }));
+            if (bank < 1 || bank > profile.MemoryBanks)
+                return Task.FromResult<IActionResult>(BadRequest(new { error = "No such bank." }));
+            return RadioAck(() => _radio.SelectMemoryBankAsync(bank, CancellationToken.None), $"bank {bank}");
+        }
+
+        // Not {action}: that name is reserved for MVC's own route token.
+        [HttpPost("radio-scan/{what}")]
+        public Task<IActionResult> RadioScan(string what)
+        {
+            if (!RadioProfile.OrDefault(_radio.ModelId).HasRadioScan)
+                return Task.FromResult<IActionResult>(Conflict(new { error = "IWC can't start this radio's own scans." }));
+            RadioScanAction? a = what.ToLowerInvariant() switch
+            {
+                "stop" => RadioScanAction.Stop,
+                "memory" => RadioScanAction.Memory,
+                "select" => RadioScanAction.SelectMemory,
+                "resume-on" => RadioScanAction.ResumeOn,
+                "resume-off" => RadioScanAction.ResumeOff,
+                _ => null,
+            };
+            if (a == null) return Task.FromResult<IActionResult>(BadRequest(new { error = "Unknown scan action." }));
+            return RadioAck(() => _radio.RadioScanAsync(a.Value, CancellationToken.None), "the scan command");
         }
 
         // ── List scan ───────────────────────────────────────────────────────

@@ -897,6 +897,89 @@ test('/radio: M>VFO lists the programmed radio channels and tunes to one', async
     } finally { await page.close(); }
 });
 
+// The step keys (arrows U+25C2 and U+25B8). M02 is empty, so it is skipped.
+const MCH_DOWN = '\u25C2M.CH', MCH_UP = 'M.CH\u25B8';
+const stepTo = async (page, label, n) => {
+    await page.clearWrites();
+    await clickButton(page, '.rp-mem-keys', label);
+    await page.waitFor(`__rwcTest.writes.some(w => /radio-channel/.test(w.path))`, { what: 'the step' });
+    const w = (await page.writes()).filter(x => /radio-channel/.test(x.path));
+    expect(w.length === 1 && w[0].path === `/api/memory/radio-channel/${n}/to-vfo/a`, `wrote ${JSON.stringify(w)}`);
+};
+
+test('/radio: M.CH steps up through the programmed radio channels, skipping empty ones, and wraps', async () => {
+    const page = await radioPage();
+    try {
+        await stepTo(page, MCH_UP, 1);
+        await page.waitFor(`[...document.querySelectorAll('.rp-mem-keys .rp-sub')].some(s => s.textContent === 'M01')`, { what: 'M01 on the key' });
+        await stepTo(page, MCH_UP, 3);
+        await stepTo(page, MCH_UP, 1);
+        await stepTo(page, MCH_DOWN, 3);
+    } finally { await page.close(); }
+});
+
+test('/radio: M.CH down from the start goes to the last programmed channel', async () => {
+    const page = await radioPage();
+    try {
+        await stepTo(page, MCH_DOWN, 3);
+        await stepTo(page, MCH_DOWN, 1);
+    } finally { await page.close(); }
+});
+
+// The radio's own memory mode and scans (IWC D#318). Writes are stubbed, so
+// these check what the keys send, not what a radio does with it.
+const memPaths = async page => (await page.writes()).map(w => w.path).filter(x => /radio-(mode|select|scan|bank|channel)/.test(x));
+const waitForPaths = (page, n, what) => page.waitFor(
+    `__rwcTest.writes.filter(w => /radio-(mode|select|scan|bank|channel)/.test(w.path)).length >= ${n}`, { what });
+
+test('/radio: after MEMO the M.CH keys select the radio channel, and VFO puts them back to tuning the VFO', async () => {
+    const page = await radioPage();
+    try {
+        await clickButton(page, '.rp-mem-keys', 'MEMO');
+        await waitForPaths(page, 1, 'memory mode');
+        await clickButton(page, '.rp-mem-keys', MCH_UP);
+        await waitForPaths(page, 2, 'the channel select');
+        let w = await memPaths(page);
+        expect(JSON.stringify(w) === JSON.stringify(['/api/memory/radio-mode/memory', '/api/memory/radio-select/1']), `wrote ${JSON.stringify(w)}`);
+        await page.clearWrites();
+        await clickButton(page, '.rp-mem-keys', 'VFO');
+        await waitForPaths(page, 1, 'VFO mode');
+        await clickButton(page, '.rp-mem-keys', MCH_UP);
+        await waitForPaths(page, 2, 'the step');
+        w = await memPaths(page);
+        expect(JSON.stringify(w) === JSON.stringify(['/api/memory/radio-mode/vfo', '/api/memory/radio-channel/3/to-vfo/a']), `wrote ${JSON.stringify(w)}`);
+    } finally { await page.close(); }
+});
+
+test('/radio: SCAN goes to memory mode and starts the memory scan; a second press stops it', async () => {
+    const page = await radioPage();
+    try {
+        await clickButton(page, '.rp-mem-keys', 'SCAN');
+        await waitForPaths(page, 2, 'the scan start');
+        await page.waitFor(`[...document.querySelectorAll('.rp-mem-keys .rp-sub')].some(s => s.textContent === 'STOP')`, { what: 'STOP on SCAN' });
+        await clickButton(page, '.rp-mem-keys', 'SCAN');
+        await waitForPaths(page, 3, 'the scan stop');
+        const w = await memPaths(page);
+        expect(JSON.stringify(w) === JSON.stringify(['/api/memory/radio-mode/memory', '/api/memory/radio-scan/memory', '/api/memory/radio-scan/stop']), `wrote ${JSON.stringify(w)}`);
+    } finally { await page.close(); }
+});
+
+test('/radio: S.SCAN starts the select memory scan and RESUME toggles on and off', async () => {
+    const page = await radioPage();
+    try {
+        await clickButton(page, '.rp-mem-keys', 'S.SCAN');
+        await waitForPaths(page, 2, 'the select scan');
+        await clickButton(page, '.rp-mem-keys', 'RESUME');
+        await waitForPaths(page, 3, 'resume on');
+        await page.waitFor(`[...document.querySelectorAll('.rp-mem-keys .rp-sub')].some(s => s.textContent === 'ON')`, { what: 'ON on RESUME' });
+        await clickButton(page, '.rp-mem-keys', 'RESUME');
+        await waitForPaths(page, 4, 'resume off');
+        const w = await memPaths(page);
+        expect(JSON.stringify(w) === JSON.stringify(['/api/memory/radio-mode/memory', '/api/memory/radio-scan/select',
+            '/api/memory/radio-scan/resume-on', '/api/memory/radio-scan/resume-off']), `wrote ${JSON.stringify(w)}`);
+    } finally { await page.close(); }
+});
+
 test('/radio: M>VFO pressed again closes its list', async () => {
     const page = await radioPage();
     try {

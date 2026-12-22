@@ -349,6 +349,8 @@ namespace Icom_Web_Control.Services.Civ
         //   07 A0 = equalize (make VFO A and VFO B the same)
         //   07 B0 = exchange VFO A with VFO B
         public const byte CmdSelectVfo = 0x07;
+        public const byte CmdMemoryMode = 0x08;
+        public const byte CmdScan = 0x0E;
         public const byte VfoSelectA = 0x00;
         public const byte VfoSelectB = 0x01;
         public const byte VfoEqualize = 0xA0;

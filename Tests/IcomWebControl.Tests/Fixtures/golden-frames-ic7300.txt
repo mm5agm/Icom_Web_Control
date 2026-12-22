@@ -143,6 +143,8 @@ NudgeIfFilterWidthAsync(A, 1)
   FE FE 94 E0 1A 03 35 FD
 PlayVoiceMemoryAsync(5)
   FE FE 94 E0 28 00 05 FD
+RadioScanAsync(Memory)
+  FE FE 94 E0 0E 22 FD
 ReadMemoryChannelAsync(5)
   FE FE 94 E0 1A 00 00 05 FD
 ReadMenuItemAsync(5)
@@ -151,6 +153,9 @@ ReadPanelSettingAsync(20, 2)
   FE FE 94 E0 14 02 FD
 ReadSMeterAsync(A)
   FE FE 94 E0 15 02 FD
+SelectMemoryBankAsync(1)
+SelectMemoryChannelAsync(5)
+  FE FE 94 E0 08 00 05 FD
 SelectVfoAsync(A)
   FE FE 94 E0 07 00 FD
 SendCwMessageAsync(CQ)
@@ -203,6 +208,10 @@ SetManualNotchAsync(False)
   FE FE 94 E0 16 48 00 FD
 SetManualNotchWidthAsync(1)
   FE FE 94 E0 16 57 01 FD
+SetMemoryModeAsync(True)
+  FE FE 94 E0 08 FD
+SetMemoryModeAsync(False)
+  FE FE 94 E0 07 FD
 SetMicGainPercentAsync(50)
   FE FE 94 E0 14 0B 01 28 FD
 SetModeAsync(A, USB)

@@ -3401,6 +3401,59 @@ namespace Icom_Web_Control.Services
         private const int MemoryNameLength = 16;
         private static readonly byte[] DefaultToneFreq = { 0x00, 0x08, 0x85 }; // 88.5 Hz
 
+        // -- Memory mode, channel and bank select, and the radio's own scans (07, 08, 0E).
+        // The allow-list refuses these on a radio whose profile lacks them.
+
+        private async Task<bool> SendAckedAsync(string what, CancellationToken cancellationToken, params byte[] body)
+        {
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress, body);
+            var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
+            if (reply != null && reply.Cmd == CivProtocol.AckOk) return true;
+            _logger.LogWarning("[CivRadioController] {What} was not acknowledged", what);
+            return false;
+        }
+
+        public Task<bool> SetMemoryModeAsync(bool memory, CancellationToken cancellationToken = default) =>
+            memory
+                ? SendAckedAsync("Memory mode", cancellationToken, CivProtocol.CmdMemoryMode)
+                : SendAckedAsync("VFO mode", cancellationToken, CivProtocol.CmdSelectVfo);
+
+        public async Task<bool> SelectMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
+        {
+            var profile = RadioProfile.OrDefault(ModelId);
+            if (channel < 1 || channel > profile.MemoryChannels) return false;
+            int ch = channel;
+            if (profile.MemoryBanks > 0)
+            {
+                int bank = (channel - 1) / Ic7100MemoryCodec.ChannelsPerBank + 1;
+                ch = (channel - 1) % Ic7100MemoryCodec.ChannelsPerBank + 1;
+                if (!await SelectMemoryBankAsync(bank, cancellationToken)) return false;
+            }
+            return await SendAckedAsync($"Memory channel {channel}", cancellationToken,
+                CivProtocol.CmdMemoryMode, 0x00, (byte)(((ch / 10) << 4) | (ch % 10)));
+        }
+
+        public Task<bool> SelectMemoryBankAsync(int bank, CancellationToken cancellationToken = default)
+        {
+            var profile = RadioProfile.OrDefault(ModelId);
+            if (bank < 1 || bank > profile.MemoryBanks) return Task.FromResult(false);
+            return SendAckedAsync($"Memory bank {bank}", cancellationToken,
+                CivProtocol.CmdMemoryMode, 0xA0, (byte)bank);
+        }
+
+        public Task<bool> RadioScanAsync(RadioScanAction action, CancellationToken cancellationToken = default)
+        {
+            byte sub = action switch
+            {
+                RadioScanAction.Memory => 0x22,
+                RadioScanAction.SelectMemory => 0x23,
+                RadioScanAction.ResumeOff => 0xD0,
+                RadioScanAction.ResumeOn => 0xD3,
+                _ => 0x00,
+            };
+            return SendAckedAsync($"Scan {action}", cancellationToken, CivProtocol.CmdScan, sub);
+        }
+
         public async Task<RadioMemoryChannel?> ReadMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
         {
             var profile = RadioProfile.OrDefault(ModelId);

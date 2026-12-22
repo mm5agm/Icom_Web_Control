@@ -21,7 +21,7 @@ The shared-core architecture holds up well. Core already keeps the radio out ("i
 
 ### Before any work: one question to settle
 
-**Which radio, and which command set?** The Jupiter can also emulate the **Pegasus (Model 566)**, using a different command set (the Pegasus Programmer's Reference Guide, which is not in `docs/manuals`). In Pegasus mode the front panel is locked out. The manual warns never to mix the two sets. If the target user has a Pegasus 566, or wants Pegasus-mode control, this plan's protocol section does not apply, and the Pegasus guide is needed first. Everything below assumes a **Jupiter 538 using its native command set**, with the front panel still working.
+**Which radio, and which command set?** The Jupiter can also emulate the **Pegasus (Model 550)**, using a different command set (the Pegasus Programmer's Reference Guide, which is not in `docs/manuals`). In Pegasus mode the front panel is locked out. The manual warns never to mix the two sets. If the target user has a Pegasus 550, or wants Pegasus-mode control, this plan's protocol section does not apply, and the Pegasus guide is needed first. Everything below assumes a **Jupiter 538 using its native command set**, with the front panel still working.
 
 ---
 
