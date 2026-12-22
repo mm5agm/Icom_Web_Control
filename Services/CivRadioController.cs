@@ -3454,6 +3454,9 @@ namespace Icom_Web_Control.Services
             return SendAckedAsync($"Scan {action}", cancellationToken, CivProtocol.CmdScan, sub);
         }
 
+        public Task<bool> RadioScanCodeAsync(byte sub, CancellationToken cancellationToken = default) =>
+            SendAckedAsync($"Scan 0E {sub:X2}", cancellationToken, CivProtocol.CmdScan, sub);
+
         public async Task<RadioMemoryChannel?> ReadMemoryChannelAsync(int channel, CancellationToken cancellationToken = default)
         {
             var profile = RadioProfile.OrDefault(ModelId);

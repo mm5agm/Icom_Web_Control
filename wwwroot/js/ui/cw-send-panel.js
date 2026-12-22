@@ -32,6 +32,11 @@ const CURSOR_MS = 40;
 // here is silence between pieces, so it is small on purpose.
 const TIMING_MARGIN_MS = 250;
 const TIMING_MARGIN_FRAC = 0.03;
+// A heavy dot/dash ratio keyed by the radio runs a touch longer than the
+// sum IWC works out, so the end of one piece can clip the next (seen on
+// YWC D#686, 2026-12-22; IWC times pieces the same way). 2% of the keying
+// time per unit of dash over 3, so 1:4 adds 2% and 1:4.5 adds 3%.
+const HEAVY_WEIGHT_FRAC_PER_UNIT = 0.02;
 // The radio's Dot/Dash Ratio lengthens every dash, so a piece keyed at
 // 1:1:3.5 runs longer than the textbook 1:1:3; timed at 1:1:3 the next
 // piece would go out while the last was still keying (YWC D#686, seen on a
@@ -488,7 +493,8 @@ export class CwSendPanel {
     // speed the slider shows. Stop resolves it early.
     _follow(sent, wpm) {
         const keying = Math.max(300, durationMs(sent, wpm, this._dash()));
-        const margin = TIMING_MARGIN_MS + keying * TIMING_MARGIN_FRAC;
+        const margin = TIMING_MARGIN_MS + keying * (TIMING_MARGIN_FRAC
+            + HEAVY_WEIGHT_FRAC_PER_UNIT * Math.max(0, this._dash() - 3));
         return new Promise(resolve => {
             const id = setTimeout(() => { this._wait = null; resolve(); }, keying + margin);
             this._wait = { resolve: () => { clearTimeout(id); this._wait = null; resolve(); } };

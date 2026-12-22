@@ -185,6 +185,23 @@ The radio has only 99 channels and the app can hold more, so if your list is lon
 - **The scan stops by itself** if the radio transmits, if you tune the radio away from the memory, or if the radio disconnects. The message under the buttons says why it stopped.
 - The scan uses your list in IWC, not the memory channels on the radio, and you need at least two memories with a frequency.
 
+### The radio's own scans
+
+On the IC-7300, IC-7300MK2 and IC-7100 the stop-level list also has the radio's own scans, under **The radio's own scan**. Choose one and press **Scan**. They are the same scans as on the radio's SCAN screen *(new in v1.7.2-pre11)*:
+
+- **Memory scan** scans the radio's memory channels. **Select memory scan (SEL channels)** only visits the channels marked SEL on the radio; the radio won't start it until at least 2 channels are marked. IWC puts the radio in memory mode first.
+- **Mode select scan** (IC-7100 only) scans the memory channels set to the same mode as the one the radio is on.
+- **Programmed scan (edges P1 to P2)** sweeps between the scan edges stored in channels P1 and P2. **Fine programmed scan** does the same, slowing down on a signal. IWC puts the radio on the VFO first.
+- **ΔF scan ±5 kHz** to **±1 MHz** sweeps either side of the frequency the radio is on, by the span you choose. **Fine ΔF scan** uses the span already set on the radio. These work from the VFO or a memory channel.
+
+The **Scan resume** list beside it sets what the radio does when it finds a signal: **Resume on** pauses about 10 seconds and then moves on; **Resume off** stops on the signal. The radio can't be asked which it is set to, so the list shows what IWC last set.
+
+- **The radio decides where to stop**, using its squelch. With the squelch open every channel counts as a signal, so a memory scan with resume on moves on about every 10 seconds.
+- **The message under the buttons** shows the frequency as the radio scans.
+- Press **Stop scan** to stop. If the radio transmits or disconnects, IWC marks the scan stopped. The radio doesn't report its scan, so one that stops by itself, or is stopped on the radio's front panel, isn't seen: press **Stop scan** to clear it. The radio stays where the scan stopped.
+- Classic, Experimental and the new radio panel all have these scans. On the radio panel they are under the **SCAN** key ([Radio Panel](../reference/radio-panel.md)).
+- The IC-9700 has none of these yet: IWC doesn't send it scan commands.
+
 ## Memory Banks
 
 Memory banks let you save the current memory list under a name and reload it later. This is useful if you use different sets of memories for different operating scenarios — for example a "Daily" bank for regular operating and a "Contest" bank with contest-specific frequencies.

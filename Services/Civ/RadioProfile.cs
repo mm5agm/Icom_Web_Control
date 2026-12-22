@@ -208,7 +208,7 @@ namespace Icom_Web_Control.Services.Civ
         public int WattsFor(long hz, int percent) =>
             (int)Math.Round(percent * MaxWattsAt(hz) / 100.0, MidpointRounding.AwayFromZero);
 
-        private bool AllowsCommand(byte command, byte sub) =>
+        internal bool AllowsCommand(byte command, byte sub) =>
             _allowed == null || (_allowed.TryGetValue(command, out var rule) && rule.Allows(true, sub));
 
         private bool AllowsBare(byte command) =>
@@ -303,7 +303,8 @@ namespace Icom_Web_Control.Services.Civ
                 [0x06] = CommandRule.Any,                                   // set mode
                 [0x07] = CommandRule.ReadOrSubs(0x00, 0x01, 0xA0, 0xB0),    // VFO mode, VFO A, B, A=B, A/B
                 [0x08] = CommandRule.Any,                                   // memory mode, channel, bank (A0 01-05)
-                [0x0E] = CommandRule.Subs(0x00, 0x22, 0x23, 0xD0, 0xD3),    // scan: stop, memory, select memory, resume off/on
+                [0x0E] = CommandRule.Subs(0x00, 0x02, 0x03, 0x12, 0x13, 0x22, 0x23, 0x24,
+                                          0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xD0, 0xD3),  // scan: stop, programmed, ΔF, fine, memory, select, mode select, ΔF spans, resume off/on
                 [0x0F] = CommandRule.ReadOrSubs(0x00, 0x01),                // split
                 [0x11] = CommandRule.ReadOrSubs(0x00, 0x12),                // attenuator: off, 12 dB
                 [0x14] = CommandRule.Subs(0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,

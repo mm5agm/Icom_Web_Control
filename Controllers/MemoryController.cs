@@ -36,6 +36,8 @@ namespace Icom_Web_Control.Controllers
         private readonly MemoryBankService _bankService;
         private readonly IRadioController _radio;
         private readonly MemoryListScanner _scanner;
+        private readonly IcomRadioScan _radioScan;
+        private static volatile bool _lastWasRadio;
 
         // A 7300's record written to another radio's layout would corrupt the channel.
         private const string NoMemoryWritesText =
@@ -56,7 +58,8 @@ namespace Icom_Web_Control.Controllers
             IWebHostEnvironment env,
             MemoryBankService bankService,
             IRadioController radio,
-            MemoryListScanner scanner)
+            MemoryListScanner scanner,
+            IcomRadioScan radioScan)
         {
             _memoryService = memoryService;
             _settingsService = settingsService;
@@ -66,6 +69,7 @@ namespace Icom_Web_Control.Controllers
             _bankService = bankService;
             _radio = radio;
             _scanner = scanner;
+            _radioScan = radioScan;
         }
 
         // ── CRUD ─────────────────────────────────────────────────────────────
@@ -86,7 +90,9 @@ namespace Icom_Web_Control.Controllers
                 lastChannel = RadioChannelCount,
                 dual = RadioCapabilities.IsDualReceiver(model),
                 canScan = true,
-                scanning = _scanner.Status.Scanning,
+                scanning = _scanner.Status.Scanning || _radioScan.Current.Scanning,
+                radioScans = _radio.IsConnected ? IcomRadioScan.Kinds(RadioProfile.OrDefault(_radio.ModelId)) : Array.Empty<string>(),
+                scanResume = _radio.IsConnected ? IcomRadioScan.ResumeChoices(RadioProfile.OrDefault(_radio.ModelId)) : Array.Empty<string>(),
                 memoryMode = RadioProfile.OrDefault(_radio.ModelId).HasMemoryMode,
                 banks = RadioProfile.OrDefault(_radio.ModelId).MemoryBanks,
                 radioScan = RadioProfile.OrDefault(_radio.ModelId).HasRadioScan,
@@ -113,6 +119,7 @@ namespace Icom_Web_Control.Controllers
             bool memory = string.Equals(mode, "memory", StringComparison.OrdinalIgnoreCase);
             if (!memory && !string.Equals(mode, "vfo", StringComparison.OrdinalIgnoreCase))
                 return Task.FromResult<IActionResult>(BadRequest(new { error = "Mode is memory or vfo." }));
+            _radioScan.MarkStopped();
             return RadioAck(() => _radio.SetMemoryModeAsync(memory, CancellationToken.None), memory ? "memory mode" : "VFO mode");
         }
 
@@ -123,6 +130,7 @@ namespace Icom_Web_Control.Controllers
                 return Task.FromResult<IActionResult>(Conflict(new { error = "IWC can't switch this radio to memory mode." }));
             if (ch < 1 || ch > RadioChannelCount)
                 return Task.FromResult<IActionResult>(BadRequest(new { error = "No such channel." }));
+            _radioScan.MarkStopped();
             return RadioAck(() => _radio.SelectMemoryChannelAsync(ch, CancellationToken.None), $"channel {ch}");
         }
 
@@ -134,26 +142,28 @@ namespace Icom_Web_Control.Controllers
                 return Task.FromResult<IActionResult>(Conflict(new { error = "This radio has no memory banks IWC can select." }));
             if (bank < 1 || bank > profile.MemoryBanks)
                 return Task.FromResult<IActionResult>(BadRequest(new { error = "No such bank." }));
+            _radioScan.MarkStopped();
             return RadioAck(() => _radio.SelectMemoryBankAsync(bank, CancellationToken.None), $"bank {bank}");
         }
 
         // Not {action}: that name is reserved for MVC's own route token.
         [HttpPost("radio-scan/{what}")]
-        public Task<IActionResult> RadioScan(string what)
+        public async Task<IActionResult> RadioScan(string what)
         {
             if (!RadioProfile.OrDefault(_radio.ModelId).HasRadioScan)
-                return Task.FromResult<IActionResult>(Conflict(new { error = "IWC can't start this radio's own scans." }));
-            RadioScanAction? a = what.ToLowerInvariant() switch
+                return Conflict(new { error = "IWC can't start this radio's own scans." });
+            if (!_radio.IsConnected) return StatusCode(503, new { error = "Radio is not connected." });
+            what = what.ToLowerInvariant();
+            string? why;
+            if (what == "stop") { await _radioScan.StopAsync(); return Ok(new { ok = true }); }
+            if (what == "resume-on" || what == "resume-off") why = await _radioScan.SetResumeAsync(what[7..]);
+            else
             {
-                "stop" => RadioScanAction.Stop,
-                "memory" => RadioScanAction.Memory,
-                "select" => RadioScanAction.SelectMemory,
-                "resume-on" => RadioScanAction.ResumeOn,
-                "resume-off" => RadioScanAction.ResumeOff,
-                _ => null,
-            };
-            if (a == null) return Task.FromResult<IActionResult>(BadRequest(new { error = "Unknown scan action." }));
-            return RadioAck(() => _radio.RadioScanAsync(a.Value, CancellationToken.None), "the scan command");
+                if (_scanner.Status.Scanning) return Conflict(new { error = "The list scan is running. Stop it first." });
+                _lastWasRadio = true;
+                why = await _radioScan.StartAsync(what);
+            }
+            return why == null ? Ok(new { ok = true }) : Conflict(new { error = why });
         }
 
         // ── List scan ───────────────────────────────────────────────────────
@@ -163,9 +173,30 @@ namespace Icom_Web_Control.Controllers
         public class ScanRequest
         {
             public string Action { get; set; } = "";   // "start" or "stop"
-            /// <summary>Raw S-meter value to stop at; the page works it out
-            /// from the operator's S-level and their meter calibration.</summary>
+            /// <summary>"list" (default) or "radio".</summary>
+            public string? Source { get; set; }
+            /// <summary>Raw S-meter value to stop at (list scan only); the page
+            /// works it out from the operator's S-level and their meter calibration.</summary>
             public int ThresholdRaw { get; set; }
+            /// <summary>Radio scan only: which one (radio-support radioScans); memory if empty.</summary>
+            public string? Kind { get; set; }
+        }
+
+        public class ScanResumeRequest
+        {
+            public string Value { get; set; } = "";
+        }
+
+        // The radio's scan resume, off (0E D0) or on (0E D3). The radio can't
+        // be asked, so GET gives the last value IWC set, or null.
+        [HttpGet("scan-resume")]
+        public IActionResult ScanResume() => Ok(new { value = _radioScan.Resume });
+
+        [HttpPost("scan-resume")]
+        public async Task<IActionResult> SetScanResume([FromBody] ScanResumeRequest request)
+        {
+            var why = await _radioScan.SetResumeAsync(request?.Value ?? "");
+            return why == null ? Ok(new { value = request!.Value }) : Conflict(new { error = why });
         }
 
         [HttpGet("scan")]
@@ -173,9 +204,21 @@ namespace Icom_Web_Control.Controllers
 
         private object ScanStatusBody()
         {
+            var rs = _radioScan.Current;
+            if (rs.Scanning || (_lastWasRadio && !_scanner.Status.Scanning))
+                return new
+                {
+                    source = "radio",
+                    scanning = rs.Scanning,
+                    stoppedBy = rs.StoppedBy.ToString().ToLowerInvariant(),
+                    memoryId = (int?)null,
+                    label = (string?)null,
+                    frequencyHz = rs.FrequencyHz,
+                };
             var st = _scanner.Status;
             return new
             {
+                source = "list",
                 scanning = st.Scanning,
                 stoppedBy = st.StoppedBy.ToString().ToLowerInvariant(),
                 memoryId = st.MemoryId,
@@ -185,7 +228,7 @@ namespace Icom_Web_Control.Controllers
         }
 
         [HttpPost("scan")]
-        public IActionResult Scan([FromBody] ScanRequest request)
+        public async Task<IActionResult> Scan([FromBody] ScanRequest request)
         {
             bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
             if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
@@ -193,9 +236,14 @@ namespace Icom_Web_Control.Controllers
             if (!start)
             {
                 _scanner.Stop();
+                if (_radioScan.Current.Scanning || _lastWasRadio) await _radioScan.StopAsync();
                 return Ok(ScanStatusBody());
             }
-            var why = _scanner.Start(request!.ThresholdRaw);
+            bool radio = string.Equals(request!.Source, "radio", StringComparison.OrdinalIgnoreCase);
+            if (radio ? _scanner.Status.Scanning : _radioScan.Current.Scanning)
+                return Conflict(new { error = "The other scan is running. Stop it first." });
+            _lastWasRadio = radio;
+            var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw);
             return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
         }
 
