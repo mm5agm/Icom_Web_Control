@@ -10,6 +10,18 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre12 (2026-12-23)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre11 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**Scan banks: scan a saved bank without loading it** (as in Yaesu Web Control v2.5.8-pre25)
+
+- The list beside **Scan** now has **Scan bank:** and each of your saved memory banks. The scan uses that bank and never loads it, so your memories stay as they are. Make one bank per set you scan, such as "Scan HF" and "Scan 6m".
+- On the radio panel, the **SCAN** key's list has a **SCAN A BANK** group, and the Memories window has the same choice beside **SCAN**.
+- **Add to bank…** (right-click a memory in the Memory Panel) copies one memory into a bank without loading it. In the radio panel's Memories window, choose the bank under **BANK** and right-click a memory.
+- **Show a bank's entries…** in the Memory Panel's Banks list shows a bank without loading it, with **✕** to take a memory out.
+- Tried only in the automated tests: not yet on the simulated radio, in a browser or on a real radio.
+
 ---
 
 ### v1.7.2-pre11 (2026-12-22)
