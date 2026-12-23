@@ -85,13 +85,15 @@
         </div>
         <div class="cwp-row mt-2">
             <label>Key line <select id="cwpKeyPort"><option value="">Dry run: log only</option></select></label>
+            <label>Signal <select id="cwpKeySignal"><option value="DTR">DTR</option><option value="RTS">RTS</option></select></label>
             <span id="cwpKeyPortStatus"></span>
         </div>
         <div class="cwp-note">
-            Keying the radio uses DTR on a USB COM port of the radio. On the radio, set
-            <b>USB Keying (CW)</b> to DTR (MENU &gt; SET &gt; Connectors), and choose the same port here:
+            Keying the radio uses DTR or RTS (your choice under Signal) on a USB COM port of the radio. On the radio, set
+            <b>USB Keying (CW)</b> to the same line (MENU &gt; SET &gt; Connectors), and choose the same port here:
             on an original IC-7300 that is its one USB port, which is also IWC's CI-V port, so IWC keys
-            it through the port it already has open. On an IC-7300MK2, choose the port the radio's menu names.
+            it through the port it already has open, by DTR only (RTS on that port is usually USB SEND, which is PTT).
+            On an IC-7300MK2, choose the port the radio's menu names.
             <b>Choosing a COM port here may transmit at once</b>: use a dummy load or be ready to be on the air.
             The key line goes back to the dry run whenever IWC restarts.
         </div>

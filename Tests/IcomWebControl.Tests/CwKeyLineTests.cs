@@ -64,6 +64,32 @@ public class CwKeyLineTests
     }
 
     [Fact]
+    public void The_CI_V_port_line_is_always_DTR() =>
+        Assert.Equal(CwKeySignal.Dtr, new CivDtrCwKeyLine(new FakeCiv(), "COM5").Signal);
+
+    [Fact]
+    public void The_service_refuses_RTS_on_the_CI_V_port_and_touches_no_line()
+    {
+        // RTS on an Icom's CI-V port is usually USB SEND, which is PTT.
+        var civ = new FakeCiv();
+        using var service = new CwKeyingService(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<CwKeyingService>.Instance, civ);
+        var error = service.SetKeyPort("com5", "RTS");
+        Assert.NotNull(error);
+        Assert.Contains("DTR only", error);
+        Assert.Empty(civ.Dtr);
+        Assert.False(service.Live);
+    }
+
+    [Theory]
+    [InlineData("RTS", CwKeySignal.Rts)]
+    [InlineData(" rts ", CwKeySignal.Rts)]
+    [InlineData("DTR", CwKeySignal.Dtr)]
+    [InlineData(null, CwKeySignal.Dtr)]
+    [InlineData("CTS", CwKeySignal.Dtr)]
+    public void Signal_is_RTS_only_when_asked_for(string? text, CwKeySignal expected) =>
+        Assert.Equal(expected, CwKeySignals.Parse(text));
+
+    [Fact]
     public void A_CI_V_client_without_a_DTR_line_refuses()
     {
         ICivClient replay = new ReplayCivClient(null!);
