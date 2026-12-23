@@ -153,7 +153,7 @@ namespace Icom_Web_Control.Hubs
         // jitter buffer and reports back on CwKeyReport.
         public void CwKey(RadioWebControl.Core.Services.Cw.CwKeyPacket packet) => _cwKeying.Receive(Context.ConnectionId, packet);
         public object CwKeyLineStatus() => _cwKeying.LineStatus();
-        public string? CwSetKeyLine(string? port) => _cwKeying.SetKeyPort(port);
+        public string? CwSetKeyLine(string? port, string? signal) => _cwKeying.SetKeyPort(port, signal);
 
         // What the paddle page's keyer sent, read back as text there, passed
         // to the other pages for the CW Send log. Whether it reached the radio

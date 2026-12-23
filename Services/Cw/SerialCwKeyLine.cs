@@ -5,24 +5,39 @@ using Icom_Web_Control.Services.Civ;
 
 namespace Icom_Web_Control.Services.Cw
 {
-    /// <summary>A key line on a COM port, keyed by DTR.</summary>
+    /// <summary>Which line of the key port keys the radio.</summary>
+    public enum CwKeySignal { Dtr, Rts }
+
+    public static class CwKeySignals
+    {
+        /// <summary>"RTS" (any case) is RTS; anything else, or nothing, is DTR as it always was.</summary>
+        public static CwKeySignal Parse(string? text) =>
+            string.Equals(text?.Trim(), "RTS", StringComparison.OrdinalIgnoreCase) ? CwKeySignal.Rts : CwKeySignal.Dtr;
+
+        public static string Name(CwKeySignal s) => s == CwKeySignal.Rts ? "RTS" : "DTR";
+    }
+
+    /// <summary>A key line on a COM port, keyed by DTR or RTS.</summary>
     public interface IPortCwKeyLine : ICwKeyLine, IDisposable
     {
         string PortName { get; }
+        CwKeySignal Signal { get; }
     }
 
     /// <summary>
-    /// Keys the radio by DTR on a COM port of its own: the IC-7300MK2's
-    /// second USB port, when its USB Keying (CW) menu is set to DTR on that
-    /// port. The port opens with DTR and RTS low, and is set low again straight
-    /// after opening in case the driver raised it. Closing sets DTR low first.
+    /// Keys the radio by DTR or RTS on a COM port of its own: the IC-7300MK2's
+    /// second USB port, when its USB Keying (CW) menu is set to the same line
+    /// on that port. The port opens with DTR and RTS low, and is set low again
+    /// straight after opening in case the driver raised it. Only the chosen
+    /// line is ever raised. Closing sets both low first.
     /// </summary>
     public sealed class SerialCwKeyLine : IPortCwKeyLine
     {
         private readonly SerialPort _port;
 
-        public SerialCwKeyLine(string portName)
+        public SerialCwKeyLine(string portName, CwKeySignal signal = CwKeySignal.Dtr)
         {
+            Signal = signal;
             _port = new SerialPort(portName)
             {
                 Handshake = Handshake.None,
@@ -36,12 +51,19 @@ namespace Icom_Web_Control.Services.Cw
 
         public string PortName => _port.PortName;
 
+        public CwKeySignal Signal { get; }
+
         /// <summary>Throws if the port has gone (cable pulled); the service lets go and drops back to the dry run.</summary>
-        public void SetKey(bool down) => _port.DtrEnable = down;
+        public void SetKey(bool down)
+        {
+            if (Signal == CwKeySignal.Rts) _port.RtsEnable = down;
+            else _port.DtrEnable = down;
+        }
 
         public void Dispose()
         {
             try { _port.DtrEnable = false; } catch { /* the port may already be gone */ }
+            try { _port.RtsEnable = false; } catch { /* the port may already be gone */ }
             _port.Dispose();
         }
 
@@ -103,6 +125,9 @@ namespace Icom_Web_Control.Services.Cw
         }
 
         public string PortName { get; }
+
+        /// <summary>Always DTR: on the CI-V port RTS is usually USB SEND (PTT), so it is never offered.</summary>
+        public CwKeySignal Signal => CwKeySignal.Dtr;
 
         public void SetKey(bool down)
         {

@@ -1,6 +1,6 @@
 # Key CW with a paddle
 
-Send CW with your own paddle. The paddle goes into a small USB adapter that shows up as a MIDI device, and the adapter plugs into the computer the browser runs on. That can be the shack PC, or a laptop somewhere else in the house. The keyer and the sidetone run in the browser, so what you hear never waits on the network. IWC on the shack PC gets the keying and plays it on DTR of the radio's USB COM port, which keys the radio.
+Send CW with your own paddle. The paddle goes into a small USB adapter that shows up as a MIDI device, and the adapter plugs into the computer the browser runs on. That can be the shack PC, or a laptop somewhere else in the house. The keyer and the sidetone run in the browser, so what you hear never waits on the network. IWC on the shack PC gets the keying and plays it on DTR or RTS (your choice) of the radio's USB COM port, which keys the radio.
 
 **It is for operating away from the radio.** If you sit at the radio, plug the paddle into the radio's KEY jack and use its own keyer: that has no delay and needs nothing from IWC. CW Paddle is for when the radio is somewhere else, such as a remote station, the shack at the bottom of the garden, or a laptop in another room, and you still want to send with a paddle.
 
@@ -65,14 +65,15 @@ What you send appears in the page's **What the keyer sent** box, and in the **CW
 
 To go on the air:
 
-1. **On the radio:** set **USB Keying (CW)** to **DTR**. On the IC-7300 it is under **MENU → SET → Connectors → USB SEND/Keying**; check your radio's manual if the menu differs.
+1. **On the radio:** set **USB Keying (CW)** to **DTR** (or **RTS** on a port other than the CI-V port). On the IC-7300 it is under **MENU → SET → Connectors → USB SEND/Keying**; check your radio's manual if the menu differs.
 2. Put the radio in **CW**.
 3. Tick **Send to the shack PC**.
-4. In **Key line**, choose the COM port the radio keys from:
-    - **IC-7300:** the radio has one USB COM port, which IWC already uses for CI-V. It is listed as *the CI-V port*. Choose it: IWC raises DTR on the port it already has open, so CI-V carries on as before.
+4. In **Signal**, choose the same line as USB Keying (CW): **DTR** or **RTS**. The page remembers it.
+5. In **Key line**, choose the COM port the radio keys from:
+    - **IC-7300:** the radio has one USB COM port, which IWC already uses for CI-V. It is listed as *the CI-V port*. Choose it: IWC raises DTR on the port it already has open, so CI-V carries on as before. On the CI-V port IWC keys by DTR only, because RTS there is usually USB SEND, which is PTT.
     - **IC-7300MK2:** the radio has two USB COM ports. Choose the one its USB Keying (CW) menu names. That may be the CI-V port, or the other one.
 
-> ⚠️ **Choosing a COM port in Key line may transmit at once.** With USB Keying (CW) set to DTR the radio can go to transmit as soon as DTR is raised, whatever break-in is set to. Connect a dummy load, or be ready to be on the air. Choose **Dry run: log only** to stop keying.
+> ⚠️ **Choosing a COM port in Key line may transmit at once.** With USB Keying (CW) set to DTR or RTS the radio can go to transmit as soon as that line is raised, whatever break-in is set to. Connect a dummy load, or be ready to be on the air. Choose **Dry run: log only** to stop keying.
 
 **The delay.** IWC holds the keying for 150 ms before playing it, so that network hiccups don't chop up your Morse. The radio therefore follows your sidetone by about 150 ms plus the network time. That doesn't matter for sending, but with full break-in you hear the band later by the same amount. The log under the page shows how much of the 150 ms the network used. *Some keying played late* means the network needed more than 150 ms.
 
@@ -87,7 +88,7 @@ To go on the air:
 | The board list is empty when installing | Hold **BOOT** while you plug the board in, let go, and press **Install / Update** again. If it is still empty, try another USB cable: some cables carry power only. |
 | *The board did not answer* | Unplug the board, plug it back in, and press **Install / Update** again. If that fails, use BOOT as above. |
 | The adapter stops answering after sitting idle | Unplug it and plug it back in. If it keeps happening, turn off USB selective suspend in the Windows power plan. |
-| Keying arrives but the radio doesn't transmit | Set **USB Keying (CW) = DTR** on the radio, check that the radio is in CW, and on an IC-7300MK2 try the other COM port. |
+| Keying arrives but the radio doesn't transmit | Check that **USB Keying (CW)** on the radio matches **Signal**, that the radio is in CW, and on an IC-7300MK2 try the other COM port. |
 | *... is in use by another program* | WSJT-X or a logger may have the port open for PTT. Close it, or choose another port. |
 | Morse on the air is choppy | The log says when the network went over the 150 ms buffer. Use a wired connection or a closer Wi-Fi access point. |
 

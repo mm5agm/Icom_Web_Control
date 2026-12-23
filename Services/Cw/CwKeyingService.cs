@@ -40,8 +40,9 @@ namespace Icom_Web_Control.Services.Cw
     /// never waits on the network.
     ///
     /// The key line starts as the dry run (<see cref="DryRunCwKeyLine"/>) at
-    /// every start-up. The operator can switch it to DTR on a COM port from
-    /// the page; that choice is not saved. On an original IC-7300 that is the
+    /// every start-up. The operator can switch it to DTR or RTS on a COM port
+    /// from the page; the port is not saved (the page remembers DTR or RTS).
+    /// The CI-V port keys by DTR only: RTS there is usually USB SEND (PTT). On an original IC-7300 that is the
     /// CI-V port itself (its one USB port), keyed through IWC's own open
     /// handle (<see cref="CivDtrCwKeyLine"/>); on an IC-7300MK2 it can be its
     /// second USB port (<see cref="SerialCwKeyLine"/>). If the port fails
@@ -107,7 +108,7 @@ namespace Icom_Web_Control.Services.Cw
             return RadioProfile.TransmitBlockedFor(model) ? model : null;
         }
 
-        private string Mode => _serial is null ? "dry run" : $"DTR on {_serial.PortName}";
+        private string Mode => _serial is null ? "dry run" : $"{CwKeySignals.Name(_serial.Signal)} on {_serial.PortName}";
 
         /// <summary>The player's line: whichever is chosen. Called under _lock.</summary>
         private sealed class SwitchLine(CwKeyingService s) : ICwKeyLine
@@ -171,6 +172,7 @@ namespace Icom_Web_Control.Services.Cw
                 {
                     bufferMs = _player.BufferMs,
                     keyPort = _serial?.PortName,
+                    keySignal = _serial is null ? null : CwKeySignals.Name(_serial.Signal),
                     civPort = civ,
                     ports = ports.Select(p => new { name = p.Name, description = p.Description }),
                 };
@@ -178,15 +180,20 @@ namespace Icom_Web_Control.Services.Cw
         }
 
         /// <summary>
-        /// Chooses the key line: a COM port to key by DTR, or null for the dry
-        /// run. Lets go of the key first. Returns null when done, or why not.
+        /// Chooses the key line: a COM port to key by DTR or RTS ("DTR" when
+        /// not given), or null for the dry run. Lets go of the key first.
+        /// Returns null when done, or why not.
         /// </summary>
-        public string? SetKeyPort(string? port)
+        public string? SetKeyPort(string? port, string? signal = null)
         {
             port = string.IsNullOrWhiteSpace(port) ? null : port.Trim();
+            var sig = CwKeySignals.Parse(signal);
             lock (_lock)
             {
-                if (string.Equals(port, _serial?.PortName, StringComparison.OrdinalIgnoreCase)) return null;
+                if (string.Equals(port, _serial?.PortName, StringComparison.OrdinalIgnoreCase) && (port is null || sig == _serial!.Signal)) return null;
+                // Before anything is let go or closed: the CI-V port never keys by RTS.
+                if (sig == CwKeySignal.Rts && port is not null && string.Equals(port, _civ.PortName, StringComparison.OrdinalIgnoreCase))
+                    return $"{port} is the CI-V port, which keys by DTR only: RTS there is usually USB SEND, which is PTT. Choose DTR, or the radio's second USB port.";
                 if (_player.KeyDown) _player.Abort("the key line changed", NowMs);
                 CloseSerial();
                 if (port is null)
@@ -202,7 +209,7 @@ namespace Icom_Web_Control.Services.Cw
                     return $"The {blocked} is under test, and IWC doesn't transmit on it yet. The dry run still works.";
                 }
                 if (!OperatingSystem.IsWindows())
-                    return "Keying by DTR isn't available on this system yet. The dry run still works.";
+                    return "Keying by DTR or RTS isn't available on this system yet. The dry run still works.";
                 if (!SerialPort.GetPortNames().Contains(port, StringComparer.OrdinalIgnoreCase))
                     return $"{port} is not on this PC.";
                 try
@@ -211,7 +218,7 @@ namespace Icom_Web_Control.Services.Cw
                     // only one program open a port: key through IWC's handle.
                     _serial = string.Equals(port, _civ.PortName, StringComparison.OrdinalIgnoreCase)
                         ? new CivDtrCwKeyLine(_civ, port)
-                        : new SerialCwKeyLine(port);
+                        : new SerialCwKeyLine(port, sig);
                 }
                 catch (UnauthorizedAccessException)
                 {
@@ -221,7 +228,7 @@ namespace Icom_Web_Control.Services.Cw
                 {
                     return $"{port} could not be opened: {ex.Message}";
                 }
-                _logger.LogWarning("CW keying: keying the radio by DTR on {Port}{Civ}.", port,
+                _logger.LogWarning("CW keying: keying the radio by {Signal} on {Port}{Civ}.", CwKeySignals.Name(sig), port,
                     _serial is CivDtrCwKeyLine ? " (the CI-V port)" : "");
                 return null;
             }
