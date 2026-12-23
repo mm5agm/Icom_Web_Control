@@ -10,6 +10,19 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre13 (2026-12-23)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre12 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**CW Paddle: choose DTR or RTS for the key line** (as in Yaesu Web Control v2.5.8-pre26)
+
+- The CW Paddle page has a new **Signal** choice beside the key port: DTR or RTS. If DTR doesn't key your radio through a separate key port, try RTS.
+- The radio's own CI-V port keys by DTR only. RTS is refused there, because on an Icom it is usually USB SEND, which is PTT.
+- The key port still starts on the dry run each time; only the signal choice is remembered.
+- Tried only in the automated tests: not yet on the simulated radio, in a browser or on a real radio.
+
+---
+
 ### v1.7.2-pre12 (2026-12-23)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre11 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
