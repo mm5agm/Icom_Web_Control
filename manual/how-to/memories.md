@@ -185,6 +185,16 @@ The radio has only 99 channels and the app can hold more, so if your list is lon
 - **The scan stops by itself** if the radio transmits, if you tune the radio away from the memory, or if the radio disconnects. The message under the buttons says why it stopped.
 - The scan uses your list in IWC, not the memory channels on the radio, and you need at least two memories with a frequency.
 
+### Scanning a bank
+
+The scan doesn't have to use the memories you have now: it can scan one of your saved [memory banks](#memory-banks) instead, without loading it. Your memories stay as they are. This is handy when your list runs from 80 m to 6 m and holds SSB, data and AM channels, but you only want to scan a few of them: make a bank for each set you scan, such as "Scan HF" and "Scan 6m" *(new in v1.7.2-pre12)*.
+
+1. Make the bank: save a bank under a new name (**Save As…** on the Memories page), then take out what you don't want to scan, or start from a bank and add memories to it. See [Adding one memory to a bank](#adding-one-memory-to-a-bank).
+2. Choose it in the list beside **Scan**: **Scan my memory list**, or **Scan bank:** and the bank's name. The list only appears once you have a saved bank. On the radio panel, the **SCAN** key's list has a **SCAN A BANK** group as well.
+3. Press **Scan**. The message says **Scanning bank** and the bank's name.
+
+Everything else works as for the memory list: the stop level, two readings in a row, and carrying on from where it stopped. A bank holds copies of memories, so changing a memory in your list doesn't change its copy in the bank: add it to the bank again.
+
 ### The radio's own scans
 
 On the IC-7300, IC-7300MK2 and IC-7100 the stop-level list also has the radio's own scans, under **The radio's own scan**. Choose one and press **Scan**. They are the same scans as on the radio's SCAN screen *(new in v1.7.2-pre11)*:
@@ -224,6 +234,19 @@ A bank holds every field of every memory, advanced fields included. Before the f
 1. Select a bank from the dropdown.
 2. Click **Load**.
 3. Confirm the prompt — the current memory list is replaced with the bank contents and the page reloads.
+
+### Adding one memory to a bank
+
+You can copy a single memory into a bank without loading the bank:
+
+- In the **Memory Panel**, right-click a memory, choose **Add to bank…**, and pick the bank.
+- In the **MEMORIES** window of the radio panel, choose the bank under **BANK**, then right-click a memory under **CHANNELS**.
+
+The copy goes on the end of the bank. If it is the bank you have loaded, it is added to your memories as well.
+
+### Taking one memory out of a bank
+
+In the Memory Panel, open the **Banks…** list, choose **Show a bank's entries…**, and pick the bank. Its memories are listed without loading it; press **✕** beside one to take it out of the bank. If it is the bank you have loaded, the matching memory in your list goes too.
 
 **Deleting a bank:**
 

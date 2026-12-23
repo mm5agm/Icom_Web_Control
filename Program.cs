@@ -570,7 +570,8 @@ builder.Services.AddSingleton(sp =>
     var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("ListScan");
     return new RadioWebControl.Core.Services.MemoryListScanner(
         sp.GetRequiredService<RadioWebControl.Core.Services.MemoryService>(),
-        sp.GetRequiredService<Icom_Web_Control.Services.IcomListScanRadio>())
+        sp.GetRequiredService<Icom_Web_Control.Services.IcomListScanRadio>(),
+        sp.GetRequiredService<RadioWebControl.Core.Services.MemoryBankService>())
     { Log = m => log.LogInformation("[Memories] {Message}", m) };
 });
 builder.Services.AddSingleton(sp =>
