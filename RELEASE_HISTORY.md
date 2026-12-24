@@ -25,6 +25,7 @@ a different and much older format.
 
 - On radios with more than nine memory keys, the keys took an extra row and pushed the bottom of the page under the strip of knobs. The keys now sit four to a row, and the page grows to fit if it needs more room.
 - A Yaesu Web Control user reported it; both apps share this page.
+- Checked in a browser on the simulated radio, for the IC-7300MK2, IC-7300 and IC-7100. Not yet tried on a real radio.
 
 ---
 
