@@ -23,7 +23,7 @@ a different and much older format.
 
 **Radio page: the bottom rows no longer run under the knob strip**
 
-- On radios with twelve memory keys, the keys took an extra row and pushed the bottom of the page under the strip of knobs. The keys now sit four to a row, and the page grows to fit if it needs more room.
+- On radios with more than nine memory keys, the keys took an extra row and pushed the bottom of the page under the strip of knobs. The keys now sit four to a row, and the page grows to fit if it needs more room.
 - A Yaesu Web Control user reported it; both apps share this page.
 
 ---
