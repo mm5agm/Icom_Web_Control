@@ -10,7 +10,7 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
-### v1.7.2-pre13 (2026-12-23)
+### v1.7.2-pre13 (2026-12-24)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre12 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
 
@@ -20,6 +20,11 @@ a different and much older format.
 - The radio's own CI-V port keys by DTR only. RTS is refused there, because on an Icom it is usually USB SEND, which is PTT.
 - The key port still starts on the dry run each time; only the signal choice is remembered.
 - Tried only in the automated tests: not yet on the simulated radio, in a browser or on a real radio.
+
+**Radio page: the bottom rows no longer run under the knob strip**
+
+- On radios with twelve memory keys, the keys took an extra row and pushed the bottom of the page under the strip of knobs. The keys now sit four to a row, and the page grows to fit if it needs more room.
+- A Yaesu Web Control user reported it; both apps share this page.
 
 ---
 
