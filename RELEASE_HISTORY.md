@@ -10,6 +10,16 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre14 (2026-12-24)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre13 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**Scan banks: IWC says when you have no bank to scan**
+
+- Before you had saved a memory bank, the **Scan bank** choice was simply missing. It now shows, and says that no bank is saved yet and to save one first. The **SCAN** key's list on the radio panel says so too.
+- A Yaesu Web Control user asked for it; both apps share this part.
+- Checked in a browser on the simulated radio. Not yet tried on a real radio.
+
 ### v1.7.2-pre13 (2026-12-24)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre12 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
