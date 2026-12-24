@@ -27,7 +27,7 @@ a different and much older format.
 
 - If you had set Space (or another key) as the transmit key in Settings, pressing it on a button in the Memory Panel's Rename and Delete dialogs could key the radio. Keys pressed in these dialogs now stay in the dialog.
 
-Checked in a browser on the simulated radio, with simulated touch. Not yet tried on a real radio.
+Checked in a browser on the simulated radio, with simulated touch. On an IC-7300MK2, a bank made by ticking three of six channels was scanned on receive, and the radio went to those three only. The menu in the MEMORIES window hasn't been tried on a real radio or a real touch screen.
 
 ### v1.7.2-pre14 (2026-12-24)
 
