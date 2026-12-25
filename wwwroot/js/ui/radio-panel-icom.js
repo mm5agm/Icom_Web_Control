@@ -27,6 +27,8 @@
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
 import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
+import { scopeCentre } from '/js/ui/scope-centre.js';
+import { rfSqlStep, rfSqlFraction, REST_MS } from '/js/ui/rf-sql-knob.js';
 import { alignBins, txMeterFraction, rangeLegends, pbtShiftHz } from '/js/radio-panel/panel-math.js';
 import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSegments, segmentForHz } from '/js/ui/band-plan.js';
 import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-engine.js';
@@ -146,7 +148,7 @@ export function startIcomRadioPanel(root, cfg) {
         ],
         rxGroups: {
             knobs: [
-                { id: 'afrf', label: 'AF / RF·SQL', turn: true, title: 'Inner: AF gain (volume). Outer: RF gain' + U },
+                { id: 'afrf', label: 'AF / RF·SQL', turn: true, title: 'Inner: AF gain (volume). Outer: RF gain in the lower half, then squelch. It stops where they meet: pause, then turn on' + U },
                 { id: 'pbt', label: 'TWIN PBT', turn: true, title: 'Inner: PBT inner. Outer: PBT outer. Centre on both is no shift' + U },
                 { id: 'notchnr', label: 'NOTCH / NR', turn: true, title: 'Inner: manual notch position. Outer: noise reduction level' + U },
             ],
@@ -360,6 +362,8 @@ export function startIcomRadioPanel(root, cfg) {
         return post(`/api/cat/frequency/${rx}`, { frequencyHz: sg.freq });
     }
 
+    const scopeCentres = { A: scopeCentre(), B: scopeCentre() };
+
     // ---- the concentric knobs: values (turned in knobTurn) -----------------
     const val = x => (x == null ? '--' : String(x));
     const frac = (x, max) => (x == null ? null : Math.max(0, Math.min(1, x / max)));
@@ -367,7 +371,8 @@ export function startIcomRadioPanel(root, cfg) {
     // One receiver, one group ('A'), showing the selected VFO.
     function refreshRxKnobs() {
         panel.setGroupKnob('A', 'afrf', {
-            inner: frac(r.af, 255), outer: frac(r.rf, 255), text: pct(r.af) + ' · ' + pct(r.rf),
+            inner: frac(r.af, 255), outer: rfSqlFraction(r.rf, r.sql),
+            text: pct(r.af) + ' · ' + (r.sql > 0 ? 'SQL' + pct(r.sql).replace('%', '') : pct(r.rf)),
             title: `AF ${pct(r.af)} (inner) · RF ${pct(r.rf)} (outer) · SQL ${pct(r.sql)}` + U,
         });
         refreshEdges();
@@ -570,10 +575,22 @@ export function startIcomRadioPanel(root, cfg) {
 
     async function memoryToVfo(rx) {
         if (closeIfListed('mtovfo')) return;
-        const list = await radioChannels('mtovfo');
-        if (!list) return;
-        const used = list.filter(c => !c.isEmpty);
+        // The list M.CH keeps. Reading it takes the IC-7100, with 495
+        // channels, nearly half a minute (Toine, IWC D#318). The channel
+        // itself is read afresh when picked.
+        const kept = !!chCache;
+        if (!chCache) {
+            const list = await radioChannels('mtovfo');
+            if (!list) return;
+            const found = list.filter(c => !c.isEmpty);
+            if (found.length) chCache = found;
+        }
+        const used = chCache ?? [];
         const items = [{ group: `TUNE ${who(rx)} TO A RADIO CHANNEL` }];
+        if (kept) items.push({
+            label: 'READ AGAIN', title: "Read the radio's channels again, if you have changed them on the radio",
+            run: () => { chCache = null; panel.closeKeyList(); return memoryToVfo(rx); },
+        });
         for (const c of used) {
             items.push({
                 label: chLine(c),
@@ -581,7 +598,8 @@ export function startIcomRadioPanel(root, cfg) {
                 run: () => post(`/api/memory/radio-channel/${c.channel}/to-vfo/${rx}`)
                     .then(res => {
                         if (res?.ok) { chAt = c.channel; memKeySays('mchup', ''); memKeySays('mchdn', ''); }
-                        memKeySays('mtovfo', res?.ok ? chName(c.channel) : 'FAILED');
+                        if (res?.status === 409) chCache = null;   // emptied since the list was read
+                        memKeySays('mtovfo', res?.ok ? chName(c.channel) : res?.status === 409 ? 'CHANGED' : 'FAILED');
                     }),
             });
         }
@@ -591,7 +609,8 @@ export function startIcomRadioPanel(root, cfg) {
 
     // ◂M.CH / M.CH▸ step the selected VFO through the radio's programmed
     // channels, skipping empty ones, and wrap at the ends (Toine, IWC D#318).
-    // The list is read on the first press and kept; VFO▸M and M.CLR drop it,
+    // The list is read on the first press, kept, and shared with M▸VFO; VFO▸M
+    // and M.CLR drop it,
     // as does a channel that turns out to be empty. Each step tunes the VFO
     // as M▸VFO does, so the radio stays in VFO mode.
     let chCache = null, chAt = 0, chStepping = false;
@@ -907,6 +926,19 @@ export function startIcomRadioPanel(root, cfg) {
         } finally { q.busy = false; }
     }
     const clampTo = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    // The RF·SQL ring: RF gain, then squelch (rf-sql-knob.js).
+    let rfSqlLast = { dir: 0, at: 0 };
+    function rfSqlTurn(rx, dir) {
+        const now = Date.now();
+        const rested = dir !== rfSqlLast.dir || now - rfSqlLast.at >= REST_MS;
+        rfSqlLast = { dir, at: now };
+        const next = rfSqlStep(knobFrom('rf', r.rf), knobFrom('sql', r.sql), dir, rested);
+        if (!next) return;
+        r[next.knob] = next.to;
+        refreshRxKnobs();
+        const path = next.knob === 'rf' ? 'rfgain' : 'squelch';
+        return knobSend(next.knob, next.to, x => post(`/api/cat/${path}/${rx}`, { value: x }));
+    }
     function knobTurn(id, v, dir) {
         const rx = v.toLowerCase();
         // key, current value, step, low, high, show it, send it
@@ -923,8 +955,7 @@ export function startIcomRadioPanel(root, cfg) {
                 return turn('af', r.af, 5, 0, 255, x => { r.af = x; refreshRxKnobs(); },
                     x => post(`/api/cat/afgain/${rx}`, x));
             case 'afrf:outer':
-                return turn('rf', r.rf, 5, 0, 255, x => { r.rf = x; refreshRxKnobs(); },
-                    x => post(`/api/cat/rfgain/${rx}`, { value: x }));
+                return rfSqlTurn(rx, dir);
             case 'pbt:inner':
                 return turn('pbtin', r.pbtIn, 1, 0, 255, x => { r.pbtIn = x; refreshRxKnobs(); },
                     x => post('/api/cat/pbt/inner', { value: x }));
@@ -1215,10 +1246,10 @@ export function startIcomRadioPanel(root, cfg) {
         AtuEnabled: v => { r.atu = on(v); refreshAtu(); },
         AtuTuning: v => { r.atuTuning = on(v); if (r.atuTuning) disarmTune(); refreshAtu(); },
         AfGainA: v => { r.af = num(v); refreshRxKnobs(); },
-        RfGainA: v => { r.rf = num(v); refreshRxKnobs(); },
+        RfGainA: v => { r.rf = knobFrom('rf', num(v)); refreshRxKnobs(); },
         PbtInner: v => { r.pbtIn = knobFrom('pbtin', num(v)); refreshRxKnobs(); },
         PbtOuter: v => { r.pbtOut = knobFrom('pbtout', num(v)); refreshRxKnobs(); },
-        SquelchA: v => { r.sql = num(v); refreshRxKnobs(); },
+        SquelchA: v => { r.sql = knobFrom('sql', num(v)); refreshRxKnobs(); },
         CwPitch: v => { r.pitch = num(v); refreshSharedKnobs(); },
         CwSpeed: v => { r.speed = num(v); refreshSharedKnobs(); },
         Power: v => { r.power = num(v); refreshSharedKnobs(); },
@@ -1254,7 +1285,8 @@ export function startIcomRadioPanel(root, cfg) {
             const span = num(v.spanHz);
             const key = pseudoDual ? id : 'A';
             if (scopeState[key] !== 'streaming') { scopeState[key] = 'streaming'; refreshScopeLamp(); }
-            // CENT: the dial sits in the middle. FIX and the SCROLL modes: the
+            // CENT: the sweep's own centre sits in the middle, in SSB 1.5 kHz
+            // from the dial (scope-centre.js). FIX and the SCROLL modes: the
             // radio shows a range of its own, so it is drawn where it is and
             // the dial line moves across it, as on the radio's screen. Shifting
             // it to centre the dial left part of the pane flat (Paul VK2AHB,
@@ -1267,7 +1299,11 @@ export function startIcomRadioPanel(root, cfg) {
             const centre = num(v.centreHz);
             if (dial > 0 && centre > 0) {
                 if (fixed) panel.setViewOffset(pane, centre - dial);
-                else { panel.setViewOffset(pane, 0); bins = alignBins(bins, centre - dial, span); }
+                else {
+                    const off = scopeCentres[pane](dial, centre, span, Date.now());
+                    panel.setViewOffset(pane, off);
+                    bins = alignBins(bins, centre - dial - off, span);
+                }
             }
             if (!specAway) panel.pushSpectrum(bins, pane);
         },

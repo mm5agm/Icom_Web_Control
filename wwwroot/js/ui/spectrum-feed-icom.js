@@ -4,8 +4,8 @@
 // Contest view (rtty-contest-icom.js).
 //
 // The source is the radio's own scope, as on the board (radio-panel-icom.js):
-// its bins arrive RF-ordered, so the only correction is shifting them so the
-// dial sits in the middle. Without pseudo-dual the server tags every frame
+// its bins arrive RF-ordered, and the pane is centred on the sweep, which in
+// SSB is 1.5 kHz from the dial (scope-centre.js). Without pseudo-dual the server tags every frame
 // 'A' and the sweep follows the selected VFO, so frames go to that VFO's
 // pane. A click tunes as a click on the board does (spectrum-tune-icom.js)
 // unless the page says otherwise.
@@ -14,6 +14,7 @@
 // may have handlers of its own to add first.
 
 import { alignBins, pbtShiftHz } from '/js/radio-panel/panel-math.js';
+import { scopeCentre } from '/js/ui/scope-centre.js';
 import { loadBandPlanFromServer } from '/js/ui/band-plan.js';
 import { spectrumTarget } from '/js/ui/spectrum-tune-icom.js';
 import { SpectrumSpotList } from '/js/dx/rbn-spots.js';
@@ -70,6 +71,7 @@ export function startIcomSpectrumFeed(cfg) {
         noScope: false,        // the radio has none, so both panes say that
         pbt: { inner: null, outer: null },   // Twin PBT, until the hub says
     };
+    const centre = { A: scopeCentre(), B: scopeCentre() };
     const paneFor = id => (pseudoDual ? id : r.sel);
     // The box follows Twin PBT on the selected VFO, the one the knobs act on.
     const edgesFor = vfo => (vfo === r.sel ? pbtShiftHz(r.pbt.inner, r.pbt.outer, r.widthHz[vfo], r.mode[vfo]) : null);
@@ -137,8 +139,10 @@ export function startIcomSpectrumFeed(cfg) {
             let bins = v.bins;
             const dial = r.freq[vfo];
             if (dial > 0 && num(v.centreHz) > 0) {
-                // Centred on the dial, unless the pane is holding still (setFixed).
-                const view = p.viewFor(0);
+                // Centred on the sweep, unless the pane is holding still
+                // (setFixed), which follows the dial off its edges.
+                const off = centre[vfo](dial, num(v.centreHz), span, Date.now(), !!cfg.holds?.(vfo));
+                const view = p.viewFor(p.fixed ? 0 : off);
                 p.setViewOffset(view);
                 bins = alignBins(bins, num(v.centreHz) - dial - view, span);
             }
