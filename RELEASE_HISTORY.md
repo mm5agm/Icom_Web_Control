@@ -10,6 +10,25 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre15 (2026-12-24)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre14 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**Make a scan bank by ticking channels** (prompted by a user's question)
+
+- **New bank...** shows your memories as a list. Tick the channels to scan, give the bank a name, and save. **Edit bank...** changes one the same way. Neither one loads the bank or changes your memories.
+- It's in the Memory Panel (Classic and Experimental) and in the MEMORIES window on the radio panel, and it works by touch.
+
+**Radio panel: change memories in the MEMORIES window**
+
+- Right-click a memory, or press **CHANGE...** and then the memory, to rename it, change its mode, add it to a bank or delete it.
+
+**Fix: Space in a memory dialog can no longer transmit**
+
+- If you had set Space (or another key) as the transmit key in Settings, pressing it on a button in the Memory Panel's Rename and Delete dialogs could key the radio. Keys pressed in these dialogs now stay in the dialog.
+
+Checked in a browser on the simulated radio, with simulated touch. On an IC-7300MK2, a bank made by ticking three of six channels was scanned on receive, and the radio went to those three only. The menu in the MEMORIES window hasn't been tried on a real radio or a real touch screen.
+
 ### v1.7.2-pre14 (2026-12-24)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre13 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

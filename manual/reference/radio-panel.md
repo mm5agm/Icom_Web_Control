@@ -93,7 +93,7 @@ Each part is described below.
 
 - **CW** (switches to CW): the keyer, the CW Reader ([CW Reader](cw-reader.md)) and CW Send ([CW Send](cw-send.md)). The keyer's **SPEED** and **PITCH** step with their **−** / **+** keys or with the mouse wheel over them — 1 WPM, or 10 Hz, a notch. **RATIO** is the radio's dot/dash ratio and steps 0.1 a notch, from 1:1:2.8 to 1:1:4.5; it is shown only on a radio IWC can read it from (IC-7300MK2, IC-7300, IC-9700).
 - **RTTY** (switches to RTTY): the RTTY tuner and reader ([RTTY tuner and reader](rtty.md)). Its send part only explains why sending is not offered yet.
-- **MEMORIES**: IWC's own memories and banks ([Use radio memories](../how-to/memories.md)), not the radio's channels. Under **CHANNELS**, right-click a memory to add a copy of it to the bank chosen under **BANK**. Beside **SCAN**, choose whether it scans your memories or a saved bank.
+- **MEMORIES**: IWC's own memories and banks ([Use radio memories](../how-to/memories.md)), not the radio's channels. Under **CHANNELS**, right-click a memory, or press **CHANGE…** and then the memory, to rename it, change its mode, add a copy of it to a bank, or delete it. Under **BANK**, **NEW BANK…** and **EDIT BANK…** make or change a bank by [ticking channels](../how-to/memories.md#making-a-bank-by-ticking-channels). Beside **SCAN**, choose whether it scans your memories or a saved bank.
 - **DX**: the DX spots list and the watch list ([DX Spots List](dx-spots.md#dx-spots-list)).
 - **METERS**: all the meters, and the S-meter history.
 - **RX SETUP**: Twin PBT and the receive levels.
