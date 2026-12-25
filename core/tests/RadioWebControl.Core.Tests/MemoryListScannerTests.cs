@@ -29,6 +29,9 @@ namespace RadioWebControl.Core.Tests
             public long FrequencyHz { get; set; }
             public Func<long, int> SMeterAt { get; set; } = _ => 0;
             public int SMeterRaw => SMeterAt(FrequencyHz);
+            public bool HasSquelchStatus { get; set; }
+            public Func<long, bool?> SquelchAt { get; set; } = _ => null;
+            public Task<bool?> ReadSquelchOpenAsync(CancellationToken ct) => Task.FromResult(SquelchAt(FrequencyHz));
             public List<long> Tuned { get; } = new();
             public Action<FakeRadio>? AfterTune { get; set; }
             public Task TuneAsync(AppMemory memory, CancellationToken ct)
@@ -69,6 +72,50 @@ namespace RadioWebControl.Core.Tests
             Assert.Equal(ListScanStop.Signal, s.Status.StoppedBy);
             Assert.Equal("M14000000", s.Status.Label);
             Assert.Equal(new long[] { 7_000_000, 14_000_000 }, r.Tuned);
+        }
+
+        [Fact]
+        public async Task StopsWhereTheSquelchOpensWhateverTheSMeterSays()
+        {
+            var m = await Memories(7_000_000, 14_000_000, 21_000_000);
+            var r = new FakeRadio { HasSquelchStatus = true, SMeterAt = f => f == 7_000_000 ? 255 : 0, SquelchAt = f => f == 14_000_000 };
+            var s = Scanner(m, r);
+            Assert.Null(s.Start(0, onSquelch: true));
+            await Finished(s);
+            Assert.Equal(ListScanStop.Signal, s.Status.StoppedBy);
+            Assert.Equal(new long[] { 7_000_000, 14_000_000 }, r.Tuned);
+        }
+
+        [Fact]
+        public async Task OneOpenSquelchReadingIsNotEnough()
+        {
+            var m = await Memories(7_000_000, 14_000_000);
+            int reads = 0;
+            var r = new FakeRadio { HasSquelchStatus = true };
+            r.SquelchAt = f => f == 14_000_000 || reads++ == 0;
+            var s = Scanner(m, r);
+            Assert.Null(s.Start(0, onSquelch: true));
+            await Finished(s);
+            Assert.Equal("M14000000", s.Status.Label);
+        }
+
+        [Fact]
+        public async Task ARadioThatNeverSaysIfItsSquelchIsOpenEndsTheScan()
+        {
+            var m = await Memories(7_000_000, 14_000_000);
+            var r = new FakeRadio { HasSquelchStatus = true };
+            var s = Scanner(m, r);
+            Assert.Null(s.Start(0, onSquelch: true));
+            await Finished(s);
+            Assert.Equal(ListScanStop.Error, s.Status.StoppedBy);
+            Assert.Single(r.Tuned);
+        }
+
+        [Fact]
+        public async Task WontStopOnSquelchWhereTheAppCantReadIt()
+        {
+            var m = await Memories(7_000_000, 14_000_000);
+            Assert.Contains("squelch", Scanner(m, new FakeRadio()).Start(100, onSquelch: true));
         }
 
         [Fact]

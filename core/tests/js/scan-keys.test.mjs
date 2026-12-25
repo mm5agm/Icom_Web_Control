@@ -76,3 +76,29 @@ test("a scan the keys start themselves is counted once, on its own key", async (
     assert.deepEqual(lit, ['sscan']);
     await keys.stop();
 });
+
+test('SCAN offers "squelch opens" where the app can read it, and shows SQL while it runs', async () => {
+    const { answer, seen, panel } = idlePanel();
+    const idle = globalThis.fetch;
+    let sent;
+    globalThis.fetch = async (url, opts) => {
+        if (opts?.method === 'POST') sent = JSON.parse(opts.body);
+        if (String(url).includes('radio-support')) return { ok: true, json: async () => ({ squelchStop: true }) };
+        if (String(url).includes('memorybank')) return { ok: true, json: async () => ['2m'] };
+        return idle(url, opts);
+    };
+    let open;
+    panel.openKeyList = (id, items) => open(items);
+    const list = () => new Promise(res => { open = res; keys.press('scan'); });
+    const keys = scanKeys(panel);
+    const lit = new Promise(res => listScan.onScanStarted(res));
+    (await list()).find(i => i.label?.endsWith('SQUELCH OPENS')).run();
+    await lit;
+    await new Promise(res => setTimeout(res, 20));
+    assert.equal(sent.squelch, true);
+    assert.deepEqual(seen.at(-1), { on: true, sub: 'SQL' });
+    await keys.stop();
+    assert.ok((await list()).some(i => i.group === 'SCAN A BANK, STOP WHEN SQUELCH OPENS'));
+    answer.scanning = false;
+    listScan.choose('5');
+});

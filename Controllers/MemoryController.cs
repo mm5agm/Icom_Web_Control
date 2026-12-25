@@ -90,6 +90,7 @@ namespace Icom_Web_Control.Controllers
                 lastChannel = RadioChannelCount,
                 dual = RadioCapabilities.IsDualReceiver(model),
                 canScan = true,
+                squelchStop = true,   // the list scan can stop when the squelch opens
                 scanning = _scanner.Status.Scanning || _radioScan.Current.Scanning,
                 radioScans = _radio.IsConnected ? IcomRadioScan.Kinds(RadioProfile.OrDefault(_radio.ModelId)) : Array.Empty<string>(),
                 scanResume = _radio.IsConnected ? IcomRadioScan.ResumeChoices(RadioProfile.OrDefault(_radio.ModelId)) : Array.Empty<string>(),
@@ -168,8 +169,8 @@ namespace Icom_Web_Control.Controllers
 
         // ── List scan ───────────────────────────────────────────────────────
         // Scans IWC's own memory list (MemoryListScanner, in the core): tunes
-        // to each memory in turn and stops on a signal, measured on the
-        // S-meter, so the radio's squelch and scan commands don't matter.
+        // to each memory in turn and stops on a signal: at an S-meter level,
+        // whatever the radio's squelch is set to, or when its squelch opens.
         public class ScanRequest
         {
             public string Action { get; set; } = "";   // "start" or "stop"
@@ -178,6 +179,9 @@ namespace Icom_Web_Control.Controllers
             /// <summary>Raw S-meter value to stop at (list scan only); the page
             /// works it out from the operator's S-level and their meter calibration.</summary>
             public int ThresholdRaw { get; set; }
+            /// <summary>List scan only: stop when the radio's squelch opens,
+            /// instead of at ThresholdRaw.</summary>
+            public bool Squelch { get; set; }
             /// <summary>List scan only: a saved bank to scan, without loading
             /// it, instead of the memory list.</summary>
             public string? Bank { get; set; }
@@ -247,7 +251,7 @@ namespace Icom_Web_Control.Controllers
             if (radio ? _scanner.Status.Scanning : _radioScan.Current.Scanning)
                 return Conflict(new { error = "The other scan is running. Stop it first." });
             _lastWasRadio = radio;
-            var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw, request.Bank);
+            var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw, request.Bank, request.Squelch);
             return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
         }
 

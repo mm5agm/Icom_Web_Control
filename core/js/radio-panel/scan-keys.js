@@ -27,7 +27,7 @@ const RESUME_SHORT = { off: 'OFF', on: 'ON', pause: 'PAUSE', time: '5 S' };
 // resume setting the app reaches (radio-support scanResume not empty).
 export function scanKeyDefs(hasResume) {
     return [
-        { id: 'scan', label: 'SCAN', title: "Pick a scan: your memory list (stops on a signal at the level you pick) or one of the radio's own scans. Press again to stop. It only receives" },
+        { id: 'scan', label: 'SCAN', title: "Pick a scan: your memory list (stops on a signal, the way you pick) or one of the radio's own scans. Press again to stop. It only receives" },
         ...(hasResume ? [{ id: 'resume', label: 'RESUME', title: "What the radio's own scan does when it finds a signal" }] : []),
     ];
 }
@@ -66,7 +66,7 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
     const started = (keyId, kind) => {
         clearTimeout(sayTimer);
         running = keyId;
-        show(keyId, true, kind ? (SHORT[kind] ?? 'RADIO') : 'S' + (listScan.LEVELS.find(l => l.v === listScan.getLevel())?.text ?? '').replace(/^S/, ''));
+        show(keyId, true, kind ? (SHORT[kind] ?? 'RADIO') : listScan.stopChoice().short);
         onStart?.(kind);
         watch();
     };
@@ -114,20 +114,20 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         const noBanks = Array.isArray(banks) && !banks.length;
         if (!Array.isArray(banks)) banks = [];
         const bank = listScan.bankChoice(banks, listScan.getBank());
-        const items = [{ group: 'SCAN MY MEMORY LIST, STOP AT' }];
-        for (const l of listScan.LEVELS) items.push({
+        const items = [{ group: listScan.stopChoices().length > listScan.LEVELS.length ? 'SCAN MY MEMORY LIST, STOP AT OR WHEN' : 'SCAN MY MEMORY LIST, STOP AT' }];
+        for (const l of listScan.stopChoices()) items.push({
             label: (!chosen && !bank && l.v === level ? '✓ ' : '') + l.text, on: !chosen && !bank && l.v === level,
-            title: `Scan your memory list and stop on the first memory with a signal at ${l.text} or more`,
+            title: `Scan your memory list and stop on the first memory ${l.when}`,
             run: () => { listScan.setBank(''); listScan.choose(String(l.v)); start('scan'); },
         });
         // Scan banks (Bruce VK2RT): a saved bank, scanned without loading it,
-        // at the stop level last chosen.
-        const levelText = listScan.LEVELS.find(l => l.v === level)?.text ?? '';
+        // stopping the way last chosen.
+        const how = listScan.stopChoice();
         if (banks.length) {
-            items.push({ group: `SCAN A BANK, STOP AT ${levelText}` });
+            items.push({ group: `SCAN A BANK, ${how.v === listScan.SQUELCH ? 'STOP WHEN SQUELCH OPENS' : 'STOP AT ' + how.text}` });
             for (const n of banks) items.push({
                 label: (!chosen && bank === n ? '✓ ' : '') + n, on: !chosen && bank === n,
-                title: `Scan the bank ${n} without loading it, and stop on the first memory with a signal at ${levelText} or more`,
+                title: `Scan the bank ${n} without loading it, and stop on the first memory ${how.when}`,
                 run: () => { listScan.setBank(n); listScan.choose(String(level)); start('scan'); },
             });
         }

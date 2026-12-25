@@ -10,6 +10,12 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre18 (not released yet)
+
+- **A scan of your memory list or a bank can now stop when the radio's squelch opens**, instead of at an S-meter level. Choose **Stop when the squelch opens** in the list beside **Scan**, or **SQUELCH OPENS** under the SCAN key on the radio display. Set the squelch first, so that it is closed when there is no signal. (Asked for by an IC-7100 user.)
+
+**Tested** with IWC's simulated radio only. **Not tested yet** on a real radio.
+
 ### v1.7.2-pre17 (2026-12-25)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre16 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

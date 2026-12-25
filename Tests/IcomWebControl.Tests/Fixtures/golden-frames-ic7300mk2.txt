@@ -156,6 +156,8 @@ ReadPanelSettingAsync(20, 2)
   FE FE B6 E0 14 02 FD
 ReadSMeterAsync(A)
   FE FE B6 E0 15 02 FD
+ReadSquelchOpenAsync()
+  FE FE B6 E0 15 01 FD
 SelectMemoryBankAsync(1)
 SelectMemoryChannelAsync(5)
   FE FE B6 E0 08 00 05 FD

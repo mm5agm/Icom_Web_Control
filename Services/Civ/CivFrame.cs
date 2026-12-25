@@ -112,6 +112,9 @@ namespace Icom_Web_Control.Services.Civ
         // Decode with value = <d1 as BCD>*100 + <d2 as BCD>; see BcdByte.
         public const byte CmdReadMeter = 0x15;
         public const byte SubSMeter = 0x02;
+        // 15 01 → reply 15 01 <00=squelch closed | 01=open>: the noise or
+        // S-meter squelch, one byte, not a level.
+        public const byte SubSquelchStatus = 0x01;
 
         // Phase 3 block 4 — PTT / TX status and the two TX meters. Command 1C 00
         // both reads and sets the transmit state (data byte present = set); the

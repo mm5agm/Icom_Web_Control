@@ -14,6 +14,12 @@ namespace RadioWebControl.Core.Services
         long FrequencyHz { get; }
         /// <summary>That receiver's S-meter, raw from the radio (0-255 on both brands).</summary>
         int SMeterRaw { get; }
+        /// <summary>Whether ReadSquelchOpenAsync works on this radio. An app
+        /// that can't read its radio's squelch leaves both of these alone.</summary>
+        bool HasSquelchStatus => false;
+        /// <summary>Asks the radio whether its squelch is open. Null if it
+        /// didn't answer.</summary>
+        Task<bool?> ReadSquelchOpenAsync(CancellationToken ct) => Task.FromResult<bool?>(null);
         /// <summary>Put the memory's frequency and mode on that receiver. Only
         /// those two: antennas, filters and the rest are left alone, so relays
         /// don't click on every step. Must never transmit.</summary>
@@ -34,7 +40,8 @@ namespace RadioWebControl.Core.Services
     /// of the radio's channels: tunes to each memory in turn, listens, and
     /// stops on the first one where the S-meter reaches the level the operator
     /// chose. Works on every radio the app drives, whatever its squelch knob,
-    /// scan command or memory mode. Receive only.
+    /// scan command or memory mode. Receive only. Where the radio can say so,
+    /// it can stop when the squelch opens instead (Toine, IWC D#318).
     ///
     /// Stops at once if the radio transmits, disconnects, or someone tunes
     /// away from the memory (the dial, another program, a spot click).
@@ -87,10 +94,14 @@ namespace RadioWebControl.Core.Services
         /// turns the operator's S-level into this with their calibration).</param>
         /// <param name="bank">A saved bank to scan instead of the memory list,
         /// or null for the list.</param>
-        public string? Start(int thresholdRaw, string? bank = null)
+        /// <param name="onSquelch">Stop when the radio's squelch opens, instead
+        /// of at an S-meter level; thresholdRaw is then not used.</param>
+        public string? Start(int thresholdRaw, string? bank = null, bool onSquelch = false)
         {
             if (string.IsNullOrWhiteSpace(bank)) bank = null;
-            if (thresholdRaw < 1 || thresholdRaw > 255)
+            if (onSquelch && !_radio.HasSquelchStatus)
+                return "This radio's squelch can't be read. Choose a stop level instead.";
+            if (!onSquelch && (thresholdRaw < 1 || thresholdRaw > 255))
                 return "The stop level must be between 1 and 255.";
             if (!_radio.IsConnected)
                 return "The radio isn't connected.";
@@ -110,9 +121,9 @@ namespace RadioWebControl.Core.Services
                 if (_resumeBank != bank) _resumeAfterId = null;
                 _status = _status with { Scanning = true, StoppedBy = ListScanStop.None, Bank = bank };
                 var ct = _cts.Token;
-                _loop = Task.Run(() => RunAsync(thresholdRaw, ct));
+                _loop = Task.Run(() => RunAsync(thresholdRaw, onSquelch, ct));
             }
-            Log?.Invoke($"List scan started{(bank != null ? $" on bank {bank}" : "")}, stop level {thresholdRaw}");
+            Log?.Invoke($"List scan started{(bank != null ? $" on bank {bank}" : "")}, {(onSquelch ? "stop when the squelch opens" : $"stop level {thresholdRaw}")}");
             return null;
         }
 
@@ -137,7 +148,7 @@ namespace RadioWebControl.Core.Services
             Log?.Invoke($"List scan stopped: {why}{(on != null ? $" on {on.Label} ({on.FrequencyHz} Hz)" : "")}");
         }
 
-        private async Task RunAsync(int thresholdRaw, CancellationToken ct)
+        private async Task RunAsync(int thresholdRaw, bool onSquelch, CancellationToken ct)
         {
             try
             {
@@ -158,6 +169,7 @@ namespace RadioWebControl.Core.Services
                     await Delay(SettleMs, ct);
 
                     int hits = 0;
+                    bool answered = !onSquelch;
                     for (int t = 0; t < ListenMs; t += SampleMs)
                     {
                         if (!_radio.IsConnected) { Finish(ListScanStop.Disconnected, m); return; }
@@ -166,9 +178,25 @@ namespace RadioWebControl.Core.Services
                         {
                             Finish(ListScanStop.Tuned, m); return;
                         }
-                        hits = _radio.SMeterRaw >= thresholdRaw ? hits + 1 : 0;
+                        bool signal;
+                        if (onSquelch)
+                        {
+                            var open = await _radio.ReadSquelchOpenAsync(ct);
+                            answered |= open != null;
+                            signal = open == true;
+                        }
+                        else signal = _radio.SMeterRaw >= thresholdRaw;
+                        hits = signal ? hits + 1 : 0;
                         if (hits >= HitsToStop) { Finish(ListScanStop.Signal, m); return; }
                         await Delay(SampleMs, ct);
+                    }
+                    // Not one answer on this memory: say so, or the scan would
+                    // go round for ever and never stop on anything.
+                    if (!answered)
+                    {
+                        Log?.Invoke("List scan: the radio didn't answer when asked if its squelch is open");
+                        Finish(ListScanStop.Error, m);
+                        return;
                     }
                     i++;
                 }
