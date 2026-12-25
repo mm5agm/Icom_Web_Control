@@ -26,7 +26,7 @@ LSB, USB, CW-U, CW-L, FM, AM, RTTY-L, RTTY-U, DATA-L, DATA-U, DATA-FM
 | MN Width | WIDE, MID, NAR — width of the manual notch (relevant when Notch is set to MN) |
 | Notch Pos | Slider 0–255 — manual-notch position (0 = low, 128 = centre, 255 = high; relevant when Notch is set to MN) |
 | RF Gain | Slider 0–255. At 255 (maximum) sensitivity is highest; reducing RF Gain helps when a strong nearby signal is overloading the front end. |
-| Squelch | Slider 0–255. Only shown when the VFO is in FM mode. 0 = squelch fully open (hear everything); higher values cut off weaker signals. |
+| Squelch | Slider 0–255, in every mode. 0 = squelch fully open (hear everything); higher values cut off weaker signals. The radio has one squelch setting, so both VFOs show the same value. If the radio goes quiet, check this first. |
 
 All of these settings are read from the radio when the app connects.
 
