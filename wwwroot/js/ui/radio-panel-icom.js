@@ -208,7 +208,7 @@ export function startIcomRadioPanel(root, cfg) {
             ] : []),
             // SCAN lists the list scan's levels and every scan this radio has
             // (core scan-keys.js, as YWC). S.SCAN is a one-press select memory scan.
-            ...scanKeyDefs(!!cfg.hasRadioScan),
+            ...scanKeyDefs(),
             ...(cfg.hasRadioScan ? [
                 { id: 'sscan', label: 'S.SCAN', title: "Start the radio's select memory scan: only channels marked SEL on the radio. Press again to stop" },
             ] : []),

@@ -90,6 +90,7 @@ namespace Icom_Web_Control.Controllers
                 lastChannel = RadioChannelCount,
                 dual = RadioCapabilities.IsDualReceiver(model),
                 canScan = true,
+                listResume = true,    // the list scan can go on by itself after a signal
                 squelchStop = true,   // the list scan can stop when the squelch opens
                 scanning = _scanner.Status.Scanning || _radioScan.Current.Scanning,
                 radioScans = _radio.IsConnected ? IcomRadioScan.Kinds(RadioProfile.OrDefault(_radio.ModelId)) : Array.Empty<string>(),
@@ -173,7 +174,11 @@ namespace Icom_Web_Control.Controllers
         // whatever the radio's squelch is set to, or when its squelch opens.
         public class ScanRequest
         {
-            public string Action { get; set; } = "";   // "start" or "stop"
+            public string Action { get; set; } = "";   // "start", "stop" or "resume"
+            /// <summary>List scan only: what to do on a signal: "off" (stop),
+            /// "time" (go on after 5 s) or "pause" (go on when it has gone).
+            /// Action "resume" changes it while scanning.</summary>
+            public string? Resume { get; set; }
             /// <summary>"list" (default) or "radio".</summary>
             public string? Source { get; set; }
             /// <summary>Raw S-meter value to stop at (list scan only); the page
@@ -232,15 +237,20 @@ namespace Icom_Web_Control.Controllers
                 label = st.Label,
                 frequencyHz = st.FrequencyHz,
                 bank = st.Bank,
+                waiting = st.Waiting,
+                resume = _scanner.Resume.ToString().ToLowerInvariant(),
             };
         }
 
         [HttpPost("scan")]
         public async Task<IActionResult> Scan([FromBody] ScanRequest request)
         {
+            if (string.Equals(request?.Action, "resume", StringComparison.OrdinalIgnoreCase))
+                return _scanner.SetResume(request!.Resume) ? Ok(ScanStatusBody())
+                    : BadRequest(new { error = "resume must be 'off', 'time' or 'pause'" });
             bool start = string.Equals(request?.Action, "start", StringComparison.OrdinalIgnoreCase);
             if (!start && !string.Equals(request?.Action, "stop", StringComparison.OrdinalIgnoreCase))
-                return BadRequest(new { error = "action must be 'start' or 'stop'" });
+                return BadRequest(new { error = "action must be 'start', 'stop' or 'resume'" });
             if (!start)
             {
                 _scanner.Stop();
@@ -251,6 +261,7 @@ namespace Icom_Web_Control.Controllers
             if (radio ? _scanner.Status.Scanning : _radioScan.Current.Scanning)
                 return Conflict(new { error = "The other scan is running. Stop it first." });
             _lastWasRadio = radio;
+            if (!radio && !_scanner.Status.Scanning) _scanner.SetResume(request.Resume ?? "off");
             var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw, request.Bank, request.Squelch);
             return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
         }

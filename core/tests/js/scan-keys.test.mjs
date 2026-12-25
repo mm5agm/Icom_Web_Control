@@ -77,28 +77,47 @@ test("a scan the keys start themselves is counted once, on its own key", async (
     await keys.stop();
 });
 
-test('SCAN offers "squelch opens" where the app can read it, and shows SQL while it runs', async () => {
+// Bruce VK2RT, YWC D#711: a bank and a level stay ticked together, and
+// START uses both.
+test('SCAN: what to scan and when to stop are kept together, and START sends both', async () => {
     const { answer, seen, panel } = idlePanel();
     const idle = globalThis.fetch;
     let sent;
     globalThis.fetch = async (url, opts) => {
         if (opts?.method === 'POST') sent = JSON.parse(opts.body);
-        if (String(url).includes('radio-support')) return { ok: true, json: async () => ({ squelchStop: true }) };
-        if (String(url).includes('memorybank')) return { ok: true, json: async () => ['2m'] };
+        if (String(url).includes('radio-support')) return { ok: true, json: async () => ({ squelchStop: true, listResume: true }) };
+        if (String(url).includes('memorybank')) return { ok: true, json: async () => ['2m', '6m'] };
         return idle(url, opts);
     };
     let open;
     panel.openKeyList = (id, items) => open(items);
-    const list = () => new Promise(res => { open = res; keys.press('scan'); });
     const keys = scanKeys(panel);
+    const list = id => new Promise(res => { open = res; keys.press(id); });
+    const pick = (items, label) => { const i = items.find(x => x.label?.endsWith(label)); assert.ok(i.keep, label); return i.run(); };
+    let items = pick(await list('scan'), '6m');
+    items = pick(items, 'S7');
+    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ S7']);
+    items = pick(items, 'SQUELCH OPENS');
+    assert.deepEqual(items.filter(i => i.keep && i.on).map(i => i.label), ['✓ 6m', '✓ SQUELCH OPENS']);
+    assert.equal(items[0].label, '▶ START: 6m, STOP WHEN SQUELCH OPENS');
+
+    (await list('resume')).find(i => i.label === 'Go on after 5 s').run();
+    assert.deepEqual(sent, { action: 'resume', resume: 'time' });
+
     const lit = new Promise(res => listScan.onScanStarted(res));
-    (await list()).find(i => i.label?.endsWith('SQUELCH OPENS')).run();
+    items[0].run();
     await lit;
     await new Promise(res => setTimeout(res, 20));
-    assert.equal(sent.squelch, true);
+    assert.deepEqual(sent, { action: 'start', source: 'list', squelch: true, bank: '6m', resume: 'time' });
+    assert.deepEqual(seen.at(-1), { on: true, sub: 'SQL' });
+    answer.waiting = true;                                  // staying on a signal: still lit
+    await new Promise(res => setTimeout(res, 900));
+    assert.deepEqual(seen.at(-1), { on: true, sub: 'SIGNAL' });
+    answer.waiting = false;
+    await new Promise(res => setTimeout(res, 900));
     assert.deepEqual(seen.at(-1), { on: true, sub: 'SQL' });
     await keys.stop();
-    assert.ok((await list()).some(i => i.group === 'SCAN A BANK, STOP WHEN SQUELCH OPENS'));
     answer.scanning = false;
-    listScan.choose('5');
+    listScan.setBank(''); listScan.choose('5');
+    localStorage.setItem('rwc.listScan.resume', 'off');
 });

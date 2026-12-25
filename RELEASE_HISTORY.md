@@ -13,6 +13,8 @@ a different and much older format.
 ### v1.7.2-pre18 (not released yet)
 
 - **A scan of your memory list or a bank can now stop when the radio's squelch opens**, instead of at an S-meter level. Choose **Stop when the squelch opens** in the list beside **Scan**, or **SQUELCH OPENS** under the SCAN key on the radio display. Set the squelch first, so that it is closed when there is no signal. (Asked for by an IC-7100 user.)
+- **Under the SCAN key on the radio display, what to scan and when to stop are now ticked together.** Tick your memory list or a bank, tick a level, then press **START** at the top of the list. Before, choosing a level dropped the bank and started a scan of your memory list. (Reported by a Yaesu Web Control user.)
+- **A scan of your memory list or a bank can go on by itself after a signal**: after 5 seconds, or when the signal has gone. Choose it under the **RESUME** key, or in the list beside **Scan**. While it stays on a signal, the SCAN key stays lit and says **SIGNAL**. It still stops on a signal unless you change it. Before, RESUME only set the radio's own scan.
 
 **Tested** with IWC's simulated radio only. **Not tested yet** on a real radio.
 

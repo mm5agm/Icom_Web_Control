@@ -560,6 +560,7 @@ const clickButton = async (page, scope, label) => {
         const b = bs.find(b => b.textContent.trim() === ${JSON.stringify(label)})
             ?? bs.find(b => b.textContent.trim().startsWith(${JSON.stringify(label)}));
         if (!b) return null;
+        b.scrollIntoView({ block: "nearest" });   // a long list scrolls, as an operator would
         const r = b.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     })()`);
@@ -978,6 +979,38 @@ test("/radio: SCAN lists the list scan levels and the radio's own scans; one sta
         expect(w[0] === 'scan {"action":"start","source":"radio","kind":"memory"}', `start ${w[0]}`);
         expect(/^scan \{"action":"stop"/.test(w[1]), `stop ${w[1]}`);
     } finally { await page.close(); }
+});
+
+test('/radio: SCAN keeps the bank and the level ticked together, START sends both, RESUME goes with them', async () => {
+    const page = await radioPage();
+    try {
+        await page.eval(`__rwcTest.getOverrides['/api/memorybank'] = ['Bank A', 'Bank B']`);
+        await page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = { source: 'list', scanning: true, waiting: true, resume: 'time', stoppedBy: 'none', bank: 'Bank B' }`);
+        const listed = what => page.waitFor(`[...${LIST_ITEMS}].some(b => b.textContent.includes(${JSON.stringify(what)}))`, { what });
+        await clickButton(page, '.rp-mem-keys', 'RESUME');
+        await listed('Go on after 5 s');
+        await clickButton(page, '.rp-keylist', 'Go on after 5 s');
+        await waitForScanWrites(page, 1, 'the resume choice');
+        await clickButton(page, '.rp-mem-keys', 'SCAN');
+        await listed('Bank B');
+        await clickButton(page, '.rp-keylist', 'Bank B');
+        await listed('START: Bank B');
+        await clickButton(page, '.rp-keylist', 'S7');
+        await listed('START: Bank B, STOP AT S7');
+        const ticked = await page.eval(`[...${LIST_ITEMS}].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent.trim())`);
+        expect(JSON.stringify(ticked) === '["✓ Bank B","✓ S7"]', `ticked ${JSON.stringify(ticked)}`);
+        expect((await scanWrites(page)).length === 1, 'ticking started a scan');
+        await clickButton(page, '.rp-keylist', '▶ START');
+        await waitForScanWrites(page, 2, 'the scan start');
+        const w = await scanWrites(page);
+        expect(w[0] === 'scan {"action":"resume","resume":"time"}', `resume ${w[0]}`);
+        const start = JSON.parse(w[1].slice(5));
+        expect(start.bank === 'Bank B' && start.resume === 'time' && start.thresholdRaw > 0, `start ${w[1]}`);
+        await page.waitFor(`[...document.querySelectorAll('.rp-mem-keys .rp-sub')].some(s => s.textContent === 'SIGNAL')`, { what: 'SIGNAL on SCAN while it waits' });
+    } finally {
+        await page.eval(`localStorage.removeItem('rwc.listScan.resume')`);
+        await page.close();
+    }
 });
 
 test('/radio: S.SCAN starts the select memory scan and RESUME sets on', async () => {
