@@ -72,6 +72,9 @@ jobs:
         working-directory: core
         run: node --test "tests/js/*.test.mjs"
 
+      - name: Run IWC's own JS tests
+        run: node --test "Tests/js/*.test.mjs"
+
       # Links in USER_MANUAL.md, README.md and RELEASE_HISTORY.md that go
       # nowhere, and manual sections missing from the contents.
       - name: Check the docs' links

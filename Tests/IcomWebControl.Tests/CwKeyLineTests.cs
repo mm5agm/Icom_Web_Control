@@ -17,6 +17,7 @@ public class CwKeyLineTests
         public List<bool> Dtr { get; } = new();
         public bool IsOpen => Port is not null;
         public string? PortName => Port;
+        public string? NetworkAddress { get; set; }
         public void SetDtr(bool on)
         {
             if (Port is null) throw new InvalidOperationException("closed");
@@ -76,6 +77,18 @@ public class CwKeyLineTests
         var error = service.SetKeyPort("com5", "RTS");
         Assert.NotNull(error);
         Assert.Contains("DTR only", error);
+        Assert.Empty(civ.Dtr);
+        Assert.False(service.Live);
+    }
+
+    [Theory]
+    [InlineData("COM5", "DTR")]
+    [InlineData("COM9", "RTS")]
+    public void Over_the_network_no_USB_port_may_key_the_radio(string port, string signal)
+    {
+        var civ = new FakeCiv { NetworkAddress = "192.168.1.50" };
+        using var service = new CwKeyingService(null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<CwKeyingService>.Instance, civ);
+        Assert.Contains("over the network", service.SetKeyPort(port, signal));
         Assert.Empty(civ.Dtr);
         Assert.False(service.Live);
     }

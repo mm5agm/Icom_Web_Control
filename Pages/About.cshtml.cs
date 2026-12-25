@@ -10,13 +10,15 @@ namespace Icom_Web_Control.Pages
         private readonly ISettingsService _settingsService;
         private readonly RadioStateService _radioStateService;
         private readonly IRadioController _radio;
+        private readonly Icom_Web_Control.Services.Civ.ICivClient _link;
 
         public AboutModel(ISettingsService settingsService, RadioStateService radioStateService,
-                          IRadioController radio)
+                          IRadioController radio, Icom_Web_Control.Services.Civ.ICivClient link)
         {
             _settingsService = settingsService;
             _radioStateService = radioStateService;
             _radio = radio;
+            _link = link;
         }
 
         // Surfaced to the view for the Diagnostics block.
@@ -27,6 +29,8 @@ namespace Icom_Web_Control.Pages
         public string SerialPort        { get; private set; } = "—";
         public int    BaudRate          { get; private set; }
         public bool   IsConnected       { get; private set; }
+        public string RadioLink         { get; private set; } = "USB";
+        public string LinkSetting       { get; private set; } = "Auto";
         public string BandScope         { get; private set; } = "(unknown)";
         public string DxClusterHost     { get; private set; } = "(off)";
         public string DxClusterCallsign { get; private set; } = "(blank)";
@@ -54,6 +58,9 @@ namespace Icom_Web_Control.Pages
             SerialPort  = s.SerialPort;
             BaudRate    = s.BaudRate;
             IsConnected = _radioStateService.IsConnected;
+            // The address stays out: this text goes into public bug reports.
+            RadioLink   = _link.NetworkAddress == null ? "USB" : "network";
+            LinkSetting = s.ConnectionMode;
 
             // Band scope. This line used to read "SDR device" and list the
             // SdrDeviceKeyA/B settings inherited from YWC — always "(none

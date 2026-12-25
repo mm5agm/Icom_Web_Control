@@ -1,6 +1,6 @@
 # CI-V over the [LAN] port
 
-**Status:** stage 1 built (§11, which replaces §4 and §10 where they differ).
+**Status:** stages 1 and 2 built (§11, which replaces §4, §7 and §10 where they differ).
 **Phase A gate PASSED 2026-08-13** — measured 30 sweeps/sec
 over LAN against 4.1 over USB (§1). Written 2026-08-13.
 **Goal:** use the IC-7300 MkII's Ethernet socket instead of the USB lead when it
@@ -450,14 +450,14 @@ take before shipping, not after.
 | **D** | §7 in full: Settings section, Detect, Test connection, the five-step startup decision, Diagnostics transport readout | **an install that configures nothing behaves identically to today**, and a configured one falls back cleanly with the radio's Ethernet unplugged, the radio switched off, and Network Control turned back off |
 | **E** | `USER_MANUAL.md` §6.1, README release notes, wfview attribution, `PORTED-FROM.md` and `check-wfview-updates.ps1` if anything was ported (§3) | release rules 13/14 |
 
-## 11. Update, 2026-12-25: stage 1 as built
+## 11. Update, 2026-12-25: stages 1 and 2 as built
 
 ### Stages from here (each its own PR)
 
 | Stage | Work | Done when |
 |---|---|---|
-| **1** | CI-V and the scope over LAN, behind three environment variables. **Built.** | USB unchanged; receive controls, meters and scope work over LAN |
-| 2 | Settings (USB / network / automatic), Detect, Test connection, user ID and password; Diagnostics; setup wizard; manual. First pre-release after this. | Clean behaviour with the cable out, Network Control off, wrong password, another program connected |
+| **1** | CI-V and the scope over LAN, behind three environment variables (gone in stage 2). **Built.** | USB unchanged; receive controls, meters and scope work over LAN |
+| 2 | Settings (USB / network / automatic), Detect, Test connection, user ID and password; Diagnostics; setup wizard; manual. First pre-release after this. **Built.** | Clean behaviour with the cable out, Network Control off, wrong password, another program connected |
 | 3 | Transmit over LAN | Transmit tests, including losing the network while transmitting |
 | 4 | Receive audio (port 50003) into Remote Audio, CW reader, RTTY and recorder | An hour with no dropouts or drift |
 | 5 | Microphone audio to the radio | Transmit tests |
@@ -468,9 +468,13 @@ Decisions changed since August:
 - **`OpenAsync(string, int)` stays.** `ICivClient` gains `NetworkAddress` and `LastOpenProblem`, both null for USB, so no caller or test had to change. `CivFrameGuard` must forward both.
 - **The password in stage 2** should use ASP.NET Data Protection, because DPAPI is Windows only.
 
-### Trying stage 1
+### Stage 2 as built
 
-Set `IWC_LAN_HOST`, `IWC_LAN_USER` and `IWC_LAN_PASSWORD` before starting IWC. Unless all three are set, IWC uses USB exactly as before. Transmit is refused over LAN until stage 3.
+- `CivLinkSelector` is the app's one `ICivClient`, and picks USB or LAN at each connect until the radio has answered. It then keeps that link until the settings change. It never swaps in the middle of a session.
+- Auto with no address and login is plain USB, with no probe. A refused login does not fall back to USB.
+- The user ID and password are in their own file (`RadioNetworkLoginStore`), not in the settings file, which is exported and backed up. They are encrypted with Data Protection and stored with the address they were typed for, and are never sent to another address.
+- `HomeNetwork` allows only addresses on this computer's own networks. IWC won't sign in to an internet address.
+- Transmit is refused over LAN until stage 3 (`IRadioController.TransmitRefusal`). That includes what would reach the radio by a USB lead that is also in: the paddle's key port, and voice messages, which VOX could transmit.
 
 ### Measured on an IC-7300MK2, receive only
 

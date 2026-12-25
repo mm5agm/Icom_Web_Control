@@ -12,8 +12,8 @@
         baudFor = SetupWizardOptions.Models.ToDictionary(m => m.Value, m => SetupWizardOptions.SuggestedBaud(m.Value)),
         canFind = OperatingSystem.IsWindows(),
         portHelp = OperatingSystem.IsWindows()
-            ? "Choose the radio's COM port, or press Find my radio and IWC will try each port until an Icom answers. On the original IC-7300 and the IC-7100, install Icom's USB driver first."
-            : "Choose the radio's port: on a Mac the /dev/cu. one.",
+            ? "Choose the radio's COM port, or press Find my radio and IWC will try each port until an Icom answers. On the original IC-7300 and the IC-7100, install Icom's USB driver first. Choose Network (LAN) if an IC-7300 MkII or IC-9700 is on your network and not on USB."
+            : "Choose the radio's port: on a Mac the /dev/cu. one. Choose Network (LAN) if an IC-7300 MkII or IC-9700 is on your network and not on USB.",
     };
 }
 <!DOCTYPE html>
@@ -44,10 +44,10 @@
         import { startSetupWizard } from "/js/setup/setup-wizard-page.js?v=@Icom_Web_Control.AppVersion.Display";
         const opts = JSON.parse(document.getElementById('setupOptions').textContent);
         const baudNotes = {
-            'IC-7300MK2': 'Leave this at 19200. The MkII has no baud rate menu for its USB port, so there is nothing to match on the radio.',
+            'IC-7300MK2': 'Leave this at 19200. The MkII has no baud rate menu for its USB port, so there is nothing to match on the radio. Over the network it isn’t used.',
             'IC-7300': 'Use 115200: the original IC-7300 sends no band scope data at a lower rate. On the radio, set CI-V USB Port to Unlink from [REMOTE], then CI-V USB Baud Rate to 115200 (MENU → SET → Connectors → CI-V).',
             'IC-7100': 'Use 19200, the fastest it offers, with the radio’s CI-V Baud Rate on Auto (MENU → SET → Connectors → CI-V).',
-            'IC-9700': 'Use 115200. On the radio, set CI-V USB Port to Unlink from [REMOTE] and CI-V Baud Rate to 115200 (MENU → SET → Connectors → CI-V).',
+            'IC-9700': 'Use 115200. On the radio, set CI-V USB Port to Unlink from [REMOTE] and CI-V Baud Rate to 115200 (MENU → SET → Connectors → CI-V). Over the network it isn’t used.',
         };
         // Settings → Find my radio: tries every port at every rate for a CI-V
         // ID answer and saves nothing; the wizard fills in what it found.
@@ -72,7 +72,7 @@
         }
         startSetupWizard(document.getElementById('setupWizard'), Object.assign(opts, {
             api: '/api/setup-wizard',
-            portsApi: '/api/ports',
+            portsApi: '/api/setup-wizard/ports',
             testApi: '/api/cat/reinitialize',
             appName: 'Icom Web Control',
             baudFallback: 19200,

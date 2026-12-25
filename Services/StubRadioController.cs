@@ -440,6 +440,16 @@ namespace Icom_Web_Control.Services
             return Task.CompletedTask;
         }
 
+        // Sweep speed (CI-V 27 1A, canned). The emitted frames keep their own rate.
+        private int _scopeSpeed;
+        public bool HasScopeSpeed => true;
+        public Task<int> GetScopeSpeedAsync(CancellationToken cancellationToken = default) => Task.FromResult(_scopeSpeed);
+        public Task<bool> SetScopeSpeedAsync(int speed, CancellationToken cancellationToken = default)
+        {
+            _scopeSpeed = speed;
+            return Task.FromResult(true);
+        }
+
         // Scope mode (CI-V 27 14, canned). The emitted frames report the
         // requested mode, so the panel's Centre/Fixed button and badge can be
         // exercised without a radio.

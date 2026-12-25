@@ -10,6 +10,34 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre16 (2026-12-25)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre15 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**Connect to the radio by network, receive only for now** (asked for on Facebook)
+
+- The IC-7300 MkII and IC-9700 have a network socket, and IWC can now use it instead of the USB lead. The band scope can be much faster: with the radio's scope SPEED on FAST, about 30 sweeps a second on my IC-7300 MkII, against about 4 over USB. On MID it is about 10, and on SLOW about 4.
+- **Transmit and the radio's audio don't work over the network yet.** IWC refuses to key the radio over it, and that includes the CW paddle and the voice keyer. To transmit, or to use WSJT-X, choose **USB only**.
+- To set it up, open **Settings → Radio & CAT**. **Find it on my network** looks for the radio, and **Test network connection** checks the sign-in. The setup wizard has a **Network (LAN)** choice too.
+- The radio's user ID and password are kept encrypted on your computer. IWC never shows them again, leaves them out of exports, backups and logs, and won't send them to an internet address.
+- **If you use USB, nothing changes.** IWC stays on USB until you save a network address, user ID and password.
+- The steps are in the manual, on the page [Connect to the radio by network](https://github.com/mm5agm/Icom_Web_Control/blob/develop/manual/how-to/network-connection.md).
+
+**Radio display: fixes and changes** (M▸VFO, SCAN and the RF·SQL ring are from an IC-7100 user's report)
+
+- **The scope no longer has a blank strip at one side.** In SSB the radio centres its scope 1.5 kHz from the dial, but IWC drew it centred on the dial, so the edge was blank and the other edge was cut off. The whole sweep now shows, with the dial line 1.5 kHz from the middle, over USB too. It is fixed in the pop-out spectrum and the RTTY Contest page as well, except when the spectrum is set to stay fixed.
+- **New SPEED list for the scope: FAST, MID or SLOW.** It sets how often the radio sends a sweep, the same as the SPEED key on the radio's own scope. It is beside REFINE on the Radio page, its pop-out spectrum and RTTY Contest, and is called **Sweep** on the Classic page and the Experimental UI. Over the network, FAST is what makes the scope quick; over USB it makes little difference. For the IC-7300, IC-7300 MkII and IC-9700.
+- **M▸VFO opens at once after the first press.** It used to read every channel each time, nearly half a minute on an IC-7100. **READ AGAIN** at the top of the list reads them afresh.
+- **The SCAN key says why a scan stopped:** SIGNAL, TUNED, TX, NO RADIO, FAILED or ENDED. Before, it only said SIGNAL.
+- **The RF·SQL ring now sets the squelch too.** Turn it up past full RF gain, after a short pause, to raise the squelch.
+- **The Squelch slider now shows in every mode** on the Classic page and the Experimental UI. It was hidden except in FM, though the squelch works in SSB and CW too.
+
+The network code is based on [wfview](https://wfview.org), with thanks to its authors.
+
+**Tested** on my IC-7300 MkII: the network link itself (receive controls and the band scope), finding the radio, signing in from the new Settings page, and a wrong password being refused with a clear message. The Settings page, setup wizard and "can't transmit" message were tested in Edge on Windows. The scope fix was checked on the Radio page in Edge, with the live scope from that radio in upper sideband. The SPEED list and the RF·SQL ring were tested on that radio too.
+
+**Not tested yet:** the M▸VFO list and the SCAN reasons on a real radio (M▸VFO was tested in Edge with nothing sent to the radio); the SPEED list on the Experimental UI; moving the Squelch slider on a real radio in SSB or CW; the scope fix in lower sideband, over the USB lead, in the pop-out and on the RTTY Contest page; the network lead being pulled out or the radio switched off and on, another program using the radio's network connection at the same time, the IC-9700, and Mac, Linux and Docker. If you try any of these, please say how it went on [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions).
+
 ### v1.7.2-pre15 (2026-12-24)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre14 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

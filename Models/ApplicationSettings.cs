@@ -12,6 +12,14 @@
         // verified rate (2026-07-25) and the original IC-7300's on "Auto".
         public string SerialPort { get; set; } = "";
         public int BaudRate { get; set; } = 19200;
+
+        // The radio's LAN port (IC-7300MK2, IC-9700). "Auto" uses it if the radio
+        // answers there, otherwise USB; "Serial" and "Network" use only that one
+        // (ConnectionModes). The user ID and password aren't here, because this file
+        // is exported and backed up: see RadioNetworkLoginStore.
+        public string ConnectionMode { get; set; } = "Auto";
+        public string NetworkHost { get; set; } = "";
+        public int NetworkControlPort { get; set; } = 50001;
         public string WebAddress { get; set; } = "0.0.0.0"; // Bind to all interfaces
 
         /// <summary>

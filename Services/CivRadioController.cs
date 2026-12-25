@@ -476,6 +476,7 @@ namespace Icom_Web_Control.Services
         {
             var settings = await _settings.GetSettingsAsync();
             _chosenModel = settings.RadioModel;
+            await _bus.ChooseLinkAsync();
             var lan = _bus.NetworkAddress;
             var port = lan ?? settings.SerialPort;
             var baud = settings.BaudRate;
@@ -1001,6 +1002,52 @@ namespace Icom_Web_Control.Services
             var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
             if (reply == null || reply.Cmd != CivProtocol.AckOk)
                 _logger.LogWarning("[CivRadioController] scope span ±{SpanHz} Hz was not acknowledged", spanHz);
+        }
+
+        public bool HasScopeSpeed => RadioProfile.ForModel(ModelId)?.HasScopeSpeed ?? HasScope;
+
+        // The last sweep speed the radio gave, and when, so several open pages
+        // asking every few seconds cost the CI-V bus one question.
+        private const int ScopeSpeedFreshMs = 2000;
+        private volatile int _scopeSpeed = -1;
+        private long _scopeSpeedAtMs = long.MinValue / 2;
+
+        public async Task<int> GetScopeSpeedAsync(CancellationToken cancellationToken = default)
+        {
+            if (!HasScopeSpeed)
+                return -1;
+            if (Environment.TickCount64 - Interlocked.Read(ref _scopeSpeedAtMs) < ScopeSpeedFreshMs)
+                return _scopeSpeed;
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                CivProtocol.CmdScope, CivProtocol.SubScopeSpeed, CivProtocol.ScopeMain);
+            var reply = await TransactAsync(frame, CivProtocol.CmdScope, cancellationToken: cancellationToken);
+            int speed = reply is { Cmd: CivProtocol.CmdScope }
+                        && reply.Data is [CivProtocol.SubScopeSpeed, CivProtocol.ScopeMain, <= 2, ..]
+                ? reply.Data[2] : -1;
+            NoteScopeSpeed(speed);
+            return speed;
+        }
+
+        public async Task<bool> SetScopeSpeedAsync(int speed, CancellationToken cancellationToken = default)
+        {
+            if (!HasScopeSpeed || speed is < 0 or > 2)
+                return false;
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                CivProtocol.CmdScope, CivProtocol.SubScopeSpeed, CivProtocol.ScopeMain, (byte)speed);
+            var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
+            if (reply is { Cmd: CivProtocol.AckOk })
+            {
+                NoteScopeSpeed(speed);
+                return true;
+            }
+            _logger.LogWarning("[CivRadioController] scope sweep speed {Speed} was not acknowledged", speed);
+            return false;
+        }
+
+        private void NoteScopeSpeed(int speed)
+        {
+            _scopeSpeed = speed;
+            Interlocked.Exchange(ref _scopeSpeedAtMs, Environment.TickCount64);
         }
 
         /// <summary>
@@ -1930,6 +1977,8 @@ namespace Icom_Web_Control.Services
 
         /// <summary>Whether IWC is still trying to get the radio back to receive.</summary>
         internal bool RxReleasePending => _rxReleasePending;
+
+        public string? TransmitRefusal => _bus.NetworkAddress == null ? null : Civ.Lan.CivNetworkBusService.NoTransmit;
 
         public async Task SetTransmitAsync(bool transmit, CancellationToken cancellationToken = default)
         {
@@ -3291,6 +3340,7 @@ namespace Icom_Web_Control.Services
         private async Task PowerOnAsync(CancellationToken ct)
         {
             var settings = await _settings.GetSettingsAsync();
+            if (!_bus.IsOpen) await _bus.ChooseLinkAsync();
 
             if (!_bus.IsOpen && _bus.NetworkAddress == null && CheckUsbLines && settings.UsbLinesOffConfirmedFor != settings.UsbLinesKey())
             {
@@ -3767,8 +3817,10 @@ namespace Icom_Web_Control.Services
         {
             // Connected already: the answer is the live link. Probing would
             // mean closing it, and the operator pressing Find on a working
-            // radio is far more likely checking than lost.
-            if (_bus.IsOpen && _state.IsConnected)
+            // radio is far more likely checking than lost. Over the network the
+            // serial ports are free, so they are searched and the link left alone.
+            bool overNetwork = _bus.IsOpen && _bus.NetworkAddress != null;
+            if (_bus.IsOpen && _state.IsConnected && !overNetwork)
             {
                 var settings = await _settings.GetSettingsAsync();
                 return new RadioDiscovery(true, settings.SerialPort, settings.BaudRate,
@@ -3781,9 +3833,9 @@ namespace Icom_Web_Control.Services
                 // A connect attempt may hold the configured port for up to a
                 // second (open, ID, frequency read, close). Give it that long
                 // to let go before the probe reports the port as busy.
-                for (int i = 0; i < 8 && _bus.IsOpen; i++)
+                for (int i = 0; i < 8 && _bus.IsOpen && !overNetwork; i++)
                     await Task.Delay(250, cancellationToken);
-                if (_bus.IsOpen)
+                if (_bus.IsOpen && !overNetwork)
                     await _bus.CloseAsync();
 
                 var r = await _finder.FindAsync(null, cancellationToken);

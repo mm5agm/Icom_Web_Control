@@ -137,6 +137,18 @@ public class PcVoiceKeyerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RefusesAndPlaysNothingWhenTheLinkCantTransmit()
+    {
+        // Playing anyway would transmit by VOX if the USB lead is in too.
+        var id = await RecordOne();
+        _radio.Refusal = "Not over the network yet.";
+        var (ok, _, error) = await _keyer.PlayAsync(id, default);
+        Assert.False(ok);
+        Assert.Equal("Not over the network yet.", error);
+        Assert.Empty(_radio.Transmits);
+    }
+
+    [Fact]
     public async Task RefusesWhileTheRadioIsAlreadyTransmitting()
     {
         var id = await RecordOne();
@@ -414,6 +426,7 @@ public class PcVoiceKeyerServiceTests : IDisposable
     {
         public bool Connected = true;
         public string? Model;
+        public string? Refusal;
         public readonly Dictionary<int, byte[]> Menu = new();
         private readonly List<bool> _transmits = new();
         public List<bool> Transmits { get { lock (_transmits) return _transmits.ToList(); } }
@@ -431,6 +444,7 @@ public class PcVoiceKeyerServiceTests : IDisposable
             {
                 case "get_IsConnected": return Connected;
                 case "get_ModelId": return Model;
+                case "get_TransmitRefusal": return Refusal;
                 case nameof(IRadioController.SetTransmitAsync):
                     lock (_transmits) _transmits.Add((bool)args![0]!);
                     return Task.CompletedTask;

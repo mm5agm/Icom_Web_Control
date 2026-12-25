@@ -115,6 +115,8 @@ GetRxToneAsync(A) in USB
   FE FE B6 E0 26 00 FD
   FE FE B6 E0 1A 05 00 02 FD
   FE FE B6 E0 1A 05 00 03 FD
+GetScopeSpeedAsync()
+  FE FE B6 E0 27 1A 00 FD
 GetSelectedFilterAsync(A)
   FE FE B6 E0 26 00 FD
 GetSpeechCompressorAsync()
@@ -297,6 +299,8 @@ SetScopeModeAsync(False)
   FE FE B6 E0 27 14 00 01 FD
 SetScopeSpanAsync(2500)
   FE FE B6 E0 27 15 00 00 25 00 00 FD
+SetScopeSpeedAsync(1)
+  FE FE B6 E0 27 1A 00 01 FD
 SetSelectedFilterAsync(A, 1)
   FE FE B6 E0 26 00 FD
   FE FE B6 E0 26 00 01 01 01 FD

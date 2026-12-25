@@ -14,19 +14,9 @@ public sealed class LanLink
     public required string User { get; init; }
     public required string Password { get; init; }
 
-    /// <summary>The radio's control port; CI-V is the next one up. Only tests change it.</summary>
-    internal int ControlPort { get; init; } = 50001;
-
-    /// <summary>
-    /// Until Settings has a place for them, the link is chosen by three environment
-    /// variables. Null (use USB, as always) unless all three are set.
-    /// </summary>
-    public static LanLink? FromEnvironment(Func<string, string?> get)
-    {
-        string? host = get("IWC_LAN_HOST")?.Trim(), user = get("IWC_LAN_USER")?.Trim(), password = get("IWC_LAN_PASSWORD");
-        return string.IsNullOrEmpty(host) || string.IsNullOrEmpty(user) || string.IsNullOrEmpty(password)
-            ? null : new LanLink { Host = host, User = user, Password = password };
-    }
+    /// <summary>The radio's control port; CI-V is the next one up.</summary>
+    public int ControlPort { get; init; } = DefaultControlPort;
+    public const int DefaultControlPort = 50001;
 }
 
 /// <summary>
@@ -63,7 +53,16 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         _gate = new CivBusGate(logger);
     }
 
+    private volatile bool _disposed;
     public string? NetworkAddress => _link.Host;
+    /// <summary>The radio said no to the user ID or password. It isn't asked again with the same ones.</summary>
+    public bool LoginRefused => Volatile.Read(ref _loginRefused);
+    /// <summary>What the radio calls itself (its Network Radio Name), while connected.</summary>
+    public string? RadioName => Volatile.Read(ref _session)?.Control.RadioName;
+    /// <summary>The CI-V address the radio gave at sign-in, or 0 (which every Icom answers) before then.</summary>
+    public byte RadioAddress => Volatile.Read(ref _session)?.Control.CivAddress ?? 0;
+    public string? LinkQuality => Volatile.Read(ref _session) is { Alive: true } s
+        ? $"packets asked for again {s.Civ.ResendsAsked}, recovered {s.Civ.Recovered}, lost {s.Civ.Lost}; longest reply time {s.Civ.LongestPingMs} ms" : null;
     public string? LastOpenProblem { get; private set; }
     public ConnectFailure LastOpenFailure => LastOpenProblem is null ? ConnectFailure.None : ConnectFailure.Other;
     public event EventHandler<CivFrame>? UnsolicitedFrame;
@@ -84,16 +83,16 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         {
             if (IsOpen) return true;
             await CloseSessionAsync();
+            if (_disposed) return false;
             // Asking again every few seconds with a password the radio has refused can't help.
             if (_loginRefused) return false;
 
-            IPAddress? address;
-            try
-            {
-                address = Array.Find(await Dns.GetHostAddressesAsync(_link.Host), a => a.AddressFamily == AddressFamily.InterNetwork);
-            }
-            catch (Exception ex) when (ex is SocketException or ArgumentException) { address = null; }
-            if (address is null) return Failed($"IWC can't find {_link.Host} on the network. Check the radio's network address.");
+            var address = await ResolveAsync(_link.Host);
+            if (address is null) return Failed($"IWC can't find {_link.Host} on the network. Check the radio's network address in Settings → Radio & CAT.");
+            // Before anything is sent: the login must never leave the operator's own network.
+            if (!HomeNetwork.Contains(address))
+                return Failed($"{_link.Host} is an internet address, so IWC hasn't sent the radio's user ID and password to it. " +
+                              "Use the radio's address on your own network. From away from home, use a VPN.");
 
             Session session;
             try { session = new Session(address, _link, message => _logger.LogInformation("[CivLan] {Message}", message)); }
@@ -111,8 +110,9 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
                 _loginRefused = session.Control.WrongLogin;
                 await Task.Run(session.Dispose);
                 return Failed(_loginRefused
-                    ? $"The radio at {_link.Host} refused the network user ID or password. Correct them, then restart IWC."
-                    : $"IWC couldn't connect to the radio at {_link.Host}: {problem}. Check it is switched on, on the network, and that Network Control is ON. If IWC or another program stopped suddenly while connected, the radio can take a minute or two to let go. IWC keeps trying.");
+                    ? $"The radio at {_link.Host} refused the network user ID or password. Enter them again in Settings → Radio & CAT."
+                    : $"IWC couldn't connect to the radio at {_link.Host}: {problem}. Check that it is switched on and on the network, and that Network Control is ON " +
+                      "(in the radio's SET menu, under Network; it takes effect after the radio is switched off and on). If IWC or another program stopped suddenly while connected, the radio can take a minute or two to let go. IWC keeps trying.");
             }
 
             var frames = new CivFrameBuffer();
@@ -124,12 +124,19 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
             };
             _gate.Reset();
             Volatile.Write(ref _session, session);
+            if (_disposed) { await CloseSessionAsync(); return false; }
             LastOpenProblem = null;
             _lastWarned = null;
             _logger.LogInformation("✓ CI-V open over the network to {Host} ({Radio})", _link.Host, session.Control.RadioName);
             return true;
         }
         finally { _openClose.Release(); }
+    }
+
+    internal static async Task<IPAddress?> ResolveAsync(string host)
+    {
+        try { return Array.Find(await Dns.GetHostAddressesAsync(host), a => a.AddressFamily == AddressFamily.InterNetwork); }
+        catch (Exception ex) when (ex is SocketException or ArgumentException) { return null; }
     }
 
     // The connect loop tries every few seconds, so the same problem is a warning once, then Debug.
@@ -215,6 +222,9 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         finally { _gate.Release(); }
     }
 
+    /// <summary>What anyone who tries to transmit is told, until IWC can do it over the network.</summary>
+    public const string NoTransmit = "IWC doesn't transmit over the network yet. To transmit, choose USB only in Settings → Radio & CAT.";
+
     private bool TransmitRefused(byte[] frame)
     {
         if (!RadioProfile.IsTransmitFrame(frame)) return false;
@@ -224,9 +234,10 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
 
     public void Dispose()
     {
+        // The semaphores are left alone: a caller may still be waiting on one when the
+        // settings change, and they hold nothing that needs releasing.
+        _disposed = true;
         Interlocked.Exchange(ref _session, null)?.Dispose();
-        _gate.Dispose();
-        _openClose.Dispose();
     }
 
     private sealed class Pending(byte expectedCmd)

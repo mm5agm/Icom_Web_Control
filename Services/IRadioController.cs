@@ -154,6 +154,13 @@ namespace Icom_Web_Control.Services
         Task<bool> GetTransmitAsync(CancellationToken cancellationToken = default);
         Task SetTransmitAsync(bool transmit, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Why IWC won't key the radio over the link in use, or null when it will.
+        /// Anything that could make it transmit by another way, such as playing
+        /// audio into it (VOX), must check this first.
+        /// </summary>
+        string? TransmitRefusal => null;
+
         // -- Antenna tuner (CI-V 1C 01) -----------------------------------------
         // The IC-7300's internal ATU. Unlike the Yaesu AC command, CI-V reports a
         // tuning cycle in progress, so state is a small integer, not a bool:
@@ -572,6 +579,19 @@ namespace Icom_Web_Control.Services
         /// is the aligned mode; false selects Fixed. Retried until acknowledged.
         /// </summary>
         Task SetScopeModeAsync(bool center, CancellationToken cancellationToken = default);
+
+        /// <summary>True when the radio's scope has a sweep speed to set.</summary>
+        bool HasScopeSpeed { get; }
+
+        /// <summary>
+        /// The scope's sweep speed (CI-V 27 1A): 0 FAST, 1 MID, 2 SLOW, or -1 if
+        /// the radio didn't say. Asked of the radio at most every two seconds,
+        /// however many pages ask.
+        /// </summary>
+        Task<int> GetScopeSpeedAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Set the scope's sweep speed. False if the radio didn't accept it.</summary>
+        Task<bool> SetScopeSpeedAsync(int speed, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Turn the spectrum scope and its waveform-to-controller output on or off

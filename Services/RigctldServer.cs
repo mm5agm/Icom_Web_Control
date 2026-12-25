@@ -595,6 +595,12 @@ namespace Icom_Web_Control.Services
             // in Data/Pkt PTT mode sends 3, not 1, so any nonzero value keys up.
             var keyed = ptt != "0";
             _logger.LogInformation("Rigctld set_ptt: {Ptt} (client: {ClientId})", ptt, clientId);
+            if (keyed && _radio.TransmitRefusal is { } refused)
+            {
+                // An error (Hamlib's "rejected"), so WSJT-X says so rather than play to a radio on receive.
+                _logger.LogWarning("Rigctld set_ptt refused: {Reason}", refused);
+                return "RPRT -9";
+            }
             await _radio.SetTransmitAsync(keyed, CancellationToken.None);
 
             if (keyed)

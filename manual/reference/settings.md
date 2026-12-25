@@ -24,9 +24,9 @@ Clicking **Restart Now** stops IWC and (when running as the installed exe) autom
 
 ![Settings → Radio Connection with IC-7300 MkII chosen: the Radio Model dropdown, the Serial Port dropdown with its Refresh and Find my radio buttons, and the Baud Rate box set to 19200](../pictures/Settings_Radio_Connection_7300MK2.png)
 
-*With **IC-7300 MkII** chosen — three fields, and nothing to set on the radio.*
+*With **IC-7300 MkII** chosen over USB: a port and a baud rate, and nothing to set on the radio.*
 
-The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the same three fields and the band plan one step at a time, and tests the connection.
+The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the radio, the port, the baud rate and the band plan one step at a time, and tests the connection.
 
 **Choose IC-7300 instead, and the page tells you what the original model needs:**
 
@@ -37,6 +37,11 @@ The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the same
 | Setting | Description |
 |---------|-------------|
 | Radio Model | **IC-7300 MkII** (100 W, HF + 6m + 4m EU) or **IC-7300** (100 W, HF + 6m). Both are single-receiver with a built-in CI-V band scope. |
+| Connect to the radio by | **Network if available, otherwise USB** (the default), **USB only** or **Network only**. The network is for the IC-7300 MkII and IC-9700, and is receive only for now. IWC uses USB until you save the radio's address, user ID and password. See [Connect to the radio by network](../how-to/network-connection.md). *New in v1.7.2-pre16.* |
+| Radio's network address | The radio's address on your own network, such as `192.168.1.50`. **Find it on my network** looks for an Icom and fills it in. |
+| Network user ID, Network password | The ones you set on the radio under **Network User1**. Kept encrypted on this computer, never shown again, and left out of exports, backups and logs. |
+| Control port | **50001**, unless you have changed it on the radio. IWC uses the next port up for CI-V. |
+| Test network connection | Signs in with what is on the page, reads the frequency and signs out. Nothing is transmitted or saved. |
 | Serial Port | COM port the IC-7300 presents over its USB cable (Type-C on the MkII, Type-B on the original). The box lists every port your PC has right now; **Refresh** re-reads the list if you plug the radio in while the page is open, and **Other…** lets you type a port the list cannot see. If you don't know which port is the radio, press **Find my radio** (below). **Diagnostics → COM Ports** shows the same list. |
 | Find my radio | Asks IWC to look for the radio instead of you. It opens each COM port in turn and asks any Icom on it to identify itself, at 19200 first, then 115200, then the remaining speeds; the first radio that answers wins, and its model, port and baud rate are filled into this page for you to **Save**. Nothing is saved or changed on the radio. If a port is held open by another program (WSJT-X, Log4OM, another CAT program) it says so rather than guessing — close that program and press it again. A radio that is switched off, or whose USB cable is out, cannot answer and will not be found. |
 | Baud Rate | The rate IWC opens the serial port at. Default: **19200**. If you used **Find my radio**, this is already the rate the radio answered at. **IC-7300 MkII:** leave it at 19200 — the MkII has no **CI-V USB Baud Rate** menu, and its **CI-V Baud Rate** item applies to the **[REMOTE]** socket only, so there is nothing to match and raising this will not speed the band scope up (measured: the same ~4 sweeps per second at 19200 and at 115200). **Original IC-7300 (not MkII): use 115200** — the original will not send band scope data at any lower rate. Settings warns you if you choose a combination that disables the scope. |
@@ -45,7 +50,7 @@ The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the same
 | Band Plan | **IARU Region 1** (Europe, Africa, Middle East — includes 4m), **IARU Region 2** (Americas), **IARU Region 3** (Asia-Pacific), or **Japan** (JARL). Affects which bands and segment frequencies are shown. UK is Region 1; USA, Canada, and South America are Region 2; Australia, New Zealand, and most of Asia (except Japan) are Region 3. |
 | Change mode automatically when tuning from the band plan | On by default. Clicking the spectrum or a DX spot also sets the mode the band plan gives for that frequency. Turn it **off** for contest or off-band-plan work — RTTY above 14.100 and 40m SSB around 7.050 both fight the automatic change, RTTY has no band-plan segment of its own, and an unwanted change can move transmit audio away from your data software (**SET → Connectors → MOD Input**). Picking a named segment from a VFO band dropdown still sets that segment’s mode either way. See [Spectrum Display](spectrum.md#spectrum-display). |
 
-IWC talks to the radio using the CI-V protocol over that single USB serial connection. It identifies itself as controller `E0`, and works out the radio's own CI-V address at connect rather than assuming one — so `B6` (the MkII's default), `94` (the original IC-7300's) and any address you have set by hand all work with nothing to configure. After changing the serial port or baud rate, click **Test Connection** to verify the radio responds. A green tick confirms success. On a fresh installation the serial port is deliberately left blank until you choose one — IWC will not guess a port number for you, except on a PC that has exactly one COM port, where it takes that one and saves it.
+IWC talks to the radio using the CI-V protocol, over the USB lead or the network. It identifies itself as controller `E0`, and works out the radio's own CI-V address at connect rather than assuming one — so `B6` (the MkII's default), `94` (the original IC-7300's) and any address you have set by hand all work with nothing to configure. After changing the serial port or baud rate, click **Test Connection** to verify the radio responds. A green tick confirms success. On a fresh installation the serial port is deliberately left blank until you choose one — IWC will not guess a port number for you, except on a PC that has exactly one COM port, where it takes that one and saves it.
 
 > **Running WSJT-X / FT8 via USB audio?** The IC-7300 needs its **USB SEND / audio** menu items set up before it will transmit digital audio from a PC. This is a one-time radio setup — see FAQ [Frequently asked questions](../how-to/faq.md).
 

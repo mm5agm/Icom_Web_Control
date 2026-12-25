@@ -40,6 +40,7 @@ import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-e
 import { afskMidpointAudioHz, loadRttySettings } from '/js/rtty/rtty-settings.js';
 import { post, startIcomSpectrumFeed } from '/js/ui/spectrum-feed-icom.js';
 import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
+import { addScopeSpeedTo } from './scope-speed.js';
 import { reportSpectrumPanes } from '/js/ui/spectrum-panes-report.js';
 import { BAND_EDGES, getSegments } from '/js/ui/band-plan.js';
 
@@ -137,6 +138,7 @@ export function startIcomRttyContest(root, cfg) {
     // REFINE in each pane's bar: how much the scope is averaged
     // (spectrum-refine.js). A window showing only the waterfall has no pane.
     for (const r of receivers) addRefineTo(view.pane(r.id)?.tools, r.id, 'rc-step');
+    for (const r of receivers) addScopeSpeedTo(view.pane(r.id)?.tools, 'rc-step');
 
     // A click is the middle of the pair. In RTTY the dial goes on the higher
     // tone, half the shift up; in DATA on the carrier, the pair's audio

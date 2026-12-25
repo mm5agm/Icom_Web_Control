@@ -20,6 +20,7 @@ While it is open, its tuner keeps the radio in the mode chosen in **MODE** (belo
 - **VFO-A / VFO-B** chooses which VFO is on screen. The IC-7300's scope follows the selected VFO, so this selects it on the radio, as the VFO keys on the Radio panel do, and a VFO change on the radio moves the page with it.
 - **DX SPOTS** switches the spot tags on the spectrum on and off.
 - **SPAN** is a list in the label at the top of the spectrum, beside the frequency, and sets the scope's span.
+- **SPEED**, beside REFINE, is how often the radio sends a sweep, **FAST**, **MID** or **SLOW**, the same as the SPEED key on the radio's own scope; see **Sweep** in [Spectrum Display](spectrum.md#spectrum-display).
 - **REFINE**, beside SPAN, is how much the radio's sweeps are averaged before they are drawn, from **RAW** to **5**: higher settles the noise floor so weak signals stand out, but follows a signal that comes and goes more slowly. It is the same setting as on the other pages; see **Refine** in [Spectrum Display](spectrum.md#spectrum-display).
 - **LAYOUT** saves and recalls named layouts (below).
 - **The theme list**, beside LAYOUT, is this page's colour theme, the same themes as the Radio panel. Until you pick one here the page follows the Radio panel's theme; once you have, the two are separate. The page's windows follow it, and it is kept in this browser, not in a layout.

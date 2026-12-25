@@ -57,6 +57,7 @@
             sweep into 11 CI-V segments and paces them roughly 21&nbsp;ms apart, and
             the baud-rate setting does not change that. A dot at 20&nbsp;WPM lasts
             around 60&nbsp;ms, so at 4/sec it can fall between sweeps entirely.
+            Over the network, expect about <strong>30/sec</strong> with the radio&rsquo;s scope speed on FAST.
         </div>
     </div>
 </div>
@@ -87,7 +88,7 @@
 <div id="diag-ports-panel" class="card mb-2" hidden>
     <div class="card-body py-2 d-flex align-items-start gap-3 flex-wrap">
         <div class="flex-grow-1">
-            <div class="fw-semibold mb-1">Available COM ports</div>
+            <div class="fw-semibold mb-1">Available COM ports and the radio&rsquo;s link</div>
             <div id="diag-ports-body" class="small text-muted"><em>Loading&hellip;</em></div>
         </div>
         <button type="button" id="diag-ports-refresh" class="btn btn-sm btn-outline-secondary">Refresh</button>
@@ -504,6 +505,12 @@
                 ? `<span class="badge bg-success ms-2">${port} present</span>`
                 : `<span class="badge bg-danger ms-2">${port} not present</span>`;
             portsBody.innerHTML = list + configured;
+            const link = document.createElement('div');
+            link.className = 'mt-1';
+            link.textContent = !j.connected ? 'The radio is not connected' + (j.overNetwork ? ' (IWC is trying the network).' : '.')
+                : j.overNetwork ? 'Connected to the radio over the network' + (j.linkQuality ? ': ' + j.linkQuality + '.' : '.')
+                : 'Connected to the radio over USB.';
+            portsBody.appendChild(link);
             portsLoaded = true;
         } catch (e) {
             portsBody.innerHTML = '<span class="text-danger">Failed to load: ' + e.message + '</span>';
