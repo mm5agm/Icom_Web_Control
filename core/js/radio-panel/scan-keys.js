@@ -20,6 +20,7 @@ const SHORT = {
 export const STOP_SHORT = {
     signal: 'SIGNAL', tuned: 'TUNED', transmit: 'TX', disconnected: 'NO RADIO', error: 'FAILED', radio: 'ENDED',
 };
+const FOLLOW_MS = 2000;   // how often to look for a scan started elsewhere
 const RESUME_SHORT = { off: 'OFF', on: 'ON', pause: 'PAUSE', time: '5 S' };
 
 // The key definitions for a panel's memKeys. hasResume: the radio has a scan
@@ -36,7 +37,7 @@ export function scanKeyDefs(hasResume) {
 //   onStop()       it stopped
 // Returns { press(id) → true if it was a scan key, startRadio(kind, keyId) }.
 export function scanKeys(panel, { onStart, onStop } = {}) {
-    let support = null, running = '', unwatch = null, sayTimer = 0;
+    let support = null, running = '', unwatch = null, sayTimer = 0, starting = false;
     const getSupport = async () => {
         if (support) return support;
         try { const r = await fetch('/api/memory/radio-support'); if (r.ok) support = await r.json(); } catch { /* none */ }
@@ -63,6 +64,7 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         unwatch = listScan.watchScan(st => { if (st && !st.scanning) stopped(st); });
     };
     const started = (keyId, kind) => {
+        clearTimeout(sayTimer);
         running = keyId;
         show(keyId, true, kind ? (SHORT[kind] ?? 'RADIO') : 'S' + (listScan.LEVELS.find(l => l.v === listScan.getLevel())?.text ?? '').replace(/^S/, ''));
         onStart?.(kind);
@@ -79,9 +81,15 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         else say(running || 'scan', 'FAILED');
     }
 
+    // These keys' own starts light their own key, so the follower below skips them.
+    async function ownStart(send) {
+        starting = true;
+        try { return await send(); } finally { starting = false; }
+    }
+
     async function start(keyId) {
         const kind = listScan.radioChosen();
-        const r = await listScan.startScan();
+        const r = await ownStart(() => listScan.startScan());
         if (r.ok) started(keyId, kind);
         else say(keyId, failText(kind, r));
         if (!r.ok && r.error) panel.setKey(keyId, { title: r.error }, 'mem');
@@ -90,7 +98,7 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
     async function startRadio(kind, keyId) {
         if (running) return stop();
         await getSupport();
-        const r = await listScan.startRadioScan(kind);
+        const r = await ownStart(() => listScan.startRadioScan(kind));
         if (r.ok) started(keyId, kind);
         else say(keyId, failText(kind, r));
     }
@@ -153,12 +161,19 @@ export function scanKeys(panel, { onStart, onStop } = {}) {
         panel.openKeyList('resume', items, 'mem');
     }
 
-    // A scan already running when the page opens (or started on another page).
+    // SCAN follows a scan it didn't start (Toine, IWC D#318): at once when the
+    // Memories window on this page started it, within FOLLOW_MS when another
+    // page or device did, and one already running when the page opens.
+    const follow = kind => { if (!running && !starting) started('scan', kind); };
+    const lookForScan = async () => {
+        if (running || starting) return;
+        const st = await listScan.scanStatus();
+        if (st?.scanning) follow(st.source === 'radio' ? (listScan.radioChosen() ?? 'memory') : null);
+    };
+    listScan.onScanStarted(follow);
     getSupport().then(async s => {
-        if (s?.scanning) {
-            const st = await listScan.scanStatus();
-            if (st?.scanning) started('scan', st.source === 'radio' ? (listScan.radioChosen() ?? 'memory') : null);
-        }
+        if (s?.scanning) await lookForScan();
+        setInterval(lookForScan, FOLLOW_MS).unref?.();   // unref: Node, in the tests
         if (s?.scanResume?.length) {
             const v = await listScan.readResume();
             if (v) show('resume', false, RESUME_SHORT[v] ?? '');
