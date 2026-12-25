@@ -476,8 +476,11 @@ namespace Icom_Web_Control.Services
         {
             var settings = await _settings.GetSettingsAsync();
             _chosenModel = settings.RadioModel;
-            var port = settings.SerialPort;
+            var lan = _bus.NetworkAddress;
+            var port = lan ?? settings.SerialPort;
             var baud = settings.BaudRate;
+            // The USB lines can't key a radio IWC reaches over the network.
+            bool checkUsbLines = CheckUsbLines && lan == null;
 
             // No port chosen yet — a fresh install (the default is blank so a
             // new user is told to choose, rather than handed the port the app
@@ -510,7 +513,7 @@ namespace Icom_Web_Control.Services
                 }
             }
 
-            if (CheckUsbLines && settings.UsbLinesOffConfirmedFor != settings.UsbLinesKey())
+            if (checkUsbLines && settings.UsbLinesOffConfirmedFor != settings.UsbLinesKey())
             {
                 // Also lets go of a port the operator has just moved away from.
                 await _bus.CloseAsync();
@@ -520,9 +523,16 @@ namespace Icom_Web_Control.Services
                 return false;
             }
 
-            _logger.LogInformation("[CivRadioController] Connecting to {Port} @ {Baud} 8N1…", port, baud);
+            if (lan != null) _logger.LogInformation("[CivRadioController] Connecting to {Host} over the network…", lan);
+            else _logger.LogInformation("[CivRadioController] Connecting to {Port} @ {Baud} 8N1…", port, baud);
             if (!await _bus.OpenAsync(port, baud))
             {
+                if (_bus.LastOpenProblem is { } problem)
+                {
+                    _state.ConnectionStatusText = problem;
+                    return false;
+                }
+
                 // Tell the operator *why* the port didn't open. The common
                 // pre-alpha case is a wrong/re-enumerated COM number (radio off,
                 // cable in a different USB socket, driver not loaded) — surface
@@ -565,7 +575,7 @@ namespace Icom_Web_Control.Services
             if (await ReadOperatingFrequencyAsync(cancellationToken) <= 0
                 // Not off Windows: the radio would come up with the lines already raised,
                 // and a container restarting on its own could be doing it with nobody there.
-                && !(firstOpen && settings.PowerOnAtStart && !CheckUsbLines && await PowerOnAtStartAsync(cancellationToken)))
+                && !(firstOpen && settings.PowerOnAtStart && !checkUsbLines && await PowerOnAtStartAsync(cancellationToken)))
             {
                 // Say what came back, on the first miss and about once a minute after,
                 // so a radio left off doesn't fill the log. Before this the log showed
@@ -579,7 +589,7 @@ namespace Icom_Web_Control.Services
                 return false;
             }
 
-            if (CheckUsbLines)
+            if (checkUsbLines)
             {
                 var problem = await FindUsbLineProblemAsync(cancellationToken);
                 if (problem != null)
@@ -3282,7 +3292,7 @@ namespace Icom_Web_Control.Services
         {
             var settings = await _settings.GetSettingsAsync();
 
-            if (!_bus.IsOpen && CheckUsbLines && settings.UsbLinesOffConfirmedFor != settings.UsbLinesKey())
+            if (!_bus.IsOpen && _bus.NetworkAddress == null && CheckUsbLines && settings.UsbLinesOffConfirmedFor != settings.UsbLinesKey())
             {
                 _logger.LogWarning("[CivRadioController] Power ON: the port stays shut until the USB lines are confirmed off in Settings");
                 return;

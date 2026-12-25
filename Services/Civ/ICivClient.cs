@@ -33,6 +33,13 @@ namespace Icom_Web_Control.Services.Civ
 
         /// <summary>Why the last <see cref="OpenAsync"/> failed: busy, missing or other (YWC #460).</summary>
         ConnectFailure LastOpenFailure => ConnectFailure.None;
+
+        /// <summary>The radio's network address when this client reaches it over the LAN, else null (USB).</summary>
+        string? NetworkAddress => null;
+
+        /// <summary>Why the last open failed, in words for the operator, when the client knows more than <see cref="LastOpenFailure"/>.</summary>
+        string? LastOpenProblem => null;
+
         Task CloseAsync();
 
         /// <summary>

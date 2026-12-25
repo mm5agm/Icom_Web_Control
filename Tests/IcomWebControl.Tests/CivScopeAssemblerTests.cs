@@ -41,6 +41,31 @@ public class CivScopeAssemblerTests
         Assert.Equal(475, first.Skip(1).Sum(f => f.Data.Length - 4));
     }
 
+    /// <summary>Over the LAN a sweep is one frame, 01 of 01: the header, then all 475 bins.</summary>
+    [Fact]
+    public void AWholeSweepInOneFrameMatchesTheSameSweepInEleven()
+    {
+        var eleven = Scope.SkipWhile(f => f.Data[2] != 0x01).Take(11).ToList();
+        var expected = eleven.Select(new CivScopeAssembler().Add).OfType<ScopeSweep>().Single();
+
+        var body = new List<byte>(eleven[0].Body[..17]);
+        body[4] = 0x01;   // Body starts with the command byte, so this is Data[3], the segment count
+        foreach (var f in eleven.Skip(1)) body.AddRange(f.Data[4..]);
+        var one = new CivFrame { To = eleven[0].To, From = eleven[0].From, Body = body.ToArray() };
+
+        var assembler = new CivScopeAssembler();
+        for (int n = 1; n <= 2; n++)
+        {
+            var sweep = assembler.Add(one);
+            Assert.NotNull(sweep);
+            Assert.Equal(expected.BinsDb, sweep!.BinsDb);
+            Assert.Equal(expected.CentreHz, sweep.CentreHz);
+            Assert.Equal(expected.SpanHz, sweep.SpanHz);
+            Assert.Equal(n, assembler.SweepsCompleted);
+        }
+        Assert.Equal(0, assembler.SweepsDiscarded);
+    }
+
     [Fact]
     public void JoiningMidSweepIsNotADiscard()
     {

@@ -1,0 +1,303 @@
+using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+
+namespace Icom_Web_Control.Services.Civ.Lan;
+
+/// <summary>The radio's network address and its Network User sign-in. The password is never logged.</summary>
+public sealed class LanLink
+{
+    public required string Host { get; init; }
+    public required string User { get; init; }
+    public required string Password { get; init; }
+
+    /// <summary>The radio's control port; CI-V is the next one up. Only tests change it.</summary>
+    internal int ControlPort { get; init; } = 50001;
+
+    /// <summary>
+    /// Until Settings has a place for them, the link is chosen by three environment
+    /// variables. Null (use USB, as always) unless all three are set.
+    /// </summary>
+    public static LanLink? FromEnvironment(Func<string, string?> get)
+    {
+        string? host = get("IWC_LAN_HOST")?.Trim(), user = get("IWC_LAN_USER")?.Trim(), password = get("IWC_LAN_PASSWORD");
+        return string.IsNullOrEmpty(host) || string.IsNullOrEmpty(user) || string.IsNullOrEmpty(password)
+            ? null : new LanLink { Host = host, User = user, Password = password };
+    }
+}
+
+/// <summary>
+/// CI-V over the radio's LAN port: the same request and reply channel as
+/// <see cref="CivBusService"/>, which looks after USB, over two UDP streams.
+/// One stream signs in and keeps the session alive, the other carries CI-V.
+///
+/// <para><b>Receive only for now.</b> Any frame that would transmit is refused here,
+/// because what the radio does if the network drops while it is transmitting isn't
+/// known yet. No audio is asked for either way.</para>
+/// </summary>
+public sealed class CivNetworkBusService : ICivClient, IDisposable
+{
+    internal const int LoginTimeoutMs = 6000;
+
+    /// <summary>The radio sends something at least every half second. This long without a packet means it has gone.</summary>
+    internal const int SilentMs = 5000;
+
+    private readonly ILogger<CivNetworkBusService> _logger;
+    private readonly LanLink _link;
+    private readonly CivBusGate _gate;
+    private readonly SemaphoreSlim _openClose = new(1, 1);
+
+    private Session? _session;
+    private Pending? _pending;
+    private byte[] _recent = Array.Empty<byte>();
+    private bool _loginRefused;
+    private string? _lastWarned;
+
+    public CivNetworkBusService(LanLink link, ILogger<CivNetworkBusService> logger)
+    {
+        _link = link;
+        _logger = logger;
+        _gate = new CivBusGate(logger);
+    }
+
+    public string? NetworkAddress => _link.Host;
+    public string? LastOpenProblem { get; private set; }
+    public ConnectFailure LastOpenFailure => LastOpenProblem is null ? ConnectFailure.None : ConnectFailure.Other;
+    public event EventHandler<CivFrame>? UnsolicitedFrame;
+
+    public bool IsOpen => Volatile.Read(ref _session)?.Alive ?? false;
+
+    public string RecentReceivedHex()
+    {
+        var r = Volatile.Read(ref _recent);
+        return r.Length == 0 ? "nothing" : BitConverter.ToString(r, 0, Math.Min(r.Length, 96)).Replace('-', ' ');
+    }
+
+    /// <summary>Signs in and opens the CI-V stream. The port name and speed are USB's, and aren't used.</summary>
+    public async Task<bool> OpenAsync(string portName, int baudRate)
+    {
+        await _openClose.WaitAsync();
+        try
+        {
+            if (IsOpen) return true;
+            await CloseSessionAsync();
+            // Asking again every few seconds with a password the radio has refused can't help.
+            if (_loginRefused) return false;
+
+            IPAddress? address;
+            try
+            {
+                address = Array.Find(await Dns.GetHostAddressesAsync(_link.Host), a => a.AddressFamily == AddressFamily.InterNetwork);
+            }
+            catch (Exception ex) when (ex is SocketException or ArgumentException) { address = null; }
+            if (address is null) return Failed($"IWC can't find {_link.Host} on the network. Check the radio's network address.");
+
+            Session session;
+            try { session = new Session(address, _link, message => _logger.LogInformation("[CivLan] {Message}", message)); }
+            catch (SocketException ex) { return Failed($"IWC couldn't open a network connection to {_link.Host}: {ex.Message}"); }
+
+            string? problem;
+            try { problem = await session.OpenAsync(); }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "[CivLan] Opening the link failed");
+                problem = ex.Message;
+            }
+            if (problem != null)
+            {
+                _loginRefused = session.Control.WrongLogin;
+                await Task.Run(session.Dispose);
+                return Failed(_loginRefused
+                    ? $"The radio at {_link.Host} refused the network user ID or password. Correct them, then restart IWC."
+                    : $"IWC couldn't connect to the radio at {_link.Host}: {problem}. Check it is switched on, on the network, and that Network Control is ON. If IWC or another program stopped suddenly while connected, the radio can take a minute or two to let go. IWC keeps trying.");
+            }
+
+            var frames = new CivFrameBuffer();
+            frames.FrameReceived += (_, frame) => OnFrame(frame);
+            session.Civ.Data += bytes =>
+            {
+                Volatile.Write(ref _recent, bytes);
+                frames.Append(bytes);
+            };
+            _gate.Reset();
+            Volatile.Write(ref _session, session);
+            LastOpenProblem = null;
+            _lastWarned = null;
+            _logger.LogInformation("✓ CI-V open over the network to {Host} ({Radio})", _link.Host, session.Control.RadioName);
+            return true;
+        }
+        finally { _openClose.Release(); }
+    }
+
+    // The connect loop tries every few seconds, so the same problem is a warning once, then Debug.
+    private bool Failed(string problem)
+    {
+        LastOpenProblem = problem;
+        _logger.Log(problem == _lastWarned ? LogLevel.Debug : LogLevel.Warning, "[CivLan] {Problem}", problem);
+        _lastWarned = problem;
+        return false;
+    }
+
+    public async Task CloseAsync()
+    {
+        await _openClose.WaitAsync();
+        try { await CloseSessionAsync(); }
+        finally { _openClose.Release(); }
+    }
+
+    private async Task CloseSessionAsync()
+    {
+        var session = Interlocked.Exchange(ref _session, null);
+        if (session is null) return;
+        _pending?.Reply.TrySetResult(null);
+        _logger.LogInformation("[CivLan] Closing the network link. Packets asked for again: {Asked}, recovered: {Recovered}, lost: {Lost}; longest ping {Ping} ms",
+            session.Civ.ResendsAsked, session.Civ.Recovered, session.Civ.Lost, session.Civ.LongestPingMs);
+        await Task.Run(session.Dispose);
+    }
+
+    private void OnFrame(CivFrame frame)
+    {
+        // The radio sends our own commands back over the network, always.
+        if (!CivBusService.IsForController(frame)) return;
+        var pending = _pending;
+        if (pending != null && (frame.Cmd == pending.ExpectedCmd || frame.Cmd == CivProtocol.AckNg))
+        {
+            pending.Reply.TrySetResult(frame);
+            return;
+        }
+        UnsolicitedFrame?.Invoke(this, frame);
+    }
+
+    public async Task<CivFrame?> TransactAsync(byte[] frame, byte expectedCmd, int timeoutMs = 500, CancellationToken cancellationToken = default)
+    {
+        if (!IsOpen || TransmitRefused(frame)) return null;
+        try
+        {
+            if (!await _gate.EnterAsync(mayBeSkipped: true, cancellationToken)) return null;
+        }
+        catch (OperationCanceledException) { return null; }
+        try
+        {
+            var session = Volatile.Read(ref _session);
+            if (session is null) return null;
+            var pending = new Pending(expectedCmd);
+            _pending = pending;
+            session.Civ.Send(frame);
+            var reply = await pending.Reply.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs), cancellationToken);
+            if (reply != null) _gate.Answered();
+            return reply;
+        }
+        catch (TimeoutException)
+        {
+            _gate.TimedOut();
+            return null;
+        }
+        catch (OperationCanceledException) { return null; }
+        finally
+        {
+            _pending = null;
+            _gate.Release();
+        }
+    }
+
+    public async Task SendRawAsync(byte[] bytes, CancellationToken cancellationToken = default)
+    {
+        if (!IsOpen || TransmitRefused(bytes)) return;
+        try
+        {
+            if (!await _gate.EnterAsync(mayBeSkipped: false, cancellationToken)) return;
+        }
+        catch (OperationCanceledException) { return; }
+        try { Volatile.Read(ref _session)?.Civ.Send(bytes); }
+        finally { _gate.Release(); }
+    }
+
+    private bool TransmitRefused(byte[] frame)
+    {
+        if (!RadioProfile.IsTransmitFrame(frame)) return false;
+        _logger.LogWarning("[CivLan] Transmit refused: IWC doesn't transmit over the network yet: {Frame}", Convert.ToHexString(frame));
+        return true;
+    }
+
+    public void Dispose()
+    {
+        Interlocked.Exchange(ref _session, null)?.Dispose();
+        _gate.Dispose();
+        _openClose.Dispose();
+    }
+
+    private sealed class Pending(byte expectedCmd)
+    {
+        public byte ExpectedCmd { get; } = expectedCmd;
+        public TaskCompletionSource<CivFrame?> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    /// <summary>One signed-in session. Closed as a whole, and never reused.</summary>
+    private sealed class Session : IDisposable
+    {
+        public readonly IcomControlLink Control;
+        public IcomCivLink Civ { get; private set; }
+        private readonly int _civPort;
+        private readonly Action<string> _log;
+        private readonly IPAddress _address;
+
+        public Session(IPAddress address, LanLink link, Action<string> log)
+        {
+            _civPort = link.ControlPort + 1;
+            _log = log;
+            _address = address;
+            Control = new IcomControlLink(new IPEndPoint(address, link.ControlPort), link.User, link.Password, rxAudio: false) { Log = log };
+            // Made before the sign-in, because the radio is told its port when the stream is asked for.
+            Civ = new IcomCivLink(new IPEndPoint(address, _civPort)) { Log = log };
+            Control.CivLocalPort = Civ.LocalPort;
+            Control.AudioLocalPort = Civ.LocalPort + 1;
+        }
+
+        public bool Alive => !Control.Ended && !Civ.Ended && Control.SilentMs < SilentMs && Civ.SilentMs < SilentMs;
+
+        /// <summary>Null once CI-V is flowing, else why not.</summary>
+        public async Task<string?> OpenAsync()
+        {
+            var problem = await Control.ConnectAsync(TimeSpan.FromMilliseconds(LoginTimeoutMs));
+            if (problem != null) return problem;
+            if (Control.CivPort != _civPort) return $"its CI-V port is {Control.CivPort}, and IWC only knows {_civPort}";
+            if (!await OpenCivAsync()) return NoCiv;
+            if (!await LeftoverAsync()) return null;
+
+            // A program that stopped without signing off leaves its CI-V stream running in
+            // the radio. We are then joined to that one: scope data arrives, but our packets
+            // start again from 1, so the radio takes them for old repeats and ignores every
+            // command (seen on an IC-7300MK2). A goodbye on this stream clears it.
+            _log("the radio still has a CI-V stream open from a session that ended suddenly; closing that and opening a new one");
+            await Task.Run(Civ.Dispose);
+            Civ = new IcomCivLink(new IPEndPoint(_address, _civPort)) { Log = _log };
+            await Task.Delay(300);
+            if (!await OpenCivAsync()) return NoCiv;
+            return await LeftoverAsync() ? "its CI-V stream from an earlier session wouldn't close" : null;
+        }
+
+        private const string NoCiv = "it signed in, but its CI-V port didn't answer";
+
+        private async Task<bool> OpenCivAsync()
+        {
+            try { await Civ.OpenAsync().WaitAsync(TimeSpan.FromSeconds(3)); return true; }
+            catch (TimeoutException) { return false; }
+        }
+
+        /// <summary>A new stream numbers its packets from 1; a leftover one is in the hundreds or thousands.</summary>
+        private async Task<bool> LeftoverAsync()
+        {
+            for (int waited = 0; Civ.FirstNumber < 0 && waited < 500; waited += 20) await Task.Delay(20);
+            return Civ.FirstNumber > 50;
+        }
+
+        public void Dispose()
+        {
+            Civ.Dispose();
+            Control.Dispose();
+        }
+    }
+}

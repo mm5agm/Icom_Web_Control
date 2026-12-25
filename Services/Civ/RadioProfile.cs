@@ -84,7 +84,8 @@ namespace Icom_Web_Control.Services.Civ
 
         /// <summary>
         /// True when this frame body (from the command byte, without FD) makes the
-        /// radio transmit: PTT on, a tuner tune cycle, or CW text to send.
+        /// radio transmit: PTT on, a tuner tune cycle, CW text to send, or a
+        /// voice memory to play. VOX on counts too: sound in the room can then key it.
         /// </summary>
         public static bool IsTransmitBody(ReadOnlySpan<byte> body)
         {
@@ -96,6 +97,8 @@ namespace Icom_Web_Control.Services.Civ
                 if (body[1] == CivProtocol.SubTxStatus) return body[2] != 0x00;
                 if (body[1] == CivProtocol.SubTuner) return body[2] == CivProtocol.TunerTune;
             }
+            if (body.Length >= 3 && body[0] == 0x28 && body[1] == 0x00) return body[2] != 0x00;   // 28 00 00 stops it
+            if (body.Length >= 3 && body[0] == 0x16 && body[1] == 0x46) return body[2] != 0x00;   // VOX
             return false;
         }
 

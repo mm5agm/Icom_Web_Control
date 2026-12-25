@@ -111,6 +111,8 @@ The QSO Recorder's recordings stay on your PC, in the Icom Web Control Recording
 
 GPL-3.0, the same as YWC. See [LICENSE](LICENSE).
 
+The network connection code is based on [wfview](https://wfview.org) (GPL-3.0) by Elliott H. Liggett W6EL, Phil E. Taylor M0VSE and others. [What was taken](Services/Civ/Lan/PORTED-FROM.md).
+
 ---
 
 *Colin Campbell, MM5AGM*

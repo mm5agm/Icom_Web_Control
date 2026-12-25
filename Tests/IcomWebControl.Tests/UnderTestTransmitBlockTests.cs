@@ -45,6 +45,11 @@ public class UnderTestTransmitBlockTests
     [InlineData(new byte[] { 0x1C, 0x01, 0x01 }, false)]
     [InlineData(new byte[] { 0x17, 0x43, 0x51 }, true)]
     [InlineData(new byte[] { 0x17, 0xFF }, false)]
+    [InlineData(new byte[] { 0x28, 0x00, 0x01 }, true)]
+    [InlineData(new byte[] { 0x28, 0x00, 0x00 }, false)]
+    [InlineData(new byte[] { 0x16, 0x46, 0x01 }, true)]
+    [InlineData(new byte[] { 0x16, 0x46, 0x00 }, false)]
+    [InlineData(new byte[] { 0x16, 0x46 }, false)]
     [InlineData(new byte[] { 0x03 }, false)]
     public void TransmitFramesAreRecognised(byte[] body, bool transmits) =>
         Assert.Equal(transmits, RadioProfile.IsTransmitFrame(CivProtocol.BuildFrame(0xA2, CivProtocol.ControllerAddress, body)));
