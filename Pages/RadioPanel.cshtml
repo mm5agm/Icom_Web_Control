@@ -18,7 +18,10 @@
     <meta name="x-app-name" content="Icom Web Control">
     <title>Radio - Icom Web Control</title>
     <link rel="icon" href="~/favicon.ico" />
-    <style>html, body { margin: 0; height: 100%; background: #0b0d10; }</style>
+    <style>html, body { margin: 0; height: 100%; background: #0b0d10; }
+        /* Up to 14 band and 13 mode keys in a row: 70cm and RTTY-R must fit. */
+        .rp-bands .rp-soft { letter-spacing: 0; padding: 0; }
+        .rp-modes .rp-soft { font-size: 17px; letter-spacing: 0; padding: 0; white-space: nowrap; }</style>
     @if (Model.VoiceControlEnabled)
     {
         <link rel="stylesheet" href="~/css/voice-help.css" asp-append-version="true" />

@@ -603,6 +603,71 @@ test('/radio: live state reaches the VFO box', async () => {
     } finally { await page.close(); }
 });
 
+// The sub text and lit state of a left-hand key.
+const leftKey = (page, label) => page.eval(`(() => {
+    const b = [...document.querySelectorAll('.rp-keys button')].find(b => b.children[1]?.textContent === ${JSON.stringify(label)});
+    return b ? { sub: b.querySelector('.rp-sub').textContent, lit: b.getAttribute('aria-pressed') === 'true' } : null;
+})()`);
+
+test('/radio: CONNECT disconnects and connects, and follows the radio', async () => {
+    const page = await radioPage();
+    try {
+        let k = await leftKey(page, 'CONNECT');
+        expect(k?.lit && k.sub === 'ON', `connected, CONNECT is ${JSON.stringify(k)}`);
+        await clickButton(page, '.rp-keys', 'CONNECT');
+        await sleep(200);
+        expect(writesTo(await page.writes(), '/api/cat/disconnect').length === 1, 'CONNECT did not ask to disconnect');
+        await page.state('IsConnected', false);
+        k = await leftKey(page, 'CONNECT');
+        expect(!k.lit && k.sub === 'OFF', `disconnected, CONNECT is ${JSON.stringify(k)}`);
+        await page.clearWrites();
+        await clickButton(page, '.rp-keys', 'CONNECT');
+        await sleep(200);
+        expect(writesTo(await page.writes(), '/api/cat/connect').length === 1, 'CONNECT did not ask to connect');
+    } finally { await page.close(); }
+});
+
+test('/radio: POWER takes two presses to switch off, one to switch on', async () => {
+    const page = await radioPage();
+    try {
+        await page.state('RadioPowerOn', true);
+        const power = async () => writesTo(await page.writes(), '/api/cat/radiopower');
+        await clickButton(page, '.rp-keys', 'POWER');
+        await sleep(200);
+        expect((await power()).length === 0, 'one press switched the radio off');
+        expect((await leftKey(page, 'POWER')).sub === 'AGAIN', 'the first press did not ask for another');
+        await sleep(4300);
+        expect((await leftKey(page, 'POWER')).sub === 'ON', 'POWER stayed armed');
+        await clickButton(page, '.rp-keys', 'POWER');
+        await clickButton(page, '.rp-keys', 'POWER');
+        await sleep(200);
+        let w = await power();
+        expect(w.length === 1 && w[0].body.powerOn === false, `two presses sent ${JSON.stringify(w)}`);
+        await page.state('RadioPowerOn', false);
+        await page.state('IsConnected', false);
+        const k = await leftKey(page, 'POWER');
+        expect(!k.lit && k.sub === 'TURN ON', `off, POWER is ${JSON.stringify(k)}`);
+        await page.clearWrites();
+        await clickButton(page, '.rp-keys', 'POWER');
+        await sleep(200);
+        w = await power();
+        expect(w.length === 1 && w[0].body.powerOn === true, `switching on sent ${JSON.stringify(w)}`);
+    } finally { await page.close(); }
+});
+
+test('/radio: FM-D sets the FM data mode and lights for it', async () => {
+    const page = await radioPage();
+    try {
+        await clickButton(page, '.rp-modes', 'FM-D');
+        await sleep(200);
+        const w = modeWrites(await page.writes());
+        expect(w.length === 1 && JSON.stringify(w[0]).includes('DATA-FM'), `FM-D sent ${JSON.stringify(w)}`);
+        await page.state('ModeA', 'DATA-FM');
+        const lit = await page.eval(`[...document.querySelectorAll('.rp-modes button.on')].map(b => b.textContent).join()`);
+        expect(lit === 'FM-D', `in FM-D, "${lit}" is lit`);
+    } finally { await page.close(); }
+});
+
 test('/radio: FILTER key shows the slot and its width', async () => {
     const page = await radioPage();
     try {

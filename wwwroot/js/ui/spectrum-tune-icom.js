@@ -7,7 +7,7 @@
 
 import { autoModeForHz } from '/js/ui/band-plan.js';
 
-export const MODES = ['LSB', 'USB', 'CW-U', 'CW-L', 'RTTY-L', 'RTTY-U', 'AM', 'FM', 'DATA-L', 'DATA-U'];
+export const MODES = ['LSB', 'USB', 'CW-U', 'CW-L', 'RTTY-L', 'RTTY-U', 'AM', 'FM', 'DATA-L', 'DATA-U', 'DATA-FM'];
 
 /** { mode: the band plan's mode, or null to leave it; to: the dial Hz }. */
 export function spectrumTarget(hz) {

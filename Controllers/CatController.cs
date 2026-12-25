@@ -1743,6 +1743,10 @@ namespace Icom_Web_Control.Controllers
         [HttpPost("disconnect")]
         public async Task<IActionResult> Disconnect()
         {
+            // Closing the port while the radio is keyed would leave nothing to
+            // unkey it, so a transmitting radio keeps its link. As YWC.
+            if (_radioStateService.IsTransmitting)
+                return Ok(new { success = false, message = "Transmitting - go back to receive before disconnecting" });
             try
             {
                 await _radio.DisconnectAsync();
