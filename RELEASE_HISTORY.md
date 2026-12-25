@@ -32,9 +32,9 @@ a different and much older format.
 
 The network code is based on [wfview](https://wfview.org), with thanks to its authors.
 
-**Tested** on my IC-7300 MkII: the network link itself (receive controls and the band scope), finding the radio, signing in from the new Settings page, and a wrong password being refused with a clear message. The Settings page, setup wizard and "can't transmit" message were tested in Edge on Windows.
+**Tested** on my IC-7300 MkII: the network link itself (receive controls and the band scope), finding the radio, signing in from the new Settings page, and a wrong password being refused with a clear message. The Settings page, setup wizard and "can't transmit" message were tested in Edge on Windows. The scope fix was checked on the Radio page in Edge, with the live scope from that radio in upper sideband.
 
-**Not tested yet:** the network lead being pulled out or the radio switched off and on, another program using the radio's network connection at the same time, the IC-9700, and Mac, Linux and Docker. If you try any of these, please say how it went on [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions).
+**Not tested yet:** the RF·SQL ring, the M▸VFO list and the SCAN reasons on a real radio (the first two were tested in Edge with nothing sent to the radio); the scope fix in lower sideband, over the USB lead, in the pop-out and on the RTTY Contest page; the network lead being pulled out or the radio switched off and on, another program using the radio's network connection at the same time, the IC-9700, and Mac, Linux and Docker. If you try any of these, please say how it went on [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions).
 
 ### v1.7.2-pre15 (2026-12-24)
 
