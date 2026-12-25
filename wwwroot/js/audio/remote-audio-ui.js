@@ -1,5 +1,5 @@
 // The Remote Audio page (/remote-audio). The session, capture and playback are
-// the shared core/js/audio, by Fabio Valente CR7CDC for YWC; this is IWC's own
+// the shared core/js/audio, by Fabio Valente CS7CDC for YWC; this is IWC's own
 // page around them.
 //
 // The server lets the microphone through to the radio only while IWC's TX

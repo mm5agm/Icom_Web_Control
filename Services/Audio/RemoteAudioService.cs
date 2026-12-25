@@ -11,7 +11,7 @@ namespace Icom_Web_Control.Services.Audio
     /// Remote Audio: the radio's receive audio to one browser, and that
     /// browser's microphone to the radio's USB sound device, over the /audio
     /// WebSocket. The wire format and the browser side (core/js/audio) are
-    /// YWC's, by Fabio Valente CR7CDC.
+    /// YWC's, by Fabio Valente CS7CDC.
     ///
     /// It never keys the radio: the page's TX button does, through
     /// /api/cat/tx and the transmit watchdog. The microphone reaches the radio

@@ -2,7 +2,7 @@
 
 Remote Audio lets you hear the radio in a browser on another computer, tablet or phone, and talk through that browser's microphone. Use it on your own network or over a VPN such as WireGuard. *New in v1.7.2-pre1.* Windows only.
 
-It comes from Fabio Valente's (CR7CDC) Remote Audio in Yaesu Web Control.
+It comes from Fabio Valente's (CS7CDC) Remote Audio in Yaesu Web Control.
 
 !!! warning "Still being tested"
     Receive has been tested on an IC-7300MK2, and speech has been transmitted into a dummy load, both from a browser on the radio's own PC. **It has not been tested on the air, or from another computer, tablet or phone.** Try it into a dummy load on low power first, and please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions).

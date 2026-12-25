@@ -241,7 +241,7 @@ A panel on the main page can be dragged around and resized, but it can't leave t
 
 ## Experimental UI
 
-**Experimental** under **Views** in the top bar ([Top Bar](#top-bar)) opens a second way of working the radio, at `http://localhost:8080/flexui`. Its dockable workspace was designed by Fabio Valente (CR7CDC) for Yaesu Web Control, and IWC uses the same one. The Classic page described in the rest of [Classic page](#) is unchanged; **Classic** under **Views** in the Experimental UI's top bar takes you back, and both can be open in different tabs at once. The other pages are under **Menu**, each opening in a new tab.
+**Experimental** under **Views** in the top bar ([Top Bar](#top-bar)) opens a second way of working the radio, at `http://localhost:8080/flexui`. Its dockable workspace was designed by Fabio Valente (CS7CDC) for Yaesu Web Control, and IWC uses the same one. The Classic page described in the rest of [Classic page](#) is unchanged; **Classic** under **Views** in the Experimental UI's top bar takes you back, and both can be open in different tabs at once. The other pages are under **Menu**, each opening in a new tab.
 
 ![The Experimental UI with numbered callouts: the toolbar along the top and the panels below it](../pictures/Callouts_Experimental.png)
 

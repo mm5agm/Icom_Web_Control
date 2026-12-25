@@ -23,7 +23,7 @@ I can't see my radio's controls without a magnifying glass, and Icom has tucked 
 
 - **[Classic](https://mm5agm.co.uk/Icom_Web_Control/reference/main-panel.html)**: everything on one page, made for [NVDA and Windows Narrator](https://mm5agm.co.uk/Icom_Web_Control/how-to/screen-readers.html), with [voice control](https://mm5agm.co.uk/Icom_Web_Control/how-to/voice-control.html) and [spoken announcements](https://mm5agm.co.uk/Icom_Web_Control/how-to/screen-readers.html#voice-announcements).
 - **[Radio panel](https://mm5agm.co.uk/Icom_Web_Control/reference/radio-panel.html#radio-panel)**: laid out like the front of a radio, with working keys, knobs and a main dial, in several themes.
-- **[Experimental UI](https://mm5agm.co.uk/Icom_Web_Control/reference/main-panel.html#experimental-ui)**: a workspace of dockable panels, designed by Fabio Valente (CR7CDC) for Yaesu Web Control.
+- **[Experimental UI](https://mm5agm.co.uk/Icom_Web_Control/reference/main-panel.html#experimental-ui)**: a workspace of dockable panels, designed by Fabio Valente (CS7CDC) for Yaesu Web Control.
 - **[RTTY Contest](https://mm5agm.co.uk/Icom_Web_Control/reference/rtty-contest.html#rtty-contest)**: only what a contest RTTY operator uses, on one screen. *Still being tested.*
 
 **See the band**
