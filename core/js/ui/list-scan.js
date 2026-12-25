@@ -215,12 +215,22 @@ export async function setResume(value) {
     } catch { return { ok: false, error: null }; }
 }
 
+// Called with each scan started from this page, whichever control started it:
+// fn(kind), kind being the radio scan's id, or null for the list scan.
+const _startListeners = new Set();
+export function onScanStarted(fn) {
+    _startListeners.add(fn);
+    return () => _startListeners.delete(fn);
+}
+
 async function post(body) {
     const r = await fetch('/api/memory/scan', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
     });
     const d = await r.json().catch(() => null);
+    if (r.ok && body.action === 'start')
+        for (const fn of _startListeners) fn(body.source === RADIO ? body.kind : null);
     return { ok: r.ok, data: d, error: (!r.ok && d && d.error) ? d.error : null };
 }
 
