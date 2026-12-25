@@ -515,12 +515,14 @@ export function startIcomRadioPanel(root, cfg) {
     const chLine = c => (c.isEmpty ? `${chName(c.channel)}  (empty)`
         : `${chName(c.channel)}  ${(c.frequencyHz / 1e6).toFixed(3)} ${c.mode}${c.name ? '  ' + c.name : ''}`);
     let memReading = false;
-    async function radioChannels(id) {
+    // IWC reads the channels soon after the radio connects and keeps them, so
+    // this is quick unless that is still going on, or fresh reads them again.
+    async function radioChannels(id, fresh = false) {
         if (memReading) return null;
         memReading = true;
         memKeySays(id, 'READING', true, 0);
         try {
-            const res = await fetch('/api/memory/radio-channels');
+            const res = await fetch('/api/memory/radio-channels' + (fresh ? '?fresh=true' : ''));
             if (!res.ok) { memKeySays(id, res.status === 503 ? 'NO RADIO' : res.status === 409 ? 'NOT YET' : 'FAILED'); return null; }
             memKeySays(id, '');
             return (await res.json())?.channels ?? [];
@@ -532,6 +534,12 @@ export function startIcomRadioPanel(root, cfg) {
         }
     }
     const who = rx => 'VFO-' + rx.toUpperCase();
+    // The first line of every channel list. A channel changed on the radio
+    // itself is not in the kept list until it is read again.
+    const readAgain = reopen => ({
+        label: 'READ AGAIN', title: "Read the radio's channels again, if you have changed them on the radio",
+        run: () => { chCache = null; panel.closeKeyList(); return reopen(true); },
+    });
     // A second press closes the open list without reading the radio again.
     function closeIfListed(id) {
         const kl = root.querySelector('.rp-keylist');
@@ -580,24 +588,13 @@ export function startIcomRadioPanel(root, cfg) {
         panel.openKeyList('modin', items);
     }
 
-    async function memoryToVfo(rx) {
+    async function memoryToVfo(rx, fresh = false) {
         if (closeIfListed('mtovfo')) return;
-        // The list M.CH keeps. Reading it takes the IC-7100, with 495
-        // channels, nearly half a minute (Toine, IWC D#318). The channel
-        // itself is read afresh when picked.
-        const kept = !!chCache;
-        if (!chCache) {
-            const list = await radioChannels('mtovfo');
-            if (!list) return;
-            const found = list.filter(c => !c.isEmpty);
-            if (found.length) chCache = found;
-        }
-        const used = chCache ?? [];
-        const items = [{ group: `TUNE ${who(rx)} TO A RADIO CHANNEL` }];
-        if (kept) items.push({
-            label: 'READ AGAIN', title: "Read the radio's channels again, if you have changed them on the radio",
-            run: () => { chCache = null; panel.closeKeyList(); return memoryToVfo(rx); },
-        });
+        const list = await radioChannels('mtovfo', fresh);
+        if (!list) return;
+        const used = list.filter(c => !c.isEmpty);
+        chCache = used.length ? used : null;
+        const items = [readAgain(f => memoryToVfo(rx, f)), { group: `TUNE ${who(rx)} TO A RADIO CHANNEL` }];
         for (const c of used) {
             items.push({
                 label: chLine(c),
@@ -610,15 +607,14 @@ export function startIcomRadioPanel(root, cfg) {
                     }),
             });
         }
-        if (!used.length) items.push({ group: 'NO CHANNELS PROGRAMMED ON THE RADIO' });
+        if (!used.length) items.push({ group: list.length ? 'NO CHANNELS PROGRAMMED ON THE RADIO' : 'THE RADIO DID NOT ANSWER' });
         panel.openKeyList('mtovfo', items, 'mem');
     }
 
     // ◂M.CH / M.CH▸ step the selected VFO through the radio's programmed
     // channels, skipping empty ones, and wrap at the ends (Toine, IWC D#318).
-    // The list is read on the first press, kept, and shared with M▸VFO; VFO▸M
-    // and M.CLR drop it,
-    // as does a channel that turns out to be empty. Each step tunes the VFO
+    // The list is fetched on the first press and kept; opening M▸VFO renews it.
+    // VFO▸M and M.CLR drop it, as does a channel that turns out to be empty. Each step tunes the VFO
     // as M▸VFO does, so the radio stays in VFO mode.
     let chCache = null, chAt = 0, chStepping = false;
     // memMode is what IWC last put the radio in: the radio doesn't say, and
@@ -702,7 +698,7 @@ export function startIcomRadioPanel(root, cfg) {
         vfoToMemArm = null;
         memKeySays('vfotom', '');
     }
-    async function vfoToMemory(rx) {
+    async function vfoToMemory(rx, fresh = false) {
         if (cfg.canWriteMemories === false) return memKeySays('vfotom', 'NOT YET');
         if (vfoToMemArm) {
             const { c, rx: armedRx } = vfoToMemArm;
@@ -713,9 +709,9 @@ export function startIcomRadioPanel(root, cfg) {
             return memKeySays('vfotom', res?.ok ? 'WROTE ' + chName(c.channel) : res?.status === 409 ? 'CHANGED' : 'FAILED');
         }
         if (closeIfListed('vfotom')) return;
-        const list = await radioChannels('vfotom');
+        const list = await radioChannels('vfotom', fresh);
         if (!list) return;
-        const items = [{ group: `WRITE ${who(rx)} OVER A RADIO CHANNEL` }];
+        const items = [readAgain(f => vfoToMemory(rx, f)), { group: `WRITE ${who(rx)} OVER A RADIO CHANNEL` }];
         for (const c of list) {
             items.push({
                 label: chLine(c),
@@ -740,7 +736,7 @@ export function startIcomRadioPanel(root, cfg) {
         memClrArm = null;
         memKeySays('mclr', '');
     }
-    async function memoryClear() {
+    async function memoryClear(fresh = false) {
         if (cfg.canWriteMemories === false) return memKeySays('mclr', 'NOT YET');
         if (memClrArm) {
             const c = memClrArm;
@@ -751,10 +747,10 @@ export function startIcomRadioPanel(root, cfg) {
             return memKeySays('mclr', res?.ok ? 'CLEARED ' + chName(c.channel) : res?.status === 409 ? 'CHANGED' : 'FAILED');
         }
         if (closeIfListed('mclr')) return;
-        const list = await radioChannels('mclr');
+        const list = await radioChannels('mclr', fresh);
         if (!list) return;
         const used = list.filter(c => !c.isEmpty);
-        const items = [{ group: 'EMPTY A RADIO CHANNEL' }];
+        const items = [readAgain(memoryClear), { group: 'EMPTY A RADIO CHANNEL' }];
         for (const c of used) {
             items.push({
                 label: chLine(c),

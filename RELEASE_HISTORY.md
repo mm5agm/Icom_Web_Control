@@ -10,6 +10,14 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre20 (2026-12-25)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre19 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **The list under M▸VFO on the radio display now opens at once.** IWC reads the radio's own memory channels in the background soon after it connects, instead of when you first press the key, which took about half a minute on the IC-7100. **VFO▸M**, **M.CLR** and the **M.CH** keys use the same list. If you change a channel on the radio itself, press **READ AGAIN** at the top of the list. (From an IC-7100 user's report.)
+
+**Tested** with IWC's simulated radio only. **Not tested yet** on a real radio.
+
 ### v1.7.2-pre19 (2026-12-25)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre18 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
