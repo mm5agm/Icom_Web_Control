@@ -10,6 +10,16 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre18 (2026-12-25)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre17 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **A scan of your memory list or a bank can now stop when the radio's squelch opens**, instead of at an S-meter level. Choose **Stop when the squelch opens** in the list beside **Scan**, or **SQUELCH OPENS** under the SCAN key on the radio display. Set the squelch first, so that it is closed when there is no signal. (Asked for by an IC-7100 user.)
+- **Under the SCAN key on the radio display, what to scan and when to stop are now ticked together.** Tick your memory list or a bank, tick a level, then press **START** at the top of the list. Before, choosing a level dropped the bank and started a scan of your memory list. (Reported by a Yaesu Web Control user.)
+- **A scan of your memory list or a bank can go on by itself after a signal**: after 5 seconds, or when the signal has gone. Choose it under the **RESUME** key, or in the list beside **Scan**. While it stays on a signal, the SCAN key stays lit and says **SIGNAL**. It still stops on a signal unless you change it. Before, RESUME only set the radio's own scan.
+
+**Tested** with IWC's simulated radio only. **Not tested yet** on a real radio.
+
 ### v1.7.2-pre17 (2026-12-25)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre16 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

@@ -26,6 +26,8 @@ public sealed class IcomListScanRadio : IListScanRadio
     public bool IsTransmitting => _state.IsTransmitting;
     public long FrequencyHz => OnB ? _state.FrequencyB : _state.FrequencyA;
     public int SMeterRaw => _state.SMeterA ?? 0;
+    public bool HasSquelchStatus => true;
+    public Task<bool?> ReadSquelchOpenAsync(CancellationToken ct) => _radio.ReadSquelchOpenAsync(ct);
 
     public async Task TuneAsync(AppMemory memory, CancellationToken ct)
     {

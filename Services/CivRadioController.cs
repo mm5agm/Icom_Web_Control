@@ -1928,6 +1928,18 @@ namespace Icom_Web_Control.Services
             return level;
         }
 
+        public async Task<bool?> ReadSquelchOpenAsync(CancellationToken cancellationToken = default)
+        {
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                CivProtocol.CmdReadMeter, CivProtocol.SubSquelchStatus);
+            var reply = await TransactAsync(frame, CivProtocol.CmdReadMeter, cancellationToken: cancellationToken);
+            // Reply body is 15 01 <00 or 01>: Data = [01, state].
+            if (reply == null || reply.Cmd != CivProtocol.CmdReadMeter
+                || reply.Data.Length < 2 || reply.Data[0] != CivProtocol.SubSquelchStatus)
+                return null;
+            return reply.Data[1] == 0x01;
+        }
+
         /// <summary>
         /// Read one meter from the 15 family (S-meter 02, Po 11, SWR 12). All
         /// share the same reply shape — 15 &lt;sub&gt; &lt;d1&gt; &lt;d2&gt; with a

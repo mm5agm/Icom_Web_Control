@@ -88,6 +88,10 @@ namespace Icom_Web_Control.Services
         public Task<int> ReadSMeterAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
             => Task.FromResult(vfo == RadioVfo.A ? (_state.SMeterA ?? 0) : (_state.SMeterB ?? 0));
 
+        // Open while the drifting S-meter is over the squelch setting.
+        public Task<bool?> ReadSquelchOpenAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<bool?>((_state.SMeterA ?? 0) >= _squelch);
+
         public Task<bool> GetTransmitAsync(CancellationToken cancellationToken = default)
             => Task.FromResult(_transmit);
 

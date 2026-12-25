@@ -94,6 +94,22 @@ public class Ic7100FrameTests
         Assert.Equal(reachesTheRadio, bus.Sent.Count > 0);
     }
 
+    // 15 01, one byte back: 01 = open. FA is the radio refusing.
+    [Theory]
+    [InlineData(new byte[] { 0x15, 0x01, 0x01 }, true)]
+    [InlineData(new byte[] { 0x15, 0x01, 0x00 }, false)]
+    [InlineData(new byte[] { 0xFA }, null)]
+    public async Task ItIsAskedIfItsSquelchIsOpen(byte[] reply, bool? open)
+    {
+        var bus = new SimulatedRadioClient(Address);
+        bus.Replies["15 01 FD"] = reply;
+        var (controller, _) = TestHost.NewController(bus);
+        await controller.ConnectAsync();
+        bus.Sent.Clear();
+        Assert.Equal(open, await controller.ReadSquelchOpenAsync());
+        Assert.Contains("FE FE 88 E0 15 01 FD", bus.SentHex);
+    }
+
     [Theory]
     [InlineData("FE FE 88 E0 11 FD", true)]                 // read the attenuator
     [InlineData("FE FE FE FE FE 88 E0 18 01 FD", true)]     // power on, with the wake-up preamble

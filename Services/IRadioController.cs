@@ -151,6 +151,9 @@ namespace Icom_Web_Control.Services
         /// <summary>Signal strength as a raw 0–255 meter reading (same scale RadioStateService/calibration expect).</summary>
         Task<int> ReadSMeterAsync(RadioVfo vfo, CancellationToken cancellationToken = default);
 
+        /// <summary>Whether the radio's noise or S-meter squelch is open. Null if the radio didn't answer.</summary>
+        Task<bool?> ReadSquelchOpenAsync(CancellationToken cancellationToken = default);
+
         Task<bool> GetTransmitAsync(CancellationToken cancellationToken = default);
         Task SetTransmitAsync(bool transmit, CancellationToken cancellationToken = default);
 
