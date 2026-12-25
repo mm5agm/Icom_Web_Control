@@ -472,7 +472,32 @@ namespace Icom_Web_Control.Services
 
         // -- IRadioController ---------------------------------------------------
 
+        // The operator's Disconnect. The poll loop opens a closed port again by
+        // itself, so without this Disconnect lasted no time at all and the port
+        // was never free for another program (Toine's Connect key, IWC D#318).
+        private volatile bool _keptOff;
+
+        // One connect or disconnect at a time: the poll loop's own and the operator's.
+        private readonly SemaphoreSlim _linkGate = new(1, 1);
+
+        /// <summary>The operator's connect (or a settings change): ends a Disconnect.</summary>
         public async Task<bool> ConnectAsync(CancellationToken cancellationToken = default)
+        {
+            _keptOff = false;
+            await _linkGate.WaitAsync(cancellationToken);
+            try { return await OpenLinkAsync(cancellationToken); }
+            finally { _linkGate.Release(); }
+        }
+
+        /// <summary>The poll loop's connect: not after a Disconnect, nor over a port the operator has just opened (null: look again).</summary>
+        private async Task<bool?> ReconnectAsync(CancellationToken cancellationToken)
+        {
+            await _linkGate.WaitAsync(cancellationToken);
+            try { return _keptOff || _bus.IsOpen ? null : await OpenLinkAsync(cancellationToken); }
+            finally { _linkGate.Release(); }
+        }
+
+        private async Task<bool> OpenLinkAsync(CancellationToken cancellationToken)
         {
             var settings = await _settings.GetSettingsAsync();
             _chosenModel = settings.RadioModel;
@@ -1692,7 +1717,21 @@ namespace Icom_Web_Control.Services
             return reply.Data[0];
         }
 
-        public Task DisconnectAsync() => _bus.CloseAsync();
+        /// <summary>Close the port and leave it closed until <see cref="ConnectAsync"/> or a power on.</summary>
+        public async Task DisconnectAsync()
+        {
+            _keptOff = true;
+            await _linkGate.WaitAsync();
+            try
+            {
+                if (!_keptOff) return; // Connect was pressed meanwhile
+                await _bus.CloseAsync();
+                await SetConnectedAsync(false);
+                _state.ConnectionStatusText = "Disconnected. Press Connect to use the radio again.";
+                _logger.LogInformation("[CivRadioController] Link closed by the operator; the port stays closed until Connect");
+            }
+            finally { _linkGate.Release(); }
+        }
 
         // Per-VFO addressing (block 5): the operating (active) VFO keeps the
         // hardware-proven operating commands 03/05 — frequency is also the poll
@@ -3351,6 +3390,7 @@ namespace Icom_Web_Control.Services
         /// </summary>
         private async Task PowerOnAsync(CancellationToken ct)
         {
+            _keptOff = false;
             var settings = await _settings.GetSettingsAsync();
             if (!_bus.IsOpen) await _bus.ChooseLinkAsync();
 
@@ -3877,17 +3917,17 @@ namespace Icom_Web_Control.Services
                 Beat("checking the port");
                 if (!_bus.IsOpen)
                 {
-                    if (_findInProgress)
+                    if (_findInProgress || _keptOff)
                     {
                         await DelayQuiet(250, stoppingToken);
                         continue;
                     }
 
-                    bool ok;
+                    bool? ok;
                     try
                     {
                         Beat("connecting");
-                        ok = await ConnectAsync(stoppingToken);
+                        ok = await ReconnectAsync(stoppingToken);
                     }
                     catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                     {
@@ -3905,7 +3945,8 @@ namespace Icom_Web_Control.Services
                         ok = false;
                     }
 
-                    if (!ok)
+                    if (ok == null) continue;
+                    if (ok == false)
                     {
                         await SetConnectedAsync(false);
                         await DelayQuiet(ReconnectDelayMs, stoppingToken);
@@ -3944,7 +3985,7 @@ namespace Icom_Web_Control.Services
                         // which skips the reconnect block above and its
                         // SetConnectedAsync(true); without this the init spinner
                         // would spin forever even though control works.
-                        if (!_state.IsConnected)
+                        if (!_state.IsConnected && !_keptOff)
                             await SetConnectedAsync(true);
                         SetVfoFrequency(active, hz); // broadcasts on change
                     }
@@ -4190,7 +4231,7 @@ namespace Icom_Web_Control.Services
 
             // Leave the frontend's "connecting…" overlay once we have a link, in
             // the same way the Phase 1 stub did.
-            AppStatus.InitializationStatus = connected ? "complete" : "initializing";
+            AppStatus.InitializationStatus = connected ? "complete" : _keptOff ? "disconnected" : "initializing";
 
             // Sent, not awaited, like every other broadcast here: a send to all
             // browsers finishes only when the slowest has taken it, and a frozen

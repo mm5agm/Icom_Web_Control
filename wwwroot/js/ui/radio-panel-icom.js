@@ -41,8 +41,8 @@ import { SpectrumSpotList } from '/js/dx/rbn-spots.js';
 
 const BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m'];
 // The IC-7300's modes as IWC shows them (CW-L is CW-R, RTTY-U is RTTY-R,
-// DATA-U / DATA-L are USB-D / LSB-D). The mode endpoint takes these names.
-const MODE_LABEL = { 'CW-U': 'CW', 'CW-L': 'CW-R', 'RTTY-L': 'RTTY', 'RTTY-U': 'RTTY-R', 'DATA-L': 'LSB-D', 'DATA-U': 'USB-D' };
+// DATA-U / DATA-L / DATA-FM are USB-D / LSB-D / FM-D). The mode endpoint takes these names.
+const MODE_LABEL = { 'CW-U': 'CW', 'CW-L': 'CW-R', 'RTTY-L': 'RTTY', 'RTTY-U': 'RTTY-R', 'DATA-L': 'LSB-D', 'DATA-U': 'USB-D', 'DATA-FM': 'FM-D' };
 const AGC = { '1': 'FAST', '2': 'MID', '3': 'SLOW' };
 const AGC_NEXT = { '1': '2', '2': '3', '3': '1' };
 const PREAMP = { '0': 'OFF', '1': 'P.AMP1', '2': 'P.AMP2' };
@@ -85,7 +85,7 @@ const VOICE_TITLE = 'Voice control: hold while you speak a command, release when
 const XWATCH_TITLE = 'Cross-band watch: a press lists Off and how often to peek. On, the watch VFO on another band is refreshed by briefly retuning the receiver, which dips your audio. Switch it off for a QSO';
 const XWATCH_SECONDS = [5, 10, 15, 20, 30, 45, 60];
 const XWATCH_OFF_TEXT = 'Cross-band watch is off: X-WATCH switches it on';
-const MODIN_TITLE = 'MOD input: where transmit audio comes from (MIC, USB, ACC...). A press lists DATA OFF MOD, used in the voice modes, and DATA MOD, used in USB-D and LSB-D. Choosing one does not transmit';
+const MODIN_TITLE = 'MOD input: where transmit audio comes from (MIC, USB, ACC...). A press lists DATA OFF MOD, used in the voice modes, and DATA MOD, used in USB-D, LSB-D and FM-D. Choosing one does not transmit';
 const widthLabel = hz => (hz < 1000 ? hz + ' Hz' : (hz / 1000).toFixed(hz % 1000 ? (hz % 100 ? 2 : 1) : 1) + ' kHz');
 
 /**
@@ -127,7 +127,7 @@ export function startIcomRadioPanel(root, cfg) {
         views: cfg.views ?? [],
         menu: cfg.menu ?? [],
         lamps: [
-            { id: 'cat', label: 'CI-V', click: true, title: "The radio's CI-V link: click to disconnect or connect, as Classic's Connect key" },
+            { id: 'cat', label: 'CI-V', click: true, title: "The radio's CI-V link: click to disconnect or connect, as the CONNECT key" },
             { id: 'sdr', label: 'SCOPE', title: "Light, not a switch: green while the radio's band scope is sending, amber while it starts, red for a fault. The scope is in the middle of the panel; its on / off switch is on the Classic page" },
             { id: 'dx', label: 'DX' },
         ],
@@ -146,6 +146,10 @@ export function startIcomRadioPanel(root, cfg) {
             ...(cfg.voice ? [{ id: 'voice', label: 'VOICE', hold: true, title: VOICE_TITLE }] : []),
             ...(pseudoDual ? [{ id: 'xwatch', label: 'X-WATCH', title: XWATCH_TITLE }] : []),
             ...(cfg.hasModInput ? [{ id: 'modin', label: 'MOD IN', title: MODIN_TITLE }] : []),
+            // Asked for by Toine (IWC D#318); the CI-V lamp did the same as
+            // CONNECT, but nothing said so.
+            { id: 'connect', label: 'CONNECT', title: "Connect to the radio, or disconnect so another program can use the COM port. It doesn't switch the radio off" },
+            { id: 'power', label: 'POWER', title: 'Switch the radio on, or press twice to switch it off' },
         ],
         rxGroups: {
             knobs: [
@@ -266,7 +270,7 @@ export function startIcomRadioPanel(root, cfg) {
         xwatch: false, xwatchSec: 15,
         forcedView: null,      // { was, now }: the spectrum tab collapseWatch chose, and the one it replaced
         mic: null, procl: null, power: null, mon: null, speed: null, pitch: null,
-        tx: false, txMeterRaw: {}, sel: 'A', split: 0, proc: false, moni: false, atu: false, atuTuning: false, catOn: false,
+        tx: false, txMeterRaw: {}, sel: 'A', split: 0, proc: false, moni: false, atu: false, atuTuning: false, catOn: false, powerOn: false,
     };
     let stepHz = (() => { try { return num(localStorage.getItem(STEP_KEY)); } catch { return 0; } })();
     if (!STEPS_HZ.includes(stepHz)) stepHz = 100;
@@ -564,7 +568,7 @@ export function startIcomRadioPanel(root, cfg) {
         if (!await readModIn()) return panel.setKey('modin', { sub: 'NO READ' });
         const inData = modInDataNow();
         const items = [];
-        for (const [data, name, where] of [[false, 'DATA OFF MOD', 'the voice modes'], [true, 'DATA MOD', 'USB-D and LSB-D']]) {
+        for (const [data, name, where] of [[false, 'DATA OFF MOD', 'the voice modes'], [true, 'DATA MOD', 'USB-D, LSB-D and FM-D']]) {
             items.push({ group: name + (data === inData ? ' (IN USE NOW)' : '') });
             const now = data ? modIn.data : modIn.dataOff;
             modIn.choices.forEach((c, i) => items.push({
@@ -846,10 +850,12 @@ export function startIcomRadioPanel(root, cfg) {
                     case 'tune': return tunePress();
                     case 'ptt': return post('/api/cat/tx', { transmit: !r.tx }).then(res => { if (res) window.showTxRefused?.(res); return res; });
                     case 'modin': return modInList();
+                    case 'connect': return connectPress();
+                    case 'power': return powerPress();
                 }
                 return;
             case 'lamp':
-                if (id === 'cat') return post(r.catOn ? '/api/cat/disconnect' : '/api/cat/connect');
+                if (id === 'cat') return connectPress();
                 return;
             case 'vfoKey':
                 switch (id) {
@@ -881,6 +887,49 @@ export function startIcomRadioPanel(root, cfg) {
                 if (scan.press(id)) return;
                 if (id === 'sscan') return scan.startRadio('select', 'sscan');
         }
+    }
+
+    // ---- CONNECT and POWER -----------------------------------------------
+    // Switching off takes two presses, as TUNE does: the first arms it for 4 s.
+    // `says` is a word under a key for a few seconds: WAIT, or why not.
+    let powerArmed = false, powerTimer = null;
+    const says = { connect: null, power: null }, saysTimer = {};
+    function refreshLink() {
+        panel.setKey('connect', { on: r.catOn, sub: says.connect ?? (r.catOn ? 'ON' : 'OFF') });
+        // Not connected, IWC can't tell whether the radio is on, so the key
+        // says what a press does.
+        panel.setKey('power', { on: r.powerOn, tx: powerArmed, sub: powerArmed ? 'AGAIN' : says.power ?? (r.powerOn ? 'ON' : 'TURN ON') });
+    }
+    function linkSays(id, text, ms) {
+        says[id] = text;
+        clearTimeout(saysTimer[id]);
+        if (text) saysTimer[id] = setTimeout(() => { says[id] = null; refreshLink(); }, ms);
+        refreshLink();
+    }
+    function disarmPower() { powerArmed = false; clearTimeout(powerTimer); }
+    async function connectPress() {
+        const off = r.catOn;
+        linkSays('connect', 'WAIT', 15000);
+        const res = await post(off ? '/api/cat/disconnect' : '/api/cat/connect');
+        const ok = res?.ok && (await res.json().catch(() => null))?.success;
+        if (!ok) return linkSays('connect', off && r.tx ? 'ON TX' : 'FAILED', 4000);
+        // The key follows the radio's own state, which the hub sends.
+        if (r.catOn !== off) linkSays('connect', null);
+    }
+    async function powerPress() {
+        if (r.powerOn && !powerArmed) {
+            powerArmed = true;
+            clearTimeout(powerTimer);
+            powerTimer = setTimeout(() => { powerArmed = false; refreshLink(); }, 4000);
+            return refreshLink();
+        }
+        const powerOn = !r.powerOn;
+        disarmPower();
+        // A radio takes some seconds to start, and is connected again once it answers.
+        linkSays('power', 'WAIT', powerOn ? 15000 : 4000);
+        const res = await post('/api/cat/radiopower', { powerOn });
+        if (!res?.ok) return linkSays('power', 'FAILED', 4000);
+        if (!powerOn || r.catOn) linkSays('power', null);
     }
 
     // ---- ATU and TUNE ----------------------------------------------------
@@ -1205,7 +1254,17 @@ export function startIcomRadioPanel(root, cfg) {
             // arrive after it.
             for (const id of ['A', 'B']) if (scopeState[id] === 'outofrange') scopeStatus(id, 'outofrange');
         },
-        IsConnected: v => { r.catOn = on(v); panel.setLamp('cat', r.catOn ? 'on' : 'bad'); if (r.catOn) { readPbt(); readModIn(); } },
+        IsConnected: v => {
+            r.catOn = on(v);
+            panel.setLamp('cat', r.catOn ? 'on' : 'bad');
+            linkSays('connect', null);
+            if (r.catOn) { linkSays('power', null); readPbt(); readModIn(); }
+        },
+        RadioPowerOn: v => {
+            r.powerOn = on(v);
+            disarmPower();
+            refreshLink();
+        },
         FrequencyA: v => { if (wheelHolds('A')) return; r.freq.A = num(v); panel.setFrequency('A', r.freq.A); checkBand('A'); refreshSeg('A'); },
         FrequencyB: v => { if (wheelHolds('B')) return; r.freq.B = num(v); panel.setFrequency('B', r.freq.B); checkBand('B'); refreshSeg('B'); },
         BandA: v => { if (v !== r.band.A) { r.band.A = v; panel.clearSpectrum('A'); } panel.setBand(r.band[r.sel]); refreshSeg('A'); collapseWatch(); },
@@ -1322,6 +1381,7 @@ export function startIcomRadioPanel(root, cfg) {
     spots.load();
     fetch('/api/dxcluster/status').then(x => (x.ok ? x.json() : null)).then(s => { if (s) handlers.DxClusterStatus(s); }).catch(() => {});
     showIdlePane();
+    refreshLink();
     readPbt();
 
     const conn = cfg.conn ?? window.rwcHubConnection('/radioHub');

@@ -56,12 +56,16 @@ namespace Icom_Web_Control.Services
             IsConnected = true;
             ModelId = StubModel ?? "STUB";
             if (StubModel != null) _state.RadioModel = StubModel;
+            _state.IsConnected = true;
+            _state.RadioPowerOn = true;
             return Task.FromResult(true);
         }
 
         public Task DisconnectAsync()
         {
             IsConnected = false;
+            _state.IsConnected = false;
+            _state.RadioPowerOn = false;
             return Task.CompletedTask;
         }
 
@@ -503,8 +507,8 @@ namespace Icom_Web_Control.Services
 
         public Task SetPowerAsync(bool on, CancellationToken cancellationToken = default)
         {
-            _state.RadioPowerOn = on;
-            return Task.CompletedTask;
+            // As a real radio: off, it stops answering and the link drops.
+            return on ? ConnectAsync(cancellationToken) : DisconnectAsync();
         }
 
         // -- Radio memory channels (canned; no hardware) -----------------------
