@@ -954,7 +954,7 @@ test('/radio: M>VFO lists the programmed radio channels and tunes to one', async
         await clickButton(page, '.rp-mem-keys', M_TO_VFO);
         await waitForList(page);
         const items = await keyListItems(page);
-        expect(items.length === 2 && /^M01 .*7\.074 USB .*FT8 40/.test(items[0]) && /^M03 .*14\.025 CW-U/.test(items[1]),
+        expect(items.length === 3 && items[0] === 'READ AGAIN' && /^M01 .*7\.074 USB .*FT8 40/.test(items[1]) && /^M03 .*14\.025 CW-U/.test(items[2]),
             `listed ${JSON.stringify(items)} (the empty M02 should not be)`);
         await clickButton(page, '.rp-keylist', 'M03');
         const w = (await page.writes()).filter(x => /radio-channel/.test(x.path));
@@ -1094,6 +1094,24 @@ test('/radio: S.SCAN starts the select memory scan and RESUME sets on', async ()
     } finally { await page.close(); }
 });
 
+// A channel stored at the radio's front panel is not in the list IWC keeps
+// until READ AGAIN, which must ask for a fresh reading. Nothing is written.
+for (const label of [M_TO_VFO, VFO_TO_M, 'M.CLR'])
+    test(`/radio: READ AGAIN on ${label} reads the radio's channels afresh`, async () => {
+        const page = await radioPage();
+        try {
+            const changed = [...RADIO_CHANNELS, { channel: 4, isEmpty: false, frequencyHz: 3_573_000, mode: 'USB', name: 'NEW' }];
+            // The first match by prefix wins, so the fresh one goes in front.
+            await page.eval(`__rwcTest.getOverrides = { '/api/memory/radio-channels?fresh=true': ${JSON.stringify({ channels: changed, misses: 0 })}, ...__rwcTest.getOverrides }`);
+            await clickButton(page, '.rp-mem-keys', label);
+            await waitForList(page);
+            expect(!(await keyListItems(page)).some(i => /^M04/.test(i)), 'M04 was listed before READ AGAIN');
+            await clickButton(page, '.rp-keylist', 'READ AGAIN');
+            await page.waitFor(`[...${LIST_ITEMS}].some(b => /^M04 .*3\\.573 USB .*NEW/.test(b.textContent))`, { what: 'M04 in the list' });
+            expect((await page.writes()).length === 0, 'something was written');
+        } finally { await page.close(); }
+    });
+
 test('/radio: M>VFO pressed again closes its list', async () => {
     const page = await radioPage();
     try {
@@ -1111,7 +1129,7 @@ test('/radio: VFO>M writes only on a second press, naming what it saw', async ()
         await clickButton(page, '.rp-mem-keys', VFO_TO_M);
         await waitForList(page);
         const items = await keyListItems(page);
-        expect(items.length === 3 && /^M02 .*\(empty\)/.test(items[1]), `listed ${JSON.stringify(items)}`);
+        expect(items.length === 4 && items[0] === 'READ AGAIN' && /^M02 .*\(empty\)/.test(items[2]), `listed ${JSON.stringify(items)}`);
         await clickButton(page, '.rp-keylist', 'M01');
         expect((await page.writes()).length === 0, 'picking a channel wrote at once');
         expect(await keySub(page, VFO_TO_M) === 'M01?', `key says "${await keySub(page, VFO_TO_M)}"`);

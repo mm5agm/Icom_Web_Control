@@ -396,6 +396,10 @@ else
     builder.Services.AddHostedService(sp => sp.GetRequiredService<CivRadioController>());
 }
 
+// Reads the radio's own memory channels soon after it connects, and keeps them.
+builder.Services.AddSingleton<RadioChannelList>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RadioChannelList>());
+
 // Logs when IWC itself is starved of time, or the PC is busy or asleep (IWC D#51).
 builder.Services.AddSingleton<StarvationMonitor>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<StarvationMonitor>());

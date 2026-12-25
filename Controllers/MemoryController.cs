@@ -37,6 +37,7 @@ namespace Icom_Web_Control.Controllers
         private readonly IRadioController _radio;
         private readonly MemoryListScanner _scanner;
         private readonly IcomRadioScan _radioScan;
+        private readonly RadioChannelList _radioChannels;
         private static volatile bool _lastWasRadio;
 
         // A 7300's record written to another radio's layout would corrupt the channel.
@@ -59,7 +60,8 @@ namespace Icom_Web_Control.Controllers
             MemoryBankService bankService,
             IRadioController radio,
             MemoryListScanner scanner,
-            IcomRadioScan radioScan)
+            IcomRadioScan radioScan,
+            RadioChannelList radioChannels)
         {
             _memoryService = memoryService;
             _settingsService = settingsService;
@@ -70,6 +72,7 @@ namespace Icom_Web_Control.Controllers
             _radio = radio;
             _scanner = scanner;
             _radioScan = radioScan;
+            _radioChannels = radioChannels;
         }
 
         // ── CRUD ─────────────────────────────────────────────────────────────
@@ -408,21 +411,17 @@ namespace Icom_Web_Control.Controllers
             bool replace = string.Equals(request?.Mode, "replace", StringComparison.OrdinalIgnoreCase);
 
             var imported = new List<AppMemory>();
-            int misses = 0;
-            for (int ch = 1; ch <= RadioChannelCount; ch++)
+            var (channels, misses) = await _radioChannels.GetAsync(fresh: true);
+            // Gone part way: say so, and leave the memory list alone.
+            if (!_radio.IsConnected)
+                return StatusCode(503, new { error = "Radio is not connected." });
+            foreach (var channel in channels)
             {
-                var channel = await _radio.ReadMemoryChannelAsync(ch, CancellationToken.None);
-                if (channel == null)
-                {
-                    // A radio that never answers isn't worth waiting out, channel by channel.
-                    if (++misses == ch && ch >= 5) break;
-                    continue;
-                }
                 if (channel.IsEmpty || channel.FrequencyHz <= 0) continue;
 
                 imported.Add(new AppMemory
                 {
-                    Label       = string.IsNullOrWhiteSpace(channel.Name) ? RadioProfile.OrDefault(_radio.ModelId).ChannelLabel(ch) : channel.Name.Trim(),
+                    Label       = string.IsNullOrWhiteSpace(channel.Name) ? RadioProfile.OrDefault(_radio.ModelId).ChannelLabel(channel.Channel) : channel.Name.Trim(),
                     FrequencyHz = channel.FrequencyHz,
                     Mode        = string.IsNullOrWhiteSpace(channel.Mode) ? "USB" : channel.Mode,
                 });
@@ -472,10 +471,14 @@ namespace Icom_Web_Control.Controllers
             for (int i = 0; i < memories.Count; i++)
             {
                 var ok = await _radio.WriteMemoryChannelAsync(ToRadioChannel(memories[i], i + 1), CancellationToken.None);
+                _radioChannels.Forget(i + 1);
                 if (ok) written++;
             }
             for (int ch = memories.Count + 1; ch <= RadioChannelCount; ch++)
+            {
                 await _radio.ClearMemoryChannelAsync(ch, CancellationToken.None);
+                _radioChannels.Forget(ch);
+            }
 
             bool truncated = _memoryService.GetAll().Count(m => m.FrequencyHz > 0) > RadioChannelCount;
             _logger.LogInformation("Exported {Written} memories to the radio (replace all)", written);
@@ -497,26 +500,24 @@ namespace Icom_Web_Control.Controllers
             // channels, lowest first, in list order.
             var empty = new List<int>();
             var onRadio = new List<(long, string)>();
-            int misses = 0;
-            for (int ch = 1; ch <= RadioChannelCount; ch++)
+            // One that did not answer is neither written to nor compared.
+            var (channels, misses) = await _radioChannels.GetAsync(fresh: true);
+            if (channels.Count == 0)
+                return StatusCode(504, new { error = "The radio did not respond to memory reads." });
+            foreach (var existing in channels)
             {
-                var existing = await _radio.ReadMemoryChannelAsync(ch, CancellationToken.None);
-                if (existing == null)
-                {
-                    // A radio that never answers isn't worth waiting out, channel by channel.
-                    if (++misses == ch && ch >= 5)
-                        return StatusCode(504, new { error = "The radio did not respond to memory reads." });
-                    continue;   // unknown: neither written to nor compared
-                }
-                if (existing.IsEmpty || existing.FrequencyHz <= 0) empty.Add(ch);
+                if (existing.IsEmpty || existing.FrequencyHz <= 0) empty.Add(existing.Channel);
                 else onRadio.Add((existing.FrequencyHz, existing.Mode ?? ""));
             }
 
             var (toWrite, skipped) = SkipAlreadyOnRadio(_memoryService.GetAll().Where(m => m.FrequencyHz > 0).ToList(), onRadio);
             int written = 0, placed = Math.Min(toWrite.Count, empty.Count);
             for (int i = 0; i < placed; i++)
+            {
                 if (await _radio.WriteMemoryChannelAsync(ToRadioChannel(toWrite[i], empty[i]), CancellationToken.None))
                     written++;
+                _radioChannels.Forget(empty[i]);
+            }
             int noRoom = toWrite.Count - placed;
 
             _logger.LogInformation("Added {Written} memories into the radio's empty channels; {Skipped} already on the radio, {NoRoom} had no room, {Misses} channels unread",
@@ -547,29 +548,26 @@ namespace Icom_Web_Control.Controllers
         // the channel on the radio. VFO▸M writes the VFO's frequency, mode and
         // filter over a channel, keeping its name. Neither keys TX.
 
+        // The list RadioChannelList keeps, so usually no reading here. READ AGAIN
+        // sends fresh=true, for channels changed at the radio's front panel.
         [HttpGet("radio-channels")]
-        public async Task<IActionResult> RadioChannels()
+        public async Task<IActionResult> RadioChannels([FromQuery] bool fresh = false)
         {
             if (NoRadioMemories) return Conflict(new { error = NoRadioMemoriesText });
             if (!_radio.IsConnected)
                 return StatusCode(503, new { error = "Radio is not connected." });
 
-            var list = new List<object>();
-            int misses = 0;
-            for (int ch = 1; ch <= RadioChannelCount; ch++)
+            var (channels, misses) = await _radioChannels.GetAsync(fresh, HttpContext.RequestAborted);
+            if (!_radio.IsConnected)
+                return StatusCode(503, new { error = "Radio is not connected." });
+
+            return Ok(new
             {
-                var c = await _radio.ReadMemoryChannelAsync(ch, CancellationToken.None);
-                if (c == null)
-                {
-                    // A radio that never answers isn't worth waiting out, channel by channel.
-                    if (++misses == ch && ch >= 5) break;
-                    continue;
-                }
-                list.Add(c.IsEmpty || c.FrequencyHz <= 0
-                    ? new { channel = ch, isEmpty = true, frequencyHz = 0L, mode = "", name = "" }
-                    : new { channel = ch, isEmpty = false, frequencyHz = c.FrequencyHz, mode = c.Mode, name = c.Name.Trim() });
-            }
-            return Ok(new { channels = list, misses });
+                channels = channels.Select(c => c.IsEmpty || c.FrequencyHz <= 0
+                    ? new { channel = c.Channel, isEmpty = true, frequencyHz = 0L, mode = "", name = "" }
+                    : new { channel = c.Channel, isEmpty = false, frequencyHz = c.FrequencyHz, mode = c.Mode, name = c.Name.Trim() }),
+                misses,
+            });
         }
 
         [HttpPost("radio-channel/{ch:int}/to-vfo/{vfo}")]
@@ -580,7 +578,7 @@ namespace Icom_Web_Control.Controllers
             if (!_radio.IsConnected)
                 return StatusCode(503, new { error = "Radio is not connected." });
 
-            var c = await _radio.ReadMemoryChannelAsync(ch, CancellationToken.None);
+            var c = await _radioChannels.ReadAsync(ch);
             if (c == null) return StatusCode(504, new { error = "The radio did not answer the memory read." });
             if (c.IsEmpty || c.FrequencyHz <= 0) return Conflict(new { error = $"Channel {ch} is empty." });
 
@@ -624,7 +622,7 @@ namespace Icom_Web_Control.Controllers
 
             // Re-read, so a channel changed at the front panel since the list
             // was shown is not overwritten unseen.
-            var now = await _radio.ReadMemoryChannelAsync(ch, CancellationToken.None);
+            var now = await _radioChannels.ReadAsync(ch);
             if (now == null) return StatusCode(504, new { error = "The radio did not answer the memory read." });
             bool nowEmpty = now.IsEmpty || now.FrequencyHz <= 0;
             if (nowEmpty != seen.IsEmpty
@@ -642,6 +640,7 @@ namespace Icom_Web_Control.Controllers
                 TxMode        = mode,
                 Name          = nowEmpty ? "" : now.Name,
             }, CancellationToken.None);
+            _radioChannels.Forget(ch);
             if (!ok) return StatusCode(504, new { error = "The radio did not accept the memory write." });
 
             _logger.LogInformation("VFO-{Vfo} to radio channel {Ch}: {Freq} Hz {Mode} FIL{Fil}", isA ? "A" : "B", ch, hz, mode, fil);
@@ -665,13 +664,15 @@ namespace Icom_Web_Control.Controllers
             if (!_radio.IsConnected)
                 return StatusCode(503, new { error = "Radio is not connected." });
 
-            var now = await _radio.ReadMemoryChannelAsync(ch, CancellationToken.None);
+            var now = await _radioChannels.ReadAsync(ch);
             if (now == null) return StatusCode(504, new { error = "The radio did not answer the memory read." });
             bool nowEmpty = now.IsEmpty || now.FrequencyHz <= 0;
             if (nowEmpty || now.FrequencyHz != seen.FrequencyHz || !string.Equals(now.Mode, seen.Mode, StringComparison.Ordinal))
                 return Conflict(new { error = $"Channel {ch} changed on the radio. Open the list again." });
 
-            if (!await _radio.ClearMemoryChannelAsync(ch, CancellationToken.None))
+            var cleared = await _radio.ClearMemoryChannelAsync(ch, CancellationToken.None);
+            _radioChannels.Forget(ch);
+            if (!cleared)
                 return StatusCode(504, new { error = "The radio did not accept the clear." });
 
             _logger.LogInformation("Cleared radio channel {Ch} (was {Freq} Hz {Mode} \"{Name}\")", ch, now.FrequencyHz, now.Mode, now.Name?.Trim());
