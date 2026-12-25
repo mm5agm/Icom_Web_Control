@@ -94,6 +94,8 @@ public class Ic9700FrameTests
     [InlineData("FE FE A2 E0 1A 05 01 FD", false)]      // item cut short
     [InlineData("FE FE A2 E0 1A 00 01 00 01 FD", false)] // memory read: not yet
     [InlineData("FE FE A2 E0 27 15 00 00 25 00 00 FD", true)] // scope span
+    [InlineData("FE FE A2 E0 27 1A 00 FD", true)]       // scope speed read
+    [InlineData("FE FE A2 E0 27 1A 00 02 FD", true)]    // scope speed SLOW
     [InlineData("FE FE A2 E0 27 19 00 00 00 FD", false)] // scope reference level: not used yet
     [InlineData("FE FE A2 E0 07 D0 FD", true)]          // select Main
     [InlineData("FE FE A2 E0 07 B0 FD", false)]         // swap Main and Sub

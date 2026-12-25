@@ -1004,6 +1004,52 @@ namespace Icom_Web_Control.Services
                 _logger.LogWarning("[CivRadioController] scope span ±{SpanHz} Hz was not acknowledged", spanHz);
         }
 
+        public bool HasScopeSpeed => RadioProfile.ForModel(ModelId)?.HasScopeSpeed ?? HasScope;
+
+        // The last sweep speed the radio gave, and when, so several open pages
+        // asking every few seconds cost the CI-V bus one question.
+        private const int ScopeSpeedFreshMs = 2000;
+        private volatile int _scopeSpeed = -1;
+        private long _scopeSpeedAtMs = long.MinValue / 2;
+
+        public async Task<int> GetScopeSpeedAsync(CancellationToken cancellationToken = default)
+        {
+            if (!HasScopeSpeed)
+                return -1;
+            if (Environment.TickCount64 - Interlocked.Read(ref _scopeSpeedAtMs) < ScopeSpeedFreshMs)
+                return _scopeSpeed;
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                CivProtocol.CmdScope, CivProtocol.SubScopeSpeed, CivProtocol.ScopeMain);
+            var reply = await TransactAsync(frame, CivProtocol.CmdScope, cancellationToken: cancellationToken);
+            int speed = reply is { Cmd: CivProtocol.CmdScope }
+                        && reply.Data is [CivProtocol.SubScopeSpeed, CivProtocol.ScopeMain, <= 2, ..]
+                ? reply.Data[2] : -1;
+            NoteScopeSpeed(speed);
+            return speed;
+        }
+
+        public async Task<bool> SetScopeSpeedAsync(int speed, CancellationToken cancellationToken = default)
+        {
+            if (!HasScopeSpeed || speed is < 0 or > 2)
+                return false;
+            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                CivProtocol.CmdScope, CivProtocol.SubScopeSpeed, CivProtocol.ScopeMain, (byte)speed);
+            var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
+            if (reply is { Cmd: CivProtocol.AckOk })
+            {
+                NoteScopeSpeed(speed);
+                return true;
+            }
+            _logger.LogWarning("[CivRadioController] scope sweep speed {Speed} was not acknowledged", speed);
+            return false;
+        }
+
+        private void NoteScopeSpeed(int speed)
+        {
+            _scopeSpeed = speed;
+            Interlocked.Exchange(ref _scopeSpeedAtMs, Environment.TickCount64);
+        }
+
         /// <summary>
         /// Set the watch panel's crop ± half-width (Phase 5 "ZoomIn" span mode).
         /// Display-only: it stores the requested half-width that

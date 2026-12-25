@@ -151,6 +151,9 @@ namespace Icom_Web_Control.Services.Civ
         /// <summary>The attenuator's size. The CI-V value is the dB figure in BCD.</summary>
         public int AttenuatorDb => (AttenuatorOn >> 4) * 10 + (AttenuatorOn & 0x0F);
 
+        /// <summary>True when the radio's scope has a sweep speed (27 1A).</summary>
+        public bool HasScopeSpeed => HasScope && AllowsCommand(0x27, 0x1A);
+
         /// <summary>True when the radio has the CW audio peak filter (16 32).</summary>
         public bool HasApf => AllowsCommand(0x16, 0x32);
 
@@ -289,7 +292,7 @@ namespace Icom_Web_Control.Services.Civ
                 [0x21] = CommandRule.Subs(0x00, 0x01),                      // RIT (no delta TX, 02)
                 [0x25] = CommandRule.Any,                                   // VFO frequency
                 [0x26] = CommandRule.Any,                                   // VFO mode
-                [0x27] = CommandRule.Subs(0x00, 0x10, 0x11, 0x12, 0x14, 0x15), // scope: data, on, output, Main/Sub, mode, span
+                [0x27] = CommandRule.Subs(0x00, 0x10, 0x11, 0x12, 0x14, 0x15, 0x1A), // scope: data, on, output, Main/Sub, mode, span, speed
             },
             new HashSet<int> { 115, 116, 120, 121, 122, 224 });
 

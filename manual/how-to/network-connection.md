@@ -36,6 +36,28 @@ Leave the three port numbers as they are: 50001, 50002 and 50003.
 5. Press **Test network connection**. IWC signs in, reads the frequency and signs out. It transmits nothing.
 6. Press **Save Settings**. There is no need to restart IWC.
 
+## 3. Set the sweep speed
+
+The radio decides how often it sends a sweep, with the **SPEED** key on its own scope. The network is only much faster than USB when SPEED is on **FAST**.
+
+| SPEED | Over the network | Over USB |
+|---|---|---|
+| **FAST** | about 30 a second | about 4 |
+| **MID** | about 10 | about 3 |
+| **SLOW** | about 4 | about 3 |
+
+*Sweeps a second, measured on my IC-7300 MkII.*
+
+**In IWC:** choose **SPEED FAST** in the list beside **REFINE**, on the Radio page, its pop-out spectrum or RTTY Contest. On the Classic page and the Experimental UI the same list is called **Sweep**, because **Speed** there is the waterfall's.
+
+**On an IC-7300 MkII:**
+
+1. Press **MENU**, then touch **SCOPE**.
+2. Touch **< 1 >** to show MENU 2.
+3. Touch **SPEED** until it shows **FAST**. A small box shows the speed you have picked for a second.
+
+It is one setting, kept in the radio. Change it in either place and the other follows, within about five seconds. **Diagnostics** shows the rate you are getting.
+
 ## Which connection does it use?
 
 | Connect to the radio by | What IWC does |

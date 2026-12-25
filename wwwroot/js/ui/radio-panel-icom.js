@@ -26,6 +26,7 @@
 
 import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
 import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
+import { addScopeSpeedTo } from './scope-speed.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
 import { scopeCentre } from '/js/ui/scope-centre.js';
 import { rfSqlStep, rfSqlFraction, REST_MS } from '/js/ui/rf-sql-knob.js';
@@ -251,6 +252,8 @@ export function startIcomRadioPanel(root, cfg) {
     }).start();
     // REFINE beside SPAN: how much the scope is averaged (spectrum-refine.js).
     for (const id of ['A', 'B']) addRefineTo(panel.spectrumTools(id), id, 'rp-select rp-spec-span', '.rp-spec-hold');
+    // SPEED: how often the radio sends a sweep (scope-speed.js).
+    for (const id of ['A', 'B']) addScopeSpeedTo(panel.spectrumTools(id), 'rp-select rp-spec-span', '.rp-spec-hold');
 
     // ---- the slice of radio state the panel derives things from ----------
     const r = {

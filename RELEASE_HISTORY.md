@@ -26,15 +26,16 @@ a different and much older format.
 **Radio display: fixes and changes** (the last three from an IC-7100 user's report)
 
 - **The scope no longer has a blank strip at one side.** In SSB the radio centres its scope 1.5 kHz from the dial, but IWC drew it centred on the dial, so the edge was blank and the other edge was cut off. The whole sweep now shows, with the dial line 1.5 kHz from the middle, over USB too. It is fixed in the pop-out spectrum and the RTTY Contest page as well, except when the spectrum is set to stay fixed.
+- **New SPEED list for the scope: FAST, MID or SLOW.** It sets how often the radio sends a sweep, the same as the SPEED key on the radio's own scope. It is beside REFINE on the Radio page, its pop-out spectrum and RTTY Contest, and is called **Sweep** on the Classic page and the Experimental UI. Over the network, FAST is what makes the scope quick; over USB it makes little difference. For the IC-7300, IC-7300 MkII and IC-9700.
 - **M▸VFO opens at once after the first press.** It used to read every channel each time, nearly half a minute on an IC-7100. **READ AGAIN** at the top of the list reads them afresh.
 - **The SCAN key says why a scan stopped:** SIGNAL, TUNED, TX, NO RADIO, FAILED or ENDED. Before, it only said SIGNAL.
 - **The RF·SQL ring now sets the squelch too.** Turn it up past full RF gain, after a short pause, to raise the squelch.
 
 The network code is based on [wfview](https://wfview.org), with thanks to its authors.
 
-**Tested** on my IC-7300 MkII: the network link itself (receive controls and the band scope), finding the radio, signing in from the new Settings page, and a wrong password being refused with a clear message. The Settings page, setup wizard and "can't transmit" message were tested in Edge on Windows. The scope fix was checked on the Radio page in Edge, with the live scope from that radio in upper sideband.
+**Tested** on my IC-7300 MkII: the network link itself (receive controls and the band scope), finding the radio, signing in from the new Settings page, and a wrong password being refused with a clear message. The Settings page, setup wizard and "can't transmit" message were tested in Edge on Windows. The scope fix was checked on the Radio page in Edge, with the live scope from that radio in upper sideband. The SPEED list was tested in Edge with the radio's answers simulated.
 
-**Not tested yet:** the RF·SQL ring, the M▸VFO list and the SCAN reasons on a real radio (the first two were tested in Edge with nothing sent to the radio); the scope fix in lower sideband, over the USB lead, in the pop-out and on the RTTY Contest page; the network lead being pulled out or the radio switched off and on, another program using the radio's network connection at the same time, the IC-9700, and Mac, Linux and Docker. If you try any of these, please say how it went on [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions).
+**Not tested yet:** the RF·SQL ring, the M▸VFO list and the SCAN reasons on a real radio (the first two were tested in Edge with nothing sent to the radio); the SPEED list on a real radio, and on the Experimental UI; the scope fix in lower sideband, over the USB lead, in the pop-out and on the RTTY Contest page; the network lead being pulled out or the radio switched off and on, another program using the radio's network connection at the same time, the IC-9700, and Mac, Linux and Docker. If you try any of these, please say how it went on [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions).
 
 ### v1.7.2-pre15 (2026-12-24)
 

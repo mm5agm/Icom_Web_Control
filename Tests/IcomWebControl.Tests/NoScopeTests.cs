@@ -52,6 +52,9 @@ public class NoScopeTests
         await controller.SetScopeEnabledAsync(false);
         await controller.SetScopeModeAsync(fixedMode);   // the opposite of center=!fixedMode
         await controller.SetScopeSpanAsync(25000);
+        Assert.False(await controller.SetScopeSpeedAsync(0));
+        Assert.Equal(-1, await controller.GetScopeSpeedAsync());
+        Assert.False(controller.HasScopeSpeed);
 
         Assert.Empty(bus.Sent);
         Assert.Equal(saves, settings.Saves);

@@ -72,6 +72,15 @@ public class RefineEveryViewTests
             "(bindRefineSlider for a slider, addRefineTo for a list beside SPAN).");
     }
 
+    [Theory]
+    [MemberData(nameof(Views))]
+    public void A_view_that_draws_the_spectrum_has_the_sweep_speed(string view)
+    {
+        var text = File.ReadAllText(Path.Combine(RepoRoot(), view));
+        Assert.True(text.Contains("/scope-speed.js"),
+            $"{view} draws the spectrum but has no sweep speed control. Add it from wwwroot/js/ui/scope-speed.js.");
+    }
+
     [Fact]
     public void The_module_is_in_core_so_both_apps_share_it()
     {

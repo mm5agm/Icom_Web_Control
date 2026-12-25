@@ -72,6 +72,34 @@ namespace Icom_Web_Control.Controllers
             return Ok(new { message = $"Scope span ±{hz} Hz set (Receiver {receiver})" });
         }
 
+        // The radio's scope SPEED (CI-V 27 1A). There is one scope, so one speed
+        // for every view: wwwroot/js/ui/scope-speed.js is the control.
+        private static readonly string[] ScopeSpeeds = { "fast", "mid", "slow" };
+
+        [HttpGet("scopespeed")]
+        public async Task<IActionResult> GetScopeSpeed()
+        {
+            int speed = _radio.IsConnected ? await _radio.GetScopeSpeedAsync(HttpContext.RequestAborted) : -1;
+            return Ok(new
+            {
+                available = _radio.HasScopeSpeed,
+                speed = speed >= 0 ? ScopeSpeeds[speed] : null
+            });
+        }
+
+        [HttpPost("scopespeed/{speed}")]
+        public async Task<IActionResult> SetScopeSpeed(string speed)
+        {
+            int n = Array.IndexOf(ScopeSpeeds, speed.ToLowerInvariant());
+            if (n < 0)
+                return BadRequest(new { error = $"Scope speed '{speed}' must be 'fast', 'mid' or 'slow'" });
+            if (!_radio.IsConnected)
+                return StatusCode(503, new { error = "Radio not connected" });
+            if (!await _radio.SetScopeSpeedAsync(n, CancellationToken.None))
+                return StatusCode(502, new { error = "The radio did not accept the scope speed" });
+            return Ok(new { available = true, speed = ScopeSpeeds[n] });
+        }
+
         // Live band-scope counters for the Diagnostics page, including the
         // measured sweep rate. Read-only, cheap, and deliberately not on the
         // SignalR path: it is polled a couple of times a second by one page that

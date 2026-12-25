@@ -417,6 +417,10 @@ namespace Icom_Web_Control.Services.Civ
         // 27 12 — which scope the radio shows and sends: 00 Main, 01 Sub. Only
         // sent to a radio with a Sub band (IC-9700); the 7300 has Main only.
         public const byte SubScopeMainSub  = 0x12;
+        // 27 1A - sweep speed, with the scope selector first as for 27 14:
+        // 27 1A 00 reads, 27 1A 00 XX sets. 00 FAST, 01 MID, 02 SLOW, the same
+        // on the IC-7300, IC-7300MK2 and IC-9700.
+        public const byte SubScopeSpeed    = 0x1A;
 
         // Phase 3 block 7 — transceiver power on/off (command 18).
         //   18 00 = power OFF, 18 01 = power ON. The radio ACKs FB.
