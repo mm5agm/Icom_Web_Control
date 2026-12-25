@@ -1,0 +1,168 @@
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Sockets;
+using Icom_Web_Control.Services.Civ;
+using Icom_Web_Control.Services.Civ.Lan;
+
+namespace IcomWebControl.Tests;
+
+/// <summary>
+/// Just enough of a networked Icom, on this PC's own loopback address, to sign in to
+/// and ask CI-V questions of. The packets are laid out as a real IC-7300MK2 sent them.
+/// Every CI-V frame is echoed back before it is answered, as the real one does.
+/// </summary>
+internal sealed class FakeLanRadio : IDisposable
+{
+    public const string User = "tester", Password = "right-one";
+    public const byte Address = 0xB6;
+
+    private readonly UdpClient _control, _civ;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly object _lock = new();
+    private readonly List<byte[]> _received = new();
+    private ushort _controlSeq = 1, _civSeq = 1;
+    private IPEndPoint? _civClient, _controlClient;
+
+    public int Port { get; }
+    public int Logins, Logouts;
+    /// <summary>Off the network: nothing is answered, not even a hello.</summary>
+    public volatile bool Gone;
+    /// <summary>Signs in, but never answers CI-V.</summary>
+    public volatile bool Mute;
+    /// <summary>
+    /// Still holds a CI-V stream from a program that stopped suddenly: its packet
+    /// numbers carry on, and commands are ignored until that stream gets a goodbye.
+    /// </summary>
+    public void LeaveStreamOpen() { _civSeq = 2547; _leftover = true; }
+    private volatile bool _leftover;
+    public List<byte[]> CivReceived { get { lock (_lock) return _received.ToList(); } }
+
+    public FakeLanRadio()
+    {
+        for (int tries = 0; ; tries++)
+        {
+            var first = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+            int port = ((IPEndPoint)first.Client.LocalEndPoint!).Port;
+            try
+            {
+                _civ = new UdpClient(new IPEndPoint(IPAddress.Loopback, port + 1));
+                _control = first;
+                Port = port;
+                break;
+            }
+            catch (Exception ex) when (tries < 20 && ex is SocketException or ArgumentOutOfRangeException) { first.Dispose(); }
+        }
+        _ = Task.Run(() => Serve(_control, 0x1111, OnControl));
+        _ = Task.Run(() => Serve(_civ, 0x2222, OnCiv));
+    }
+
+    public LanLink Link(string password = Password) => new() { Host = "127.0.0.1", User = User, Password = password, ControlPort = Port };
+
+    private async Task Serve(UdpClient udp, uint id, Action<IPEndPoint, byte[]> onPacket)
+    {
+        while (!_stop.IsCancellationRequested)
+        {
+            UdpReceiveResult got;
+            try { got = await udp.ReceiveAsync(_stop.Token); }
+            catch (SocketException) { continue; }   // the client's port has closed
+            catch (Exception) { return; }
+            if (Gone) continue;
+            var r = got.Buffer;
+            switch (BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(4)))
+            {
+                case 0x05 when udp == _civ: _leftover = false; _civSeq = 1; break;
+                case 0x03: Send(udp, got.RemoteEndPoint, Packet(16, id, 0x04)); break;
+                case 0x06: Send(udp, got.RemoteEndPoint, Packet(16, id, 0x06)); break;
+                case 0x07 when r[16] == 0:
+                    var pong = (byte[])r.Clone();
+                    pong[16] = 1;
+                    Send(udp, got.RemoteEndPoint, pong);
+                    break;
+                case 0x00 when r.Length > 16: onPacket(got.RemoteEndPoint, r); break;
+            }
+        }
+    }
+
+    private static byte[] Packet(int size, uint id, ushort type = 0, ushort seq = 0)
+    {
+        var p = new byte[size];
+        BinaryPrimitives.WriteUInt32LittleEndian(p, (uint)size);
+        BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(4), type);
+        BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(6), seq);
+        BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(8), id);
+        return p;
+    }
+
+    private static void Send(UdpClient udp, IPEndPoint to, byte[] p)
+    {
+        try { udp.Send(p, p.Length, to); } catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { }
+    }
+
+    private void OnControl(IPEndPoint from, byte[] r)
+    {
+        _controlClient = from;
+        byte[] Next(int size) => Packet(size, 0x1111, 0, _controlSeq++);
+        if (r.Length == 0x80)
+        {
+            Logins++;
+            var p = Next(0x60);
+            r.AsSpan(0x1A, 2).CopyTo(p.AsSpan(0x1A));
+            bool right = r.AsSpan(0x40, User.Length).SequenceEqual(IcomControlLink.Scramble(User))
+                && r.AsSpan(0x50, 16).TrimEnd((byte)0).SequenceEqual(IcomControlLink.Scramble(Password));
+            BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(0x30), right ? 0 : 0xFEFFFFFF);
+            BinaryPrimitives.WriteUInt32LittleEndian(p.AsSpan(0x1C), 0xABCD);
+            Send(_control, from, p);
+        }
+        else if (r.Length == 0x40 && r[0x15] == 0x02)
+        {
+            var cap = Next(0x42 + 0x66);
+            "IC-7300MK2"u8.CopyTo(cap.AsSpan(0x42 + 0x10));
+            cap[0x42 + 0x52] = Address;
+            Send(_control, from, cap);
+            Send(_control, from, Next(0x90));   // not in use by anyone
+        }
+        else if (r.Length == 0x40 && r[0x15] == 0x01) Logouts++;
+        else if (r.Length == 0x90)
+        {
+            var p = Next(0x50);
+            BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x42), (ushort)(Port + 1));
+            Send(_control, from, p);
+        }
+    }
+
+    private void OnCiv(IPEndPoint from, byte[] r)
+    {
+        _civClient = from;
+        if (r[0x10] != 0xC1)
+        {
+            // The stream is opened: the idle packet the radio sends ten times a second.
+            Send(_civ, from, Packet(16, 0x2222, 0, _civSeq++));
+            return;
+        }
+        if (_leftover) return;
+        var frame = r[0x15..];
+        lock (_lock) _received.Add(frame);
+        SendCiv(frame);
+        if (Mute) return;
+        if (frame[4] == 0x03) SendCiv([0xFE, 0xFE, 0xE0, Address, 0x03, 0x00, 0x00, 0x10, 0x14, 0x00, 0xFD]);
+        else SendCiv([0xFE, 0xFE, 0xE0, Address, 0xFB, 0xFD]);
+    }
+
+    public void SendCiv(byte[] civ)
+    {
+        var p = Packet(0x15 + civ.Length, 0x2222, 0, _civSeq++);
+        p[0x10] = 0xC1;
+        civ.CopyTo(p, 0x15);
+        Send(_civ, _civClient!, p);
+    }
+
+    /// <summary>The radio ends the session itself, as when Network Control is switched off.</summary>
+    public void SayGoodbye() => Send(_control, _controlClient!, Packet(16, 0x1111, 0x05));
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _control.Dispose();
+        _civ.Dispose();
+    }
+}

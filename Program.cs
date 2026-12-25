@@ -366,7 +366,17 @@ builder.Services.AddSingleton<RadioStateService>();
 // into RadioStateService → SignalR. The Phase 1 canned StubRadioController is
 // retained in the tree (unregistered) as a no-hardware fallback for reference.
 // See docs/design/iwc-clone-split-plan.md.
-builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.ICivClient, Icom_Web_Control.Services.Civ.CivBusService>();
+// Over the radio's LAN port instead, while it is being developed: only when the
+// IWC_LAN_HOST, IWC_LAN_USER and IWC_LAN_PASSWORD environment variables are all set.
+if (Icom_Web_Control.Services.Civ.Lan.LanLink.FromEnvironment(Environment.GetEnvironmentVariable) is { } lanLink)
+{
+    builder.Services.AddSingleton(lanLink);
+    builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.ICivClient, Icom_Web_Control.Services.Civ.Lan.CivNetworkBusService>();
+}
+else
+{
+    builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.ICivClient, Icom_Web_Control.Services.Civ.CivBusService>();
+}
 builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.RadioFinder>();
 
 // No-hardware preview mode: set IWC_USE_STUB_RADIO=1 to back the seam with the

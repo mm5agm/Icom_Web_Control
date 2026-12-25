@@ -1,6 +1,7 @@
 # CI-V over the [LAN] port
 
-**Status:** proposed. **Phase A gate PASSED 2026-08-13** — measured 30 sweeps/sec
+**Status:** stage 1 built (§11, which replaces §4 and §10 where they differ).
+**Phase A gate PASSED 2026-08-13** — measured 30 sweeps/sec
 over LAN against 4.1 over USB (§1). Written 2026-08-13.
 **Goal:** use the IC-7300 MkII's Ethernet socket instead of the USB lead when it
 is available, primarily to lift the band scope off its ~4 sweeps/second ceiling.
@@ -448,6 +449,48 @@ take before shipping, not after.
 | **C** | §5 assembler fix using the captured offsets | scope draws over LAN |
 | **D** | §7 in full: Settings section, Detect, Test connection, the five-step startup decision, Diagnostics transport readout | **an install that configures nothing behaves identically to today**, and a configured one falls back cleanly with the radio's Ethernet unplugged, the radio switched off, and Network Control turned back off |
 | **E** | `USER_MANUAL.md` §6.1, README release notes, wfview attribution, `PORTED-FROM.md` and `check-wfview-updates.ps1` if anything was ported (§3) | release rules 13/14 |
+
+## 11. Update, 2026-12-25: stage 1 as built
+
+### Stages from here (each its own PR)
+
+| Stage | Work | Done when |
+|---|---|---|
+| **1** | CI-V and the scope over LAN, behind three environment variables. **Built.** | USB unchanged; receive controls, meters and scope work over LAN |
+| 2 | Settings (USB / network / automatic), Detect, Test connection, user ID and password; Diagnostics; setup wizard; manual. First pre-release after this. | Clean behaviour with the cable out, Network Control off, wrong password, another program connected |
+| 3 | Transmit over LAN | Transmit tests, including losing the network while transmitting |
+| 4 | Receive audio (port 50003) into Remote Audio, CW reader, RTTY and recorder | An hour with no dropouts or drift |
+| 5 | Microphone audio to the radio | Transmit tests |
+
+Decisions changed since August:
+
+- **Ported from wfview, not captured first.** See `Services/Civ/Lan/PORTED-FROM.md`. The update-check script in §3 has not been written.
+- **`OpenAsync(string, int)` stays.** `ICivClient` gains `NetworkAddress` and `LastOpenProblem`, both null for USB, so no caller or test had to change. `CivFrameGuard` must forward both.
+- **The password in stage 2** should use ASP.NET Data Protection, because DPAPI is Windows only.
+
+### Trying stage 1
+
+Set `IWC_LAN_HOST`, `IWC_LAN_USER` and `IWC_LAN_PASSWORD` before starting IWC. Unless all three are set, IWC uses USB exactly as before. Transmit is refused over LAN until stage 3.
+
+### Measured on an IC-7300MK2, receive only
+
+- Sweeps a second at scope SPEED FAST, MID, SLOW: 30, 10, 4.3 over LAN; 4.1, 3.4, 3.1-3.2 over USB.
+- A frequency read takes about 5 ms over LAN and 1.5 ms over USB.
+- 30 sweeps a second is no trouble for the Radio page in Edge: 4% busy, no long pauses.
+- LAN and USB can control the radio at the same time. The scope data switch (`27 11`) is separate for each.
+- The radio echoes every command over LAN.
+
+### A session that ends suddenly
+
+If IWC is killed or the PC loses power, the radio keeps the session. This was found on the real radio:
+
+- It may not answer, or may say it is in use by nobody, for 10 to 90 seconds.
+- Its CI-V stream then carries on from the old one. Scope data arrives, but our packets start again from 1, so the radio takes them for old repeats and ignores every command. A new stream's first packet from the radio is number 1; a leftover one's is in the hundreds or thousands. A goodbye on the CI-V stream, then opening it again, clears it in about a second.
+
+### Not known yet
+
+- What the radio does if the network drops while transmitting. Stage 3 waits for this.
+- Two LAN programs at once, pulling the network lead, switching on from standby over LAN, and any other model.
 
 Related: `iwc-clone-split-plan.md` (this is not one of its phases — it postdates
 the plan), and the `iwc-lan-transport-opportunity` memory note for the raw

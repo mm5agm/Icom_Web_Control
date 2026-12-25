@@ -47,6 +47,8 @@ namespace Icom_Web_Control.Services.Civ
     ///   • orders 02–11 — <c>&lt;VFO&gt; &lt;order&gt; &lt;div&gt; &lt;bins…&gt;</c>,
     ///     where each bin is one byte 0x00 (bottom) … 0xA0 (reference line) and the
     ///     segments concatenate left edge → right edge into the 475-point trace.
+    /// Over the LAN the radio sends a sweep as one frame, order 01 of 01, with the
+    /// bins after the header.
     ///
     /// Pure and single-threaded by contract: <see cref="CivBusService"/> raises
     /// <c>UnsolicitedFrame</c> on one serial reader thread, so the caller feeds
@@ -110,7 +112,16 @@ namespace Icom_Web_Control.Services.Civ
             if (order == 1)
             {
                 StartSweep(d, div);
-                return null;
+                if (div > 1) return null;
+
+                // Over the LAN the whole sweep comes as this one frame: the
+                // header, then every bin straight after it.
+                for (int i = 16; i < d.Length; i++)
+                    _bins.Add(d[i]);
+                _expectedOrder = 0;
+                if (_bins.Count == 0) return null;
+                SweepsCompleted++;
+                return BuildSweep();
             }
 
             // A continuation before any header (we joined mid-sweep), or a
