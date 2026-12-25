@@ -10,6 +10,25 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre16 (2026-12-25)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre15 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+**Connect to the radio by network, receive only for now** (asked for on Facebook)
+
+- The IC-7300 MkII and IC-9700 have a network socket, and IWC can now use it instead of the USB lead. The band scope is much faster: about 30 sweeps a second on my IC-7300 MkII, against about 4 over USB.
+- **Transmit and the radio's audio don't work over the network yet.** IWC refuses to key the radio over it, and that includes the CW paddle and the voice keyer. To transmit, or to use WSJT-X, choose **USB only**.
+- To set it up, open **Settings → Radio & CAT**. **Find it on my network** looks for the radio, and **Test network connection** checks the sign-in. The setup wizard has a **Network (LAN)** choice too.
+- The radio's user ID and password are kept encrypted on your computer. IWC never shows them again, leaves them out of exports, backups and logs, and won't send them to an internet address.
+- **If you use USB, nothing changes.** IWC stays on USB until you save a network address, user ID and password.
+- The steps are in the manual, on the page [Connect to the radio by network](https://github.com/mm5agm/Icom_Web_Control/blob/develop/manual/how-to/network-connection.md).
+
+The network code is based on [wfview](https://wfview.org), with thanks to its authors.
+
+**Tested** on my IC-7300 MkII: the network link itself (receive controls and the band scope), finding the radio, and a wrong password being refused with a clear message. The Settings page, setup wizard and "can't transmit" message were tested in Edge on Windows.
+
+**Not tested yet:** signing in with the right password from the new Settings page, the network lead being pulled out or the radio switched off and on, another program using the radio's network connection at the same time, the IC-9700, and Mac, Linux and Docker. If you try any of these, please say how it went on [Discussions](https://github.com/mm5agm/Icom_Web_Control/discussions).
+
 ### v1.7.2-pre15 (2026-12-24)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre14 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

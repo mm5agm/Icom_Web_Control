@@ -19,6 +19,7 @@ Each guide does one job, step by step. They assume IWC is installed and talking 
 
 ## Remote and access
 
+- [Connect to the radio by network](network-connection.md)
 - [Use a tablet or phone](tablet-or-phone.md)
 - [Set up Remote Audio](remote-audio.md)
 - [Control IWC by voice](voice-control.md)

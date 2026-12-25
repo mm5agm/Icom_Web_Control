@@ -120,6 +120,13 @@ namespace Icom_Web_Control.Services.Cw
                     s._dryRun.SetKey(down);
                     return;
                 }
+                if (down && s._civ.NetworkAddress != null)
+                {
+                    // The key port is the radio's USB, so it would transmit although control is by network.
+                    s._lineFailed = new InvalidOperationException(Civ.Lan.CivNetworkBusService.NoTransmit);
+                    s.CloseSerial();
+                    return;
+                }
                 if (down && s.TransmitBlockedModel() is { } blocked)
                 {
                     // The radio changed to an under-test one after the port was chosen.
@@ -201,6 +208,8 @@ namespace Icom_Web_Control.Services.Cw
                     _logger.LogInformation("CW keying: key line is the dry run.");
                     return null;
                 }
+                if (_civ.NetworkAddress != null)
+                    return Civ.Lan.CivNetworkBusService.NoTransmit + " The dry run still works.";
                 try { _chosenModel = _settings?.GetSettingsAsync().GetAwaiter().GetResult().RadioModel; }
                 catch (Exception ex) { _logger.LogDebug(ex, "CW keying: settings not read."); }
                 if (TransmitBlockedModel() is { } blocked)

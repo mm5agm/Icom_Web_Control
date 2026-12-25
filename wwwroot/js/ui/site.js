@@ -787,7 +787,7 @@ async function toggleTx() {
             updateTxButton();
             updateTxIndicators(isTransmitting);
         } else {
-
+            window.showTxRefused?.(response);
         }
     } catch (error) {
 

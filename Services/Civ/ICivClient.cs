@@ -29,6 +29,15 @@ namespace Icom_Web_Control.Services.Civ
         /// </summary>
         void SetDtr(bool on) => throw new NotSupportedException("This CI-V client has no DTR line.");
 
+        /// <summary>
+        /// Settles which way to reach the radio, USB or network, before an open. Asked
+        /// first, because <see cref="NetworkAddress"/> depends on the answer.
+        /// </summary>
+        Task ChooseLinkAsync() => Task.CompletedTask;
+
+        /// <summary>How well a network link is doing, in words, or null over USB.</summary>
+        string? LinkQuality => null;
+
         Task<bool> OpenAsync(string portName, int baudRate);
 
         /// <summary>Why the last <see cref="OpenAsync"/> failed: busy, missing or other (YWC #460).</summary>

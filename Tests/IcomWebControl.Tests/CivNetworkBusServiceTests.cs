@@ -146,17 +146,21 @@ public class CivNetworkBusServiceTests
     }
 
     [Fact]
-    public void UsbUnlessAllThreeVariablesAreSet()
+    public async Task TheLoginIsNeverSentToAnInternetAddress()
     {
-        var set = new Dictionary<string, string?>();
-        Assert.Null(LanLink.FromEnvironment(n => set.GetValueOrDefault(n)));
-        set["IWC_LAN_HOST"] = "radio";
-        set["IWC_LAN_USER"] = "me";
-        Assert.Null(LanLink.FromEnvironment(n => set.GetValueOrDefault(n)));
-        set["IWC_LAN_PASSWORD"] = "secret";
-        var link = LanLink.FromEnvironment(n => set.GetValueOrDefault(n));
-        Assert.Equal("radio", link!.Host);
-        Assert.Equal(50001, link.ControlPort);
+        using var bus = Bus(new LanLink { Host = "203.0.113.9", User = "tester", Password = "right-one" });
+        Assert.False(await bus.OpenAsync("", 0));
+        Assert.Contains("internet address", bus.LastOpenProblem);
+    }
+
+    [Fact]
+    public async Task ALinkThrownAwayStaysClosed()
+    {
+        using var radio = new FakeLanRadio();
+        var bus = Bus(radio.Link());
+        bus.Dispose();
+        Assert.False(await bus.OpenAsync("", 0));
+        Assert.Equal(0, radio.Logins);
     }
 
     [Fact]

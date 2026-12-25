@@ -7,6 +7,8 @@ using System.Diagnostics;
 using Icom_Web_Control.Hubs;
 using Icom_Web_Control.Models;
 using Icom_Web_Control.Services;
+using Icom_Web_Control.Services.Civ;
+using Icom_Web_Control.Services.Civ.Lan;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
@@ -21,6 +23,8 @@ namespace Icom_Web_Control.Pages
         private readonly IHubContext<RadioHub> _hubContext;
         private readonly HttpPortInfo _portInfo;
         private readonly DxClusterCredentialsStore _dxClusterCredentials;
+        private readonly RadioNetworkLoginStore _networkLogin;
+        private readonly ICivClient _link;
 
         /// <summary>
         /// The port IWC is actually listening on right now. This is the port
@@ -44,6 +48,23 @@ namespace Icom_Web_Control.Pages
         /// <summary>When ticked on save, removes any saved DX cluster password.</summary>
         [BindProperty]
         public bool ClearDxClusterPassword { get; set; }
+
+        /// <summary>True when the radio's Network User ID and password are saved for the address in Settings.</summary>
+        public bool NetworkHasLogin => _networkLogin.For(Settings.NetworkHost) != null;
+
+        /// <summary>The radio's Network User ID and password. Write-only: never filled on GET.</summary>
+        [BindProperty]
+        public string? NetworkUserInput { get; set; }
+        [BindProperty]
+        public string? NetworkPasswordInput { get; set; }
+
+        /// <summary>When ticked on save, removes the saved user ID and password.</summary>
+        [BindProperty]
+        public bool ClearNetworkLogin { get; set; }
+
+        /// <summary>The way IWC is reaching the radio now, for the page's summary.</summary>
+        public string LiveLink => !_radio.IsConnected ? "not connected"
+            : _link.NetworkAddress is { } address ? $"connected over the network ({address})" : $"connected over USB ({_link.PortName})";
 
         /// <summary>
         /// Path the SdrplayDllResolver would currently auto-detect, or null
@@ -96,7 +117,9 @@ namespace Icom_Web_Control.Pages
             IHostApplicationLifetime lifetime,
             IHubContext<RadioHub> hubContext,
             HttpPortInfo portInfo,
-            DxClusterCredentialsStore dxClusterCredentials)
+            DxClusterCredentialsStore dxClusterCredentials,
+            RadioNetworkLoginStore networkLogin,
+            ICivClient link)
         {
             _settingsService = settingsService;
             _logger = logger;
@@ -105,6 +128,8 @@ namespace Icom_Web_Control.Pages
             _hubContext = hubContext;
             _portInfo = portInfo;
             _dxClusterCredentials = dxClusterCredentials;
+            _networkLogin = networkLogin;
+            _link = link;
         }
 
         public async Task<IActionResult> OnGetAsync()
@@ -125,6 +150,13 @@ namespace Icom_Web_Control.Pages
             ModelState.Remove("Settings.DxClusterLoginCallsign");
             ModelState.Remove(nameof(DxClusterPasswordInput));
             ModelState.Remove("Settings.DxClusterPostLoginCommands");
+            ModelState.Remove("Settings.ConnectionMode");
+            ModelState.Remove("Settings.NetworkHost");
+            ModelState.Remove(nameof(NetworkUserInput));
+            ModelState.Remove(nameof(NetworkPasswordInput));
+            var saved = await _settingsService.GetSettingsAsync();
+            var network = ReadNetworkFields(saved, _networkLogin, Settings, NetworkUserInput, NetworkPasswordInput, ClearNetworkLogin);
+            if (network.Problem != null) ModelState.AddModelError("Settings.NetworkHost", network.Problem);
             // Accessibility TX shortcut is optional — empty = disabled.
             ModelState.Remove("Settings.TxToggleKey");
             // "no device chosen" is a legitimate saved value, and without this
@@ -138,11 +170,15 @@ namespace Icom_Web_Control.Pages
             // not savable, but the implicit [Required] above would report it as
             // "The SerialPort field is required", which says nothing about what
             // to do; replace it with the instruction.
-            if (string.IsNullOrWhiteSpace(Settings.SerialPort))
+            // Over the network there may be no port to choose.
+            bool noPort = string.IsNullOrWhiteSpace(Settings.SerialPort);
+            if (noPort)
             {
                 ModelState.Remove("Settings.SerialPort");
-                ModelState.AddModelError("Settings.SerialPort",
-                    "Choose the COM port your radio is connected to, or press Find my radio.");
+                Settings.SerialPort = "";
+                if (!network.Ready)
+                    ModelState.AddModelError("Settings.SerialPort",
+                        "Choose the COM port your radio is connected to, or press Find my radio.");
             }
 
             if (!ModelState.IsValid)
@@ -158,8 +194,11 @@ namespace Icom_Web_Control.Pages
                             key, err.ErrorMessage);
                     }
                 }
-                StatusMessage = ModelState.TryGetValue("Settings.SerialPort", out var portEntry) && portEntry.Errors.Count > 0
-                    ? "❌ Settings not saved — " + portEntry.Errors[0].ErrorMessage
+                var shown = new[] { "Settings.NetworkHost", "Settings.SerialPort" }
+                    .Select(k => ModelState.TryGetValue(k, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null)
+                    .FirstOrDefault(m => m != null);
+                StatusMessage = shown != null
+                    ? "❌ Settings not saved — " + shown
                     : "❌ Settings not saved — see console log for validation errors.";
                 NetworkAddresses = GetLocalIPAddresses();
                 CwAudioDeviceNames = BuildCwAudioDeviceNames(Settings.CwAudioDeviceName);
@@ -168,7 +207,7 @@ namespace Icom_Web_Control.Pages
 
             // Validate Serial Port format: COM ports on Windows, device paths
             // elsewhere (the manual's section 2.4 has Mac users choose /dev/cu.*).
-            if (!IsValidSerialPort(Settings.SerialPort))
+            if (!noPort && !IsValidSerialPort(Settings.SerialPort))
             {
                 ModelState.AddModelError("Settings.SerialPort",
                     OperatingSystem.IsWindows()
@@ -210,6 +249,7 @@ namespace Icom_Web_Control.Pages
                 // have nothing to do with the radio connection.
                 var oldSerialPort = current.SerialPort;
                 var oldBaudRate   = current.BaudRate;
+                var oldNetwork    = (current.ConnectionMode, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
 
                 current.RadioModel        = Settings.RadioModel;
                 // HttpPort is bound from a number input; clamp to a sane range.
@@ -225,6 +265,12 @@ namespace Icom_Web_Control.Pages
                 current.HttpsSanHosts     = Settings.HttpsSanHosts ?? "";
                 current.SerialPort        = Settings.SerialPort;
                 current.BaudRate          = Settings.BaudRate;
+                current.ConnectionMode    = network.Mode;
+                current.NetworkHost       = network.Host;
+                current.NetworkControlPort = network.Port;
+                // The login is kept in its own file, never in settings.
+                if (network.NewLogin != null) _networkLogin.Save(network.NewLogin);
+                else if (ClearNetworkLogin) _networkLogin.Clear();
                 current.WebAddress        = Settings.WebAddress;
                 // Read by RadioHub on every disconnect, so it applies without a
                 // restart -- and it is deliberately not in the restart reasons
@@ -344,7 +390,8 @@ namespace Icom_Web_Control.Pages
                 bool catConnectionChanged =
                        !string.Equals(oldRadioModel, current.RadioModel, StringComparison.Ordinal)
                     || !string.Equals(oldSerialPort, current.SerialPort, StringComparison.OrdinalIgnoreCase)
-                    || oldBaudRate != current.BaudRate;
+                    || oldBaudRate != current.BaudRate
+                    || oldNetwork != (current.ConnectionMode, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
 
                 if (catConnectionChanged)
                 {
@@ -361,7 +408,7 @@ namespace Icom_Web_Control.Pages
                     _ = _radio.ConnectAsync();
                 }
 
-                StatusMessage = "✓ Settings saved successfully.";
+                StatusMessage = "✓ Settings saved successfully." + network.Note;
 
                 // Decide whether a restart is needed. Backend services re-read
                 // settings from disk on each request, so most field changes
@@ -534,6 +581,46 @@ namespace Icom_Web_Control.Pages
         }
 
         /// <summary>Windows: COM ports. Mac, Linux and Pi: serial device nodes under /dev.</summary>
+        internal sealed record NetworkFields(string Mode, string Host, int Port, RadioNetworkLoginStore.Login? NewLogin, bool Ready, string? Problem, string Note = "");
+
+        /// <summary>
+        /// Checks the network fields before anything is saved. With USB only they are
+        /// hidden, so what was saved stays and what a browser may have filled in is ignored.
+        /// </summary>
+        internal static NetworkFields ReadNetworkFields(ApplicationSettings saved, RadioNetworkLoginStore store,
+            ApplicationSettings typed, string? user, string? password, bool clear)
+        {
+            var mode = ConnectionModes.Clean(typed.ConnectionMode);
+            if (mode == ConnectionModes.Serial)
+                return new(mode, saved.NetworkHost ?? "", saved.NetworkControlPort, null, false, null);
+
+            var host = (typed.NetworkHost ?? "").Trim();
+            int port = typed.NetworkControlPort is >= 1 and <= 65533 ? typed.NetworkControlPort : LanLink.DefaultControlPort;
+            NetworkFields Wrong(string problem) => new(mode, host, port, null, false, problem);
+
+            if (host.Length == 0)
+                return mode == ConnectionModes.Network
+                    ? Wrong("Enter the radio's network address, or press Find it on my network.")
+                    : new(mode, host, port, null, false, null);
+            // Said only when the network is asked for: Auto on another radio is just USB.
+            if (RadioProfile.ForModel(typed.RadioModel) is { HasNetwork: false })
+                return Wrong($"The {typed.RadioModel} has no network socket. Choose USB, or clear the network address.");
+            if (HomeNetwork.HostProblem(host) is { } hostProblem) return Wrong(hostProblem);
+
+            bool typedLogin = !string.IsNullOrWhiteSpace(user) || !string.IsNullOrEmpty(password);
+            if (clear && !typedLogin)
+                return mode == ConnectionModes.Network
+                    ? Wrong("Network only needs the radio's user ID and password. Choose USB before clearing them.")
+                    : new(mode, host, port, null, false, null, " IWC will use USB, because it has no user ID and password for the network.");
+
+            var (login, problem) = store.Resolve(host, user, password);
+            if (problem != null)
+                return mode == ConnectionModes.Network || typedLogin
+                    ? Wrong(problem)
+                    : new(mode, host, port, null, false, null, " IWC will use USB until you enter the radio's network user ID and password for this address.");
+            return new(mode, host, port, typedLogin ? login : null, true, null);
+        }
+
         internal static bool IsValidSerialPort(string? port, bool? windows = null)
         {
             if (string.IsNullOrWhiteSpace(port)) return false;

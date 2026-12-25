@@ -71,6 +71,7 @@ namespace Icom_Web_Control.Services.VoiceKeyer
 
             if (_audio.Unavailable is { } why) return (vfo, mode, why);
             if (!_radio.IsConnected) return (vfo, mode, "The radio isn't connected.");
+            if (_radio.TransmitRefusal is { } refused) return (vfo, mode, refused);
             if (string.IsNullOrEmpty(mode)) return (vfo, mode, "The radio's mode isn't known yet.");
             if (!VoiceKeyerCommands.IsVoiceMode(mode))
                 return (vfo, mode, $"VFO {vfo} is in {mode}. Voice messages play only in LSB, USB, AM or FM.");

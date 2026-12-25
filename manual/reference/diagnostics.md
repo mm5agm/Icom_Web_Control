@@ -10,13 +10,15 @@ If the radio has *refused* to send scope data, the panel reads **Blocked** inste
 
 About **4 sweeps per second is normal over USB**, and there is nothing to fix if that is what you see. The radio does not send a sweep as one block — it splits it into 11 CI-V segments and paces them roughly 21 ms apart, which occupies about 89% of the time between sweeps. The CI-V baud-rate setting makes no difference to this; 19200 and 115200 measure the same.
 
+**Over the network it is much faster:** about 30 sweeps a second on an IC-7300 MkII with the scope speed on FAST, 10 on MID and 4 on SLOW. See [Connect to the radio by network](../how-to/network-connection.md).
+
 That figure is the answer to a question operators ask often: **why the radio's own waterfall shows CW when IWC's does not.** The radio draws its scope internally with no cable in the way. IWC gets about four frames a second, and a dot at 20 WPM lasts around 60 ms, so it can fall between sweeps entirely. It is a sampling limit, not smoothing.
 
-A rate well below 4/sec, or a discard count climbing steadily, is worth reporting — that is bus contention rather than the normal pacing.
+Over USB, a rate well below 4/sec, or a discard count climbing steadily, is worth reporting — that is bus contention rather than the normal pacing.
 
 **PC and IWC load** — the panel under Band scope delivery, always visible. **PC** is how busy the whole computer is, and **IWC** is IWC's own share. **Wait** is how long IWC's work waits for its turn to run: a few milliseconds is normal. Over 2 seconds means IWC isn't getting time to run, and pages freeze, even though the radio and the cable are fine. Underneath is a list of every freeze, busy spell (the PC over 90% for 10 seconds) and sleep since IWC started, with the time of each, and every time IWC's radio poll got stuck. **If IWC froze or went slow, click Copy to clipboard and paste it into the GitHub issue or discussion.** The same lines are in the log. ([Discussion #51](https://github.com/mm5agm/Icom_Web_Control/discussions/51))
 
-**COM Ports button** — Opens a list of all serial ports currently detected on your PC. Use this if you are unsure which port the radio is connected to.
+**COM Ports button** — Opens a list of all serial ports currently detected on your PC. Use this if you are unsure which port the radio is connected to. If IWC is set to use the network, it says so here, and how good the link is.
 
 **CAT Status JSON button** — Opens a live JSON view of every radio parameter the app knows about. Useful when reporting a bug.
 

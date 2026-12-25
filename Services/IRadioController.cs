@@ -154,6 +154,13 @@ namespace Icom_Web_Control.Services
         Task<bool> GetTransmitAsync(CancellationToken cancellationToken = default);
         Task SetTransmitAsync(bool transmit, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Why IWC won't key the radio over the link in use, or null when it will.
+        /// Anything that could make it transmit by another way, such as playing
+        /// audio into it (VOX), must check this first.
+        /// </summary>
+        string? TransmitRefusal => null;
+
         // -- Antenna tuner (CI-V 1C 01) -----------------------------------------
         // The IC-7300's internal ATU. Unlike the Yaesu AC command, CI-V reports a
         // tuning cycle in progress, so state is a small integer, not a bool:

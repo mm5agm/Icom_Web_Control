@@ -822,7 +822,7 @@ export function startIcomRadioPanel(root, cfg) {
                     case 'moni': return post('/api/cat/monitoron', { on: !r.moni });
                     case 'atu': return post('/api/cat/atu', { enabled: !r.atu });
                     case 'tune': return tunePress();
-                    case 'ptt': return post('/api/cat/tx', { transmit: !r.tx });
+                    case 'ptt': return post('/api/cat/tx', { transmit: !r.tx }).then(res => { if (res) window.showTxRefused?.(res); return res; });
                     case 'modin': return modInList();
                 }
                 return;

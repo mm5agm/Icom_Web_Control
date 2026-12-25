@@ -99,6 +99,8 @@ namespace Icom_Web_Control.Controllers
 
             if (!_radio.IsConnected)
                 return (vfo, mode, "The radio isn't connected.");
+            if (_radio.TransmitRefusal is { } refused)
+                return (vfo, mode, refused);
             if (string.IsNullOrEmpty(mode))
                 return (vfo, mode, "The radio's mode isn't known yet.");
             if (!VoiceKeyerCommands.IsVoiceMode(mode))

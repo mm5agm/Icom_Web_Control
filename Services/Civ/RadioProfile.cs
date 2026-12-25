@@ -68,6 +68,9 @@ namespace Icom_Web_Control.Services.Civ
         /// </summary>
         public bool HasSubBand => Model == "IC-9700";
 
+        /// <summary>True for a radio with a LAN socket and Icom's network control.</summary>
+        public bool HasNetwork => Model is "IC-7300MK2" or "IC-9700";
+
         /// <summary>
         /// True for a model whose transmit commands have never reached a real radio
         /// (the "under test" ones). IWC sends it no frame that transmits: no PTT on

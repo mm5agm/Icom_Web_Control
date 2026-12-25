@@ -2,6 +2,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using RadioWebControl.Core.Services.TxSafety;
 using Icom_Web_Control.Services;
+using Icom_Web_Control.Services.Civ;
+using Icom_Web_Control.Services.Civ.Lan;
 
 namespace Icom_Web_Control.Controllers
 {
@@ -24,6 +26,7 @@ namespace Icom_Web_Control.Controllers
     [Route("api/setup-wizard")]
     public class SetupWizardController : ControllerBase
     {
+        private readonly RadioNetworkLoginStore? _networkLogin;
         private readonly ISettingsService _settings;
         private readonly IRadioController? _radio;
         private readonly ILogger<SetupWizardController> _logger;
@@ -32,11 +35,29 @@ namespace Icom_Web_Control.Controllers
         internal static Func<bool> ChecksUsbLines = () => !OperatingSystem.IsWindows();
 
         public SetupWizardController(ISettingsService settings, IRadioController? radio,
-            ILogger<SetupWizardController> logger)
+            ILogger<SetupWizardController> logger, RadioNetworkLoginStore? networkLogin = null)
         {
+            _networkLogin = networkLogin;
             _settings = settings;
             _radio = radio;
             _logger = logger;
+        }
+
+        /// <summary>The entry in the wizard's port list for a radio on the network.</summary>
+        internal const string NetworkPort = "Network (LAN)";
+
+        /// <summary>The computer's serial ports, and the network, for a radio that has a socket for it.</summary>
+        [HttpGet("ports")]
+        public IActionResult Ports()
+        {
+            var dir = RadioWebControl.Core.Services.SerialPortPaths.ByIdDir;
+            var ports = RadioWebControl.Core.Services.SerialPortPaths.WithById(System.IO.Ports.SerialPort.GetPortNames(),
+                OperatingSystem.IsLinux() && Directory.Exists(dir) ? Directory.GetFiles(dir) : [], p => p);
+            return Ok(new
+            {
+                ports = ports.Append(NetworkPort),
+                details = new[] { new { port = NetworkPort, description = "IC-7300 MkII or IC-9700 by network lead; receive only for now", role = "" } },
+            });
         }
 
         public sealed record RadioRequest(string? RadioModel, string? SerialPort, int BaudRate);
@@ -52,7 +73,7 @@ namespace Icom_Web_Control.Controllers
             {
                 firstRun = _settings.IsFirstRun,
                 radioModel = SetupWizardOptions.IsModel(s.RadioModel) ? s.RadioModel : "",
-                serialPort = s.SerialPort ?? "",
+                serialPort = s.ConnectionMode == ConnectionModes.Network ? NetworkPort : s.SerialPort ?? "",
                 baudRate = s.BaudRate,
                 bandPlan = SetupWizardOptions.IsBandPlan(bandPlan) ? bandPlan : "",
                 swrStopEnabled = s.SwrStopEnabled,
@@ -78,12 +99,21 @@ namespace Icom_Web_Control.Controllers
 
             var current = await _settings.GetSettingsAsync();
             bool modelChanged = !string.Equals(current.RadioModel, request.RadioModel, StringComparison.Ordinal);
+            bool network = port == NetworkPort;
+            if (network && RadioProfile.ForModel(request.RadioModel) is not { HasNetwork: true })
+                return BadRequest(new { error = $"The {request.RadioModel} has no network socket. Choose its serial port." });
+            // A serial port chosen here after Network only means USB from now on.
+            var mode = network ? ConnectionModes.Network
+                : current.ConnectionMode == ConnectionModes.Network ? ConnectionModes.Serial : current.ConnectionMode;
+            if (network) port = current.SerialPort ?? "";
             bool changed = modelChanged
+                || current.ConnectionMode != mode
                 || !string.Equals(current.SerialPort, port, StringComparison.OrdinalIgnoreCase)
                 || current.BaudRate != request.BaudRate;
 
             current.RadioModel = request.RadioModel!;
             current.SerialPort = port;
+            current.ConnectionMode = mode;
             current.BaudRate = request.BaudRate;
             await _settings.SaveSettingsAsync(current);
             _logger.LogInformation("Setup wizard saved RadioModel={Model}, SerialPort={Port}, BaudRate={Baud}",
@@ -92,7 +122,11 @@ namespace Icom_Web_Control.Controllers
             // Off Windows the port stays shut until the operator confirms the
             // radio's USB lines are off, so a test now would only say "did not
             // respond". Say why instead.
-            string? notReady = ChecksUsbLines() && current.UsbLinesOffConfirmedFor != current.UsbLinesKey()
+            string? notReady = network
+                ? _networkLogin?.For(current.NetworkHost) != null ? null
+                    : "Saved. IWC now needs the radio's network address, user ID and password. Finish the wizard, then enter them in Settings → Radio & CAT, " +
+                      "where IWC can also find the radio on your network for you."
+                : ChecksUsbLines() && current.UsbLinesOffConfirmedFor != current.UsbLinesKey()
                 ? $"Saved. IWC won't open {port} until you confirm the radio's USB SEND and USB Keying are OFF: " +
                   "opening it otherwise could make the radio transmit. Finish the wizard, then confirm in Settings → Radio & CAT."
                 : null;

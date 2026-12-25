@@ -52,6 +52,8 @@ namespace Icom_Web_Control.Services.Civ
             remove => _inner.UnsolicitedFrame -= value;
         }
 
+        public string? LinkQuality => _inner.LinkQuality;
+        public Task ChooseLinkAsync() => _inner.ChooseLinkAsync();
         public Task<bool> OpenAsync(string portName, int baudRate) => _inner.OpenAsync(portName, baudRate);
         public ConnectFailure LastOpenFailure => _inner.LastOpenFailure;
         public string? NetworkAddress => _inner.NetworkAddress;

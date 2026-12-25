@@ -366,17 +366,12 @@ builder.Services.AddSingleton<RadioStateService>();
 // into RadioStateService → SignalR. The Phase 1 canned StubRadioController is
 // retained in the tree (unregistered) as a no-hardware fallback for reference.
 // See docs/design/iwc-clone-split-plan.md.
-// Over the radio's LAN port instead, while it is being developed: only when the
-// IWC_LAN_HOST, IWC_LAN_USER and IWC_LAN_PASSWORD environment variables are all set.
-if (Icom_Web_Control.Services.Civ.Lan.LanLink.FromEnvironment(Environment.GetEnvironmentVariable) is { } lanLink)
-{
-    builder.Services.AddSingleton(lanLink);
-    builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.ICivClient, Icom_Web_Control.Services.Civ.Lan.CivNetworkBusService>();
-}
-else
-{
-    builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.ICivClient, Icom_Web_Control.Services.Civ.CivBusService>();
-}
+// USB or the radio's LAN port, whichever Settings asks for (CivLinkSelector).
+builder.Services.AddSingleton(new Icom_Web_Control.Services.RadioNetworkLoginStore(
+    Icom_Web_Control.Services.RadioNetworkLoginStore.DefaultFolder()));
+builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.Lan.CivLinkSelector>();
+builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.ICivClient>(sp =>
+    sp.GetRequiredService<Icom_Web_Control.Services.Civ.Lan.CivLinkSelector>());
 builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.RadioFinder>();
 
 // No-hardware preview mode: set IWC_USE_STUB_RADIO=1 to back the seam with the
@@ -873,7 +868,7 @@ try
     app.MapGet("/api/status/init", (Icom_Web_Control.Services.RadioStateService state) =>
         new { status = Icom_Web_Control.Services.AppStatus.InitializationStatus, detail = state.ConnectionStatusText ?? "" });
 
-    app.MapGet("/api/ports", async (Icom_Web_Control.Services.ISettingsService settingsService) =>
+    app.MapGet("/api/ports", async (Icom_Web_Control.Services.ISettingsService settingsService, Icom_Web_Control.Services.Civ.ICivClient civ, Icom_Web_Control.Services.IRadioController radio) =>
     {
         // On Linux the stable /dev/serial/by-id names are offered as well.
         var listed = System.IO.Ports.SerialPort.GetPortNames();
@@ -881,7 +876,8 @@ try
         var ports = RadioWebControl.Core.Services.SerialPortPaths.WithById(listed,
             OperatingSystem.IsLinux() && Directory.Exists(byIdDir) ? Directory.GetFiles(byIdDir) : Array.Empty<string>(), p => p);
         var configured = (await settingsService.GetSettingsAsync()).SerialPort;
-        return new { ports, configuredPort = configured, configuredPresent = RadioWebControl.Core.Services.SerialPortPaths.IsPresent(configured ?? "", listed) };
+        return new { ports, configuredPort = configured, configuredPresent = RadioWebControl.Core.Services.SerialPortPaths.IsPresent(configured ?? "", listed), overNetwork = civ.NetworkAddress != null,
+            connected = radio.IsConnected, linkQuality = civ.LinkQuality };
     });
 
     // Serve accessible labels from AppData — copy default on first run so users can find and edit it.

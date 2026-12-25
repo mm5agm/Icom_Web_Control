@@ -272,6 +272,9 @@ namespace Icom_Web_Control.Controllers
                 if (!_radio.IsConnected)
                     return StatusCode(503, new { error = "Radio not connected" });
 
+                if (request.Transmit && _radio.TransmitRefusal is { } refused)
+                    return StatusCode(409, new { error = refused });
+
                 // Software PTT via the CI-V seam (command 1C 00). SetTransmitAsync
                 // commits _radioStateService.IsTransmitting only on the radio's
                 // ACK, so we don't set it optimistically here.
@@ -1390,7 +1393,9 @@ namespace Icom_Web_Control.Controllers
                     return Ok(new
                     {
                         success = false,
-                        message = "Radio did not respond. Check the radio is powered on, " +
+                        // The connect just tried says what went wrong, by name.
+                        message = !string.IsNullOrEmpty(_radioStateService.ConnectionStatusText) ? _radioStateService.ConnectionStatusText
+                                : "Radio did not respond. Check the radio is powered on, " +
                                   "CI-V is enabled in the radio's menu, and the correct USB / COM " +
                                   "port is selected in Settings.",
                     });
