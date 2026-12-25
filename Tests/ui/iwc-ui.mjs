@@ -577,7 +577,7 @@ const RADIO_CHANNELS = [
 const radioPage = async (channels = RADIO_CHANNELS) => {
     const page = await open('/radio', {
         settleMs: 2000,
-        before: `for (const q of ['', '?fresh=true']) __rwcTest.getOverrides['/api/memory/radio-channels' + q] = ${JSON.stringify({ channels, misses: 0 })};`,
+        before: `__rwcTest.getOverrides['/api/memory/radio-channels'] = ${JSON.stringify({ channels, misses: 0 })};`,
     });
     await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the adapter hub handler' });
     for (const [p, v] of [['IsConnected', true], ['RadioPowerOn', true], ['ActiveVfo', 0], ['FrequencyA', 14_074_000], ['BandA', '20m'],
@@ -1101,7 +1101,8 @@ for (const label of [M_TO_VFO, VFO_TO_M, 'M.CLR'])
         const page = await radioPage();
         try {
             const changed = [...RADIO_CHANNELS, { channel: 4, isEmpty: false, frequencyHz: 3_573_000, mode: 'USB', name: 'NEW' }];
-            await page.eval(`__rwcTest.getOverrides['/api/memory/radio-channels?fresh=true'] = ${JSON.stringify({ channels: changed, misses: 0 })}`);
+            // The first match by prefix wins, so the fresh one goes in front.
+            await page.eval(`__rwcTest.getOverrides = { '/api/memory/radio-channels?fresh=true': ${JSON.stringify({ channels: changed, misses: 0 })}, ...__rwcTest.getOverrides }`);
             await clickButton(page, '.rp-mem-keys', label);
             await waitForList(page);
             expect(!(await keyListItems(page)).some(i => /^M04/.test(i)), 'M04 was listed before READ AGAIN');
