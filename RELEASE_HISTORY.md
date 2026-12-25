@@ -10,7 +10,9 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
-### v1.7.2-pre17 (not released yet)
+### v1.7.2-pre17 (2026-12-25)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre16 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
 
 - **The SCAN key on the radio display now follows a scan started anywhere in IWC.** Before, a scan started from the MEMORIES window, the Memories page or another browser never lit the key, so it never said why the scan stopped. (From an IC-7100 user's report.)
 
