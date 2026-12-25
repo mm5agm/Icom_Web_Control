@@ -580,7 +580,7 @@ const radioPage = async (channels = RADIO_CHANNELS) => {
         before: `__rwcTest.getOverrides['/api/memory/radio-channels'] = ${JSON.stringify({ channels, misses: 0 })};`,
     });
     await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the adapter hub handler' });
-    for (const [p, v] of [['IsConnected', true], ['ActiveVfo', 0], ['FrequencyA', 14_074_000], ['BandA', '20m'],
+    for (const [p, v] of [['IsConnected', true], ['RadioPowerOn', true], ['ActiveVfo', 0], ['FrequencyA', 14_074_000], ['BandA', '20m'],
         ['ModeA', 'USB'], ['IfWidthA', '2400'], ['SelectedFilterA', '1'], ['AgcA', '2'], ['AttA', '00'], ['IpoA', '1']])
         await page.state(p, v);
     await page.clearWrites();
