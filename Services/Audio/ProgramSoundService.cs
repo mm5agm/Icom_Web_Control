@@ -56,6 +56,13 @@ namespace Icom_Web_Control.Services.Audio
             && new[] { "VB-Audio", "VoiceMeeter", "CABLE Input", "Virtual Audio Cable", "Virtual Cable" }
                 .Any(n => device.Contains(n, StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>
+        /// The cable to choose when there are several: VB-CABLE's ordinary two-channel end.
+        /// It also adds "CABLE In 16ch", the same cable with 16 channels, which isn't needed.
+        /// </summary>
+        public static bool IsTheOneToChoose(string? device) =>
+            device?.TrimStart().StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase) == true && IsCable(device);
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             using var timer = new PeriodicTimer(Look);

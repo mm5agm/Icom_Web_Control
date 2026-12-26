@@ -2531,11 +2531,11 @@
                             else
                             {
                                 <label asp-for="Settings.ProgramSoundDevice" class="form-label">Send it to</label>
-                                <select asp-for="Settings.ProgramSoundDevice" class="form-select" style="max-width: 24rem;">
+                                <select asp-for="Settings.ProgramSoundDevice" class="form-select" style="max-width: 32rem;">
                                     <option value="">Nowhere (off)</option>
                                     @foreach (var name in Model.ProgramSoundDevices)
                                     {
-                                        <option value="@name">@name</option>
+                                        <option value="@name">@name@(Services.Audio.ProgramSoundService.IsTheOneToChoose(name) ? " – choose this one" : "")</option>
                                     }
                                 </select>
                                 <div id="programSoundNow" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
@@ -2665,7 +2665,8 @@
                                     if (!box || $('programSoundGroup').hidden || document.hidden) return;
                                     const d = await fetch('/api/audio/programs', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
                                     if (!d || !d.device) { box.hidden = true; return; }
-                                    const text = d.problem || 'Sending the radio’s sound to ' + d.device + (d.gaps ? '. Gaps so far: ' + d.gaps + '.' : '.');
+                                    const text = d.problem || 'Sending the radio’s sound to ' + d.device + (d.gaps ? '. Gaps so far: ' + d.gaps + '.' : '.')
+                                        + (d.device.startsWith('CABLE Input') ? ' In WSJT-X, choose CABLE Output as the Soundcard Input.' : '');
                                     // Only when it changes: a screen reader reads it out each time.
                                     if (box.hidden || box.textContent !== text) show(box, d.problem ? 'warning' : 'success', text);
                                 }

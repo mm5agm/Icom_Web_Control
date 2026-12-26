@@ -71,7 +71,7 @@ WSJT-X can only listen to a sound device, and with no USB lead there isn't one. 
 
 1. Install VB-CABLE and restart the computer.
 2. In IWC, open **Settings**, **Network** tab, **Radio Connection**, and switch **Full network operation** on.
-3. Under **The radio's sound for WSJT-X and other programs**, set **Send it to** to **CABLE Input**, and press **Save Settings**. The line below the box says whether the sound is going.
+3. Under **The radio's sound for WSJT-X and other programs**, set **Send it to** to **CABLE Input**, which is marked **choose this one**, and press **Save Settings**. VB-CABLE may also add **CABLE In 16ch**: you don't need that one. The line below the box says whether the sound is going.
 4. In WSJT-X, open **File → Settings → Audio** and set **Soundcard Input** to **CABLE Output**.
 
 If the level in WSJT-X is too high or low, change it with WSJT-X's own slider or the cable's volume in Windows.
