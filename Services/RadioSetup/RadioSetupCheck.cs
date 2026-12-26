@@ -6,10 +6,11 @@ namespace Icom_Web_Control.Services.RadioSetup
     /// One line of the Radio setup check, as the page shows it.
     /// State: ok, fix (wrong for WSJT-X), optional (only some people need it),
     /// manual (can't be read just now; Note says why) or unread (no answer).
-    /// Want is what "Set it for me" would set.
+    /// Want is what "Set it for me" would set. Choices, where there is more than
+    /// one right value, is what the operator may pick instead.
     /// </summary>
     public sealed record RadioSetupItem(string Id, string Title, string Why, string? Now, string? Want,
-        string State, string? Note = null, string? Caution = null);
+        string State, string? Note = null, string? Caution = null, IReadOnlyList<string>? Choices = null);
 
     /// <summary>What happened to one "Set it for me": the item read again, and the error if it wasn't set.</summary>
     public sealed record RadioSetupResult(RadioSetupItem? Item, string? Error);
@@ -19,8 +20,8 @@ namespace Icom_Web_Control.Services.RadioSetup
     /// wrong, and sets one when asked, so nobody has to hunt for them in the
     /// radio's menus. Checking only reads.
     ///
-    /// The items are fixed here and the page only sends an item's name, never a
-    /// value. None of them keys the radio, and nothing is set while it is
+    /// The items are fixed here and the page only sends an item's name, and for
+    /// the filter one of the widths listed here. None of them keys the radio, and nothing is set while it is
     /// transmitting. USB SEND, USB Keying and the CI-V settings are left out on
     /// purpose: a wrong one can make the radio transmit or cut IWC off.
     /// Every setting is read back after it is set.
@@ -34,7 +35,12 @@ namespace Icom_Web_Control.Services.RadioSetup
 
         /// <summary>FT8 fills about 200 to 3000 Hz of sound. A 2400 Hz filter is usable; narrower than that and WSJT-X misses many stations.</summary>
         public const int EnoughWidthHz = 2400;
-        public const int WantWidthHz = 3000;
+
+        /// <summary>
+        /// The widths offered, widest first. 3600 Hz is the widest an Icom has in
+        /// the data modes. WSJT-X takes in up to about 5000 Hz, so wider only shows it more.
+        /// </summary>
+        private static readonly string[] Widths = { "3600 Hz", "3300 Hz", "3000 Hz", "2700 Hz", "2400 Hz" };
 
         /// <summary>Network Control's 1A 05 item. Only the IC-7300MK2's menu is mapped (Ic7300Mk2Menu, item 108).</summary>
         private const int Mk2NetworkControl = 108;
@@ -72,6 +78,9 @@ namespace Icom_Web_Control.Services.RadioSetup
             }
         }
 
+        /// <summary>The values the operator may pick for this item. Empty for one with a single right value.</summary>
+        public IReadOnlyList<string> ChoicesFor(string id) => id == DataFilter ? Widths : Array.Empty<string>();
+
         /// <summary>What was left out, and why. Null when nothing was.</summary>
         public string? LeftOut =>
             _profile is null ? null
@@ -97,14 +106,19 @@ namespace Icom_Web_Control.Services.RadioSetup
         };
 
         /// <summary>Sets one item to what the check wants, and reads it back.</summary>
-        public async Task<RadioSetupResult> SetAsync(string id, CancellationToken ct = default)
+        public async Task<RadioSetupResult> SetAsync(string id, CancellationToken ct = default, string? choice = null)
         {
             if (!Ids.Contains(id)) return new(null, "That isn't a setting IWC sets on this radio.");
+            if (choice is not null && !ChoicesFor(id).Contains(choice)) return new(null, "That isn't one of the choices for this setting.");
             if (_transmitting()) return new(null, "The radio is transmitting. Try again when it has stopped.");
 
             var before = await ReadAsync(id, ct);
+            if (id == DataFilter)
+            {
+                var hz = choice ?? before.Want!;
+                return before.State == "manual" ? await SetFilterFromAnotherModeAsync(before, hz, ct) : await SetFilterHereAsync(before, hz, ct);
+            }
             if (before.State == "ok") return new(before, null);
-            if (id == DataFilter && before.State == "manual") return await SetFilterFromAnotherModeAsync(before, ct);
             if (before.State is not ("fix" or "optional"))
                 return new(before, before.Note ?? "The radio didn't answer, so nothing was sent.");
 
@@ -116,9 +130,6 @@ namespace Icom_Web_Control.Services.RadioSetup
                     break;
                 case DataOffMod:
                     await ModInput.SetAsync(_radio, items, dataMode: false, Choice("MIC,USB"), ct);
-                    break;
-                case DataFilter:
-                    await _radio.SetIfFilterWidthHzAsync(_vfo, WantWidthHz, ct);
                     break;
                 case NetworkControl:
                     await _radio.WriteMenuItemAsync(Mk2NetworkControl, new byte[] { 0x01 }, ct);
@@ -160,8 +171,8 @@ namespace Icom_Web_Control.Services.RadioSetup
         {
             var mode = await _radio.GetModeAsync(_vfo, ct);
             if (mode is "DATA-U" or "DATA-L") return await ReadFilterHereAsync(ct);
-            return new(DataFilter, FilterTitle, FilterWhy, null, $"{WantWidthHz} Hz", "manual",
-                $"The radio is in {(string.IsNullOrEmpty(mode) ? "another mode" : mode)}, so IWC can't see the USB-D filter yet. Set it for me changes the radio to USB-D for a moment, opens the filter if it is too narrow, and changes back. Nothing is transmitted.");
+            return new(DataFilter, FilterTitle, FilterWhy, null, Widths[0], "manual",
+                $"The radio is in {(string.IsNullOrEmpty(mode) ? "another mode" : mode)}, so IWC can't see the USB-D filter yet. Set it for me changes the radio to USB-D for a moment, sets the filter, and changes back. Nothing is transmitted.", Choices: Widths);
         }
 
         private const string FilterTitle = "Filter width in the data mode";
@@ -171,9 +182,19 @@ namespace Icom_Web_Control.Services.RadioSetup
         private async Task<RadioSetupItem> ReadFilterHereAsync(CancellationToken ct)
         {
             int hz = await _radio.GetIfFilterWidthHzAsync(_vfo, ct);
-            return new(DataFilter, FilterTitle, FilterWhy, hz > 0 ? $"{hz} Hz" : null, $"{WantWidthHz} Hz",
+            return new(DataFilter, FilterTitle, FilterWhy, hz > 0 ? $"{hz} Hz" : null, Widths[0],
                 hz <= 0 ? "unread" : hz >= EnoughWidthHz ? "ok" : "fix",
-                Caution: "This changes the filter the radio is using now (FIL1, FIL2 or FIL3), in this mode only.");
+                Caution: "This changes the filter the radio is using now (FIL1, FIL2 or FIL3), in this mode only.", Choices: Widths);
+        }
+
+        /// <summary>Sets the filter to this width, with the radio in a data mode now, and reads it back.</summary>
+        private async Task<RadioSetupResult> SetFilterHereAsync(RadioSetupItem now, string want, CancellationToken ct)
+        {
+            if (now.Now == want) return new(now, null);
+            if (now.State == "unread") return new(now, "The radio didn't answer, so the filter was left as it was.");
+            await _radio.SetIfFilterWidthHzAsync(_vfo, int.Parse(want[..^3]), ct);
+            var after = await ReadFilterHereAsync(ct);
+            return new(after, after.Now == want ? null : Problem(after) ?? $"The radio still has {after.Now}.");
         }
 
         // ── The filter, when the radio is in another mode ────────────────────
@@ -183,12 +204,12 @@ namespace Icom_Web_Control.Services.RadioSetup
 
         /// <summary>
         /// The radio keeps a width for each mode, and answers only for the mode
-        /// it is in. So: USB-D, look, open the filter if it is narrow, and back
-        /// to the operator's mode whatever happened in between. Once the mode
+        /// it is in. So: USB-D, set the filter, and back to the operator's
+        /// mode whatever happened in between. Once the mode
         /// is changed the page closing doesn't stop it, or the radio would be
         /// left in USB-D. SetModeAsync keeps FIL1, FIL2 or FIL3 as it is.
         /// </summary>
-        private async Task<RadioSetupResult> SetFilterFromAnotherModeAsync(RadioSetupItem before, CancellationToken ct)
+        private async Task<RadioSetupResult> SetFilterFromAnotherModeAsync(RadioSetupItem before, string want, CancellationToken ct)
         {
             var was = await _radio.GetModeAsync(_vfo, ct);
             int fil = await _radio.GetSelectedFilterAsync(_vfo, ct);
@@ -204,14 +225,9 @@ namespace Icom_Web_Control.Services.RadioSetup
                     error = "The radio didn't change to USB-D.";
                 else
                 {
-                    item = await ReadFilterHereAsync(CancellationToken.None);
-                    if (item.State == "fix")
-                    {
-                        await _radio.SetIfFilterWidthHzAsync(_vfo, WantWidthHz, CancellationToken.None);
-                        item = await ReadFilterHereAsync(CancellationToken.None);
-                        error = Problem(item);
-                    }
-                    else error = item.State == "ok" ? null : "The radio didn't answer, so the filter was left as it was.";
+                    (var got, error) = await SetFilterHereAsync(
+                        await ReadFilterHereAsync(CancellationToken.None), want, CancellationToken.None);
+                    item = got!;
                 }
             }
             finally

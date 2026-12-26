@@ -99,12 +99,12 @@ public class RadioSetupCheckTests
     }
 
     [Fact]
-    public async Task ANarrowFilterIsOpenedTo3000Hz()
+    public async Task ANarrowFilterIsOpenedToTheWidest()
     {
         var (fake, check) = New("IC-7100");
         (fake.Mode, fake.WidthHz) = ("DATA-U", 350);
         Assert.Null((await check.SetAsync("data-filter")).Error);
-        Assert.Equal(new[] { "width 3000" }, fake.Sets);
+        Assert.Equal(new[] { "width 3600" }, fake.Sets);
     }
 
     [Fact]
@@ -135,19 +135,19 @@ public class RadioSetupCheckTests
         fake.Widths["DATA-U"] = 350;
 
         var before = (await check.ReadAllAsync()).Single(i => i.Id == "data-filter");
-        Assert.Equal(("manual", "3000 Hz"), (before.State, before.Want));
+        Assert.Equal(("manual", "3600 Hz"), (before.State, before.Want));
         Assert.Contains("CW-U", before.Note);
         Assert.Empty(fake.Sets);                                   // checking never changes the mode
 
         var r = await check.SetAsync("data-filter");
         Assert.Null(r.Error);
-        Assert.Equal(("ok", "3000 Hz in USB-D (FIL2)"), (r.Item!.State, r.Item.Now));
-        Assert.Equal(new[] { "mode DATA-U", "width 3000", "mode CW-U" }, fake.Sets);
+        Assert.Equal(("ok", "3600 Hz in USB-D (FIL2)"), (r.Item!.State, r.Item.Now));
+        Assert.Equal(new[] { "mode DATA-U", "width 3600", "mode CW-U" }, fake.Sets);
         Assert.Equal(250, fake.Widths["CW-U"]);                    // CW's own filter is left alone
     }
 
     [Fact]
-    public async Task FromAnotherModeAFilterThatIsWideEnoughIsLeftAlone()
+    public async Task FromAnotherModeAFilterThatHasTheWidthIsLeftAlone()
     {
         var (fake, check) = New();
         fake.Mode = "USB";
@@ -164,8 +164,22 @@ public class RadioSetupCheckTests
         fake.Widths["DATA-U"] = 350;
         var r = await check.SetAsync("data-filter");
         Assert.Equal("The radio still has 350 Hz.", r.Error);
-        Assert.Equal(("manual", "3000 Hz"), (r.Item!.State, r.Item.Want));
+        Assert.Equal(("manual", "3600 Hz"), (r.Item!.State, r.Item.Want));
         Assert.Equal(("USB", 3), (fake.Mode, fake.Fil));
+    }
+
+    [Fact]
+    public async Task AWidthThatIsOkCanStillBeChanged()
+    {
+        var (fake, check) = New();
+        Assert.Equal("3600 Hz", (await check.SetAsync("data-filter", choice: "3600 Hz")).Item!.Now);
+        Assert.Equal("2700 Hz", (await check.SetAsync("data-filter", choice: "2700 Hz")).Item!.Now);
+        Assert.Equal(new[] { "width 3600", "width 2700" }, fake.Sets);
+
+        fake.Sets.Clear();
+        Assert.NotNull((await check.SetAsync("data-filter", choice: "350 Hz")).Error);     // not on the list
+        Assert.NotNull((await check.SetAsync("data-mod", choice: "LAN")).Error);           // nothing to choose there
+        Assert.Empty(fake.Sets);
     }
 
     [Fact]
@@ -173,6 +187,7 @@ public class RadioSetupCheckTests
     {
         var (fake, check) = New();
         (fake.Mode, fake.StuckInData) = ("USB", true);
+        fake.Widths["DATA-U"] = 3600;
         var r = await check.SetAsync("data-filter");
         Assert.Equal("The radio didn't go back to USB: choose USB again.", r.Error);
         Assert.Equal("ok", r.Item!.State);
