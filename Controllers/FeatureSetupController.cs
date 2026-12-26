@@ -144,6 +144,8 @@ namespace Icom_Web_Control.Controllers
                 return Ok(new { success = false, error = "Choose the radio's USB recording device." });
 
             var s = await _settings.GetSettingsAsync();
+            if (s.FullNetwork)
+                return Ok(new { success = false, error = "Full network operation is on, so the sound comes from the radio's network socket and no device is needed. Check the radio's connection in Settings → Radio & CAT." });
             s.CwAudioDeviceName = device;
             await _settings.SaveSettingsAsync(s);
 

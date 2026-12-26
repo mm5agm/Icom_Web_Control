@@ -178,6 +178,21 @@ public class RemoteAudioServiceTests
     }
 
     [Fact]
+    public async Task WithFullNetworkOperationTheUsbSoundDeviceIsNeverOpened()
+    {
+        _settings.Settings.FullNetwork = true;
+        _keyed = true;
+        var (socket, run) = await Connect();
+        Assert.Contains("doesn't transmit over the network", (await socket.NextControl("error")).GetProperty("message").GetString());
+        socket.FromBrowser(AudioWireProtocol.Frame(AudioConstants.MsgPcmTx, 1, Pcm(1000)));
+        _input.Give(new float[AudioConstants.FrameSamples]);
+        await socket.Next(AudioConstants.MsgPcmRx);
+        Assert.Null(_output.OpenedOn);
+        socket.BrowserCloses();
+        await run;
+    }
+
+    [Fact]
     public async Task ReceiveAudioThatWontOpenIsReportedAndLeavesNothingOpen()
     {
         _input.Refusal = "No such device.";

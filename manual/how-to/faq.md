@@ -73,20 +73,11 @@ As a safety backstop, IWC will force the radio back to receive if a program keys
 
 ## Can I hear the radio from another room? I have IWC working downstairs but there's no sound.
 
-No — and nothing is wrong with your setup.
+Yes, on Windows: use **Remote Audio**. It plays the radio in your browser on another computer, tablet or phone. It is off until you turn it on, so if you have a working control panel and silence, that is why. See [Set up Remote Audio](remote-audio.md).
 
-IWC carries **no radio audio at all**. It is a *control* application: it speaks CI-V to the radio over the USB cable and moves its controls, and that is the whole of what travels over your network. The receive audio never leaves the shack. So on a second computer you get a complete, fully working control panel and complete silence, which is the app behaving as built.
+IWC takes the sound from the radio's USB lead. On an IC-7300 MkII or IC-9700 it can come over the network instead: see [Full network operation](network-connection.md#full-network-operation-no-usb-lead).
 
-**Is audio coming?** It is being worked on, in the sister application first. IWC has a twin — [Yaesu Web Control](https://github.com/mm5agm/Yaesu_Web_Control), the same app for Yaesu radios — and a contributor there is building browser-to-radio audio streaming over the USB connection, receive and transmit. It is in development and not finished, so there is no date for it. If it proves out in YWC, bringing it across to IWC is the obvious next step.
-
-**What gets you sound today.** Two approaches people already use:
-
-| Approach | How it works | Trade-off |
-|---|---|---|
-| **Remote Desktop** | Connect to the shack PC from the other room. Windows carries that PC's sound back down the connection, so you hear the radio and see IWC on the shack machine's screen. | Simplest by far if the shack PC runs Windows — nothing extra to install. You are driving a remote screen rather than using IWC natively in your own browser. |
-| **Audio over IP** (e.g. [Mumble](https://www.mumble.info/)) | A server on the shack PC takes the radio's USB audio input and streams it; a client in the other room plays it. Run IWC in your own browser alongside it. | More to set up, and you are configuring two things rather than one. In exchange you use IWC properly, in the browser, on the machine in front of you. |
-
-For either route, the radio's audio device on the shack PC is the **USB Audio CODEC** input that appears when the IC-7300 is connected — the same device WSJT-X uses (see [WSJT-X transmits but the radio shows no TX audio (or zero power output) in DATA-U / DATA-L mode](#wsjt-x-transmits-but-the-radio-shows-no-tx-audio-or-zero-power-output-in-data-u--data-l-mode)).
+If IWC runs on macOS or Linux, Remote Audio isn't available. You can stream the radio's **USB Audio CODEC** input from that computer with an audio program such as [Mumble](https://www.mumble.info/).
 
 > **One caution.** Out of the box IWC has **no password on it**. That is deliberate: it is designed for your own home network. If other people share your network, set a **web page password** under **Settings, Network** so other devices must sign in first. Reaching it from your own house is exactly what it's for, but if you ever want it from *outside* the house, use a VPN back into your own network rather than forwarding port 8080 to the internet.
 

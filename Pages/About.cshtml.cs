@@ -60,7 +60,7 @@ namespace Icom_Web_Control.Pages
             IsConnected = _radioStateService.IsConnected;
             // The address stays out: this text goes into public bug reports.
             RadioLink   = _link.NetworkAddress == null ? "USB" : "network";
-            LinkSetting = s.ConnectionMode;
+            LinkSetting = s.FullNetwork ? "Full network operation" : s.ConnectionMode;
 
             // Band scope. This line used to read "SDR device" and list the
             // SdrDeviceKeyA/B settings inherited from YWC — always "(none

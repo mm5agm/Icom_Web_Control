@@ -37,10 +37,11 @@ The [setup wizard](../getting-started/first-setup.md#setup-wizard) sets the radi
 | Setting | Description |
 |---------|-------------|
 | Radio Model | **IC-7300 MkII** (100 W, HF + 6m + 4m EU) or **IC-7300** (100 W, HF + 6m). Both are single-receiver with a built-in CI-V band scope. |
+| Full network operation (no USB lead) | Off by default, and shown only for the IC-7300 MkII and IC-9700. On: control, the band scope and the receive sound all come over the network, and USB is never used. IWC doesn't transmit this way yet. See [Full network operation](../how-to/network-connection.md#full-network-operation-no-usb-lead). *New in the next pre-release.* |
 | Connect to the radio by | **Network if available, otherwise USB** (the default), **USB only** or **Network only**. The network is for the IC-7300 MkII and IC-9700, and is receive only for now. IWC uses USB until you save the radio's address, user ID and password. See [Connect to the radio by network](../how-to/network-connection.md). *New in v1.7.2-pre16.* |
 | Radio's network address | The radio's address on your own network, such as `192.168.1.50`. **Find it on my network** looks for an Icom and fills it in. |
 | Network user ID, Network password | The ones you set on the radio under **Network User1**. Kept encrypted on this computer, never shown again, and left out of exports, backups and logs. |
-| Control port | **50001**, unless you have changed it on the radio. IWC uses the next port up for CI-V. |
+| Control port | **50001**, unless you have changed it on the radio. IWC uses the next port up for CI-V, and the one after that for sound. |
 | Test network connection | Signs in with what is on the page, reads the frequency and signs out. Nothing is transmitted or saved. |
 | Serial Port | COM port the IC-7300 presents over its USB cable (Type-C on the MkII, Type-B on the original). The box lists every port your PC has right now; **Refresh** re-reads the list if you plug the radio in while the page is open, and **Other…** lets you type a port the list cannot see. If you don't know which port is the radio, press **Find my radio** (below). **Diagnostics → COM Ports** shows the same list. |
 | Find my radio | Asks IWC to look for the radio instead of you. It opens each COM port in turn and asks any Icom on it to identify itself, at 19200 first, then 115200, then the remaining speeds; the first radio that answers wins, and its model, port and baud rate are filled into this page for you to **Save**. Nothing is saved or changed on the radio. If a port is held open by another program (WSJT-X, Log4OM, another CAT program) it says so rather than guessing — close that program and press it again. A radio that is switched off, or whose USB cable is out, cannot answer and will not be found. |
@@ -73,7 +74,7 @@ The Settings page also shows the full URL for each detected network interface so
 
 | Setting | Description |
 |---------|-------------|
-| Enable Remote Audio | Off by default. Lets a browser on your network hear the radio and talk through its microphone, from the **Remote Audio** page. It uses the **Audio input device** under [CW Reader](#cw-reader) and the radio's sound device from the [Voice Keyer](../how-to/voice-keyer.md) page. See [Set up Remote Audio](../how-to/remote-audio.md). *New in v1.7.2-pre1.* |
+| Enable Remote Audio | Off by default. Lets a browser on your network hear the radio and talk through its microphone, from the **Remote Audio** page. It uses the **Audio input device** under [CW Reader](#cw-reader) and the radio's sound device from the [Voice Keyer](../how-to/voice-keyer.md) page. With **Full network operation** on, the sound comes over the network and the microphone isn't sent. See [Set up Remote Audio](../how-to/remote-audio.md). *New in v1.7.2-pre1.* |
 
 ## CW Memory Messages (M1–M5)
 

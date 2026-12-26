@@ -21,6 +21,8 @@ On the PC the radio is connected to:
 2. On the **Network** tab, open **Remote Audio** and tick **Enable Remote Audio**.
 3. Press **Save Settings**.
 
+**With no USB lead**, switch on [Full network operation](network-connection.md#full-network-operation-no-usb-lead) instead of choosing an audio input device. You can listen, but your microphone isn't sent to the radio yet.
+
 IWC finds the radio's sound device for your voice by itself. To choose it, open the [Voice Keyer](voice-keyer.md) page, then **Setup**, **Play to (the radio)**. If IWC can't find one, Remote Audio still lets you listen, and says so on the page. It never sends your voice to the PC's own speakers instead.
 
 ## Set up HTTPS

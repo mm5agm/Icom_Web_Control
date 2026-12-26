@@ -38,8 +38,9 @@ namespace Icom_Web_Control.Controllers
             {
                 enabled = s.AudioStreamingEnabled,
                 streaming = _audio.Streaming,
-                receiveDevice = string.IsNullOrWhiteSpace(s.CwAudioDeviceName) ? null : s.CwAudioDeviceName,
-                transmitDevice = await _keyer.OutputDeviceAsync(),
+                fullNetwork = s.FullNetwork,
+                receiveDevice = s.FullNetwork ? "the radio, over the network" : string.IsNullOrWhiteSpace(s.CwAudioDeviceName) ? null : s.CwAudioDeviceName,
+                transmitDevice = s.FullNetwork ? null : await _keyer.OutputDeviceAsync(),
                 rxGain = RemoteAudioService.ClampGain(s.AudioRxGain),
                 txGain = RemoteAudioService.ClampGain(s.AudioTxGain),
             });
@@ -53,6 +54,8 @@ namespace Icom_Web_Control.Controllers
         [HttpGet("transmit-check")]
         public async Task<IActionResult> TransmitCheck(CancellationToken ct)
         {
+            // Nothing is transmitted over the network, and the page has already been told.
+            if ((await _settings.GetSettingsAsync()).FullNetwork) return Ok(new { warnings = Array.Empty<string>() });
             var device = await _keyer.OutputDeviceAsync();
             var warnings = new[]
             {

@@ -1,10 +1,11 @@
-// The source of receive audio for the CW reader and the RTTY services. On
-// Windows that is the WinMM device. Elsewhere there is no audio yet, so the
-// features start and say why they hear nothing.
+// The source of receive audio for everything that listens: the radio's USB sound
+// device or its LAN port, whichever Settings asks for. USB sound is a WinMM device on
+// Windows. Elsewhere there is none yet, so the features start and say why they hear nothing.
+global using ReceiveAudioSource = Icom_Web_Control.Services.Audio.SwitchedReceiveAudioSource;
 #if WINDOWS
-global using ReceiveAudioSource = Icom_Web_Control.Services.Cw.WaveInCwAudioSource;
+global using UsbReceiveAudioSource = Icom_Web_Control.Services.Cw.WaveInCwAudioSource;
 #else
-global using ReceiveAudioSource = Icom_Web_Control.Services.Audio.NoReceiveAudioSource;
+global using UsbReceiveAudioSource = Icom_Web_Control.Services.Audio.NoReceiveAudioSource;
 
 using RadioWebControl.Core.Services.Cw;
 
@@ -27,7 +28,7 @@ namespace Icom_Web_Control.Services.Audio
         public Task StartAsync(CancellationToken cancellationToken = default)
         {
             IsRunning = true;
-            CaptureError = "Receive audio isn't available on this system yet.";
+            CaptureError = "The radio's USB sound isn't available on this system yet. With an IC-7300 MkII or IC-9700, Full network operation in Settings → Radio & CAT brings it over the network.";
             return Task.CompletedTask;
         }
 

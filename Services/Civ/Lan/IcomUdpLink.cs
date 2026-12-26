@@ -1,7 +1,8 @@
 // Icom's network protocol, worked out from wfview (GPLv3, https://wfview.org),
 // commit e235b2729d7712afbf1dd25b975658073b8359f:
 //   src/radio/icomudpbase.cpp, src/radio/icomudphandler.cpp,
-//   src/radio/icomudpcivdata.cpp, include/packettypes.h, include/icomudpbase.h
+//   src/radio/icomudpcivdata.cpp, src/radio/icomudpaudio.cpp, include/packettypes.h,
+//   include/icomudpbase.h (the audio packet from master, 2026-12-26)
 // wfview is Copyright 2017-2026 Elliott H. Liggett W6EL and Phil E. Taylor M0VSE,
 // and credits Kappanhang by HA2NON, ES1AKOS and W6EL. Scramble()'s table is copied from it.
 using System;
@@ -170,7 +171,7 @@ internal abstract class IcomUdpLink : IDisposable
         if (type == 0x05) { Ended = true; OnDisconnected(); return; }
         if (type != 0) return;
         if (seq != 0 && !Track(seq)) return;
-        if (r.Length > Header) OnPacket(r);
+        if (r.Length > Header) OnPacket(r); else if (seq != 0) OnEmpty(seq);
     }
 
     private void Resend(byte[] r, ushort seq)
@@ -220,6 +221,8 @@ internal abstract class IcomUdpLink : IDisposable
 
     protected abstract void OnReady();
     protected abstract void OnPacket(byte[] r);
+    /// <summary>A numbered packet with nothing in it: its number is used up, not missing.</summary>
+    protected virtual void OnEmpty(ushort seq) { }
     protected virtual void OnDisconnected() { }
 
     /// <summary>Sends the goodbye. Subclasses close their own session first.</summary>
@@ -430,4 +433,90 @@ internal sealed class IcomCivLink : IcomUdpLink
     protected override void OnPacket(byte[] r) { if (r.Length > 0x15) Data?.Invoke(r[0x15..]); }
 
     public override void Dispose() { SendOpenClose(0x00); Thread.Sleep(100); base.Dispose(); }
+}
+
+/// <summary>
+/// Port 50003: the radio's receive audio, 48 kHz 16-bit mono. Listens only: nothing here
+/// can send sound to the radio, and the sign-in asks for no transmit audio.
+/// </summary>
+internal sealed class IcomAudioLink : IcomUdpLink
+{
+    private const int AudioHeader = 0x18;
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly PcmReorder _order;
+    public IcomAudioLink(IPEndPoint radio) : base(radio) => _order = new PcmReorder(pcm => Audio?.Invoke(pcm));
+
+    /// <summary>PCM in the order it was sent, with silence where a packet never came. Raised on the network reader.</summary>
+    public event Action<ReadOnlyMemory<byte>>? Audio;
+    public long SilenceSamples => _order.SilenceSamples;
+    private long _lastAudioAt;
+    /// <summary>How long since any sound came, or null before the first.</summary>
+    public long? NoAudioMs => Volatile.Read(ref _lastAudioAt) is var at and not 0 ? Environment.TickCount64 - at : null;
+
+    public Task OpenAsync() { Start(); return _ready.Task; }
+
+    protected override void OnReady() => _ready.TrySetResult();
+    protected override void OnEmpty(ushort seq) => _order.Add(seq, default, Environment.TickCount64);
+
+    protected override void OnPacket(byte[] r)
+    {
+        if (r.Length <= AudioHeader) { OnEmpty(BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(6))); return; }
+        long now = Environment.TickCount64;
+        Volatile.Write(ref _lastAudioAt, now);
+        _order.Add(BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(6)), r.AsMemory(AudioHeader, (r.Length - AudioHeader) & ~1), now);
+    }
+}
+
+/// <summary>
+/// Puts audio packets back in order. A missing one is asked for again and comes late, so
+/// what follows it waits a moment; if it never comes, silence of the same length takes
+/// its place, which keeps the decoders' timing right. Used by one thread.
+/// </summary>
+internal sealed class PcmReorder(Action<ReadOnlyMemory<byte>> output)
+{
+    /// <summary>Two rounds of asking again: the link asks ten times a second.</summary>
+    internal const int WaitMs = 250;
+    internal const int MaxSilenceBytes = 48_000 * 2;
+
+    private readonly Dictionary<ushort, ReadOnlyMemory<byte>> _waiting = new();
+    // The radio cuts its sound into long and short packets by turns.
+    private readonly int[] _length = new int[2];
+    private ushort _next;
+    private bool _started;
+    private long _gapSince;
+    public long SilenceSamples;
+
+    public void Add(ushort seq, ReadOnlyMemory<byte> pcm, long nowMs)
+    {
+        if (!_started) { _started = true; _next = seq; }
+        int ahead = (short)(seq - _next);
+        if (ahead < 0) return;                              // too late: its silence has gone
+        if (_waiting.Count == 0 && ahead > 0) _gapSince = nowMs;
+        _waiting[seq] = pcm;
+        Drain(nowMs);
+        if (_waiting.Count == 0 || nowMs - _gapSince < WaitMs) return;
+
+        // Given up on: go to the oldest one here, with silence for what is missing.
+        int missing = _waiting.Keys.Min(s => (ushort)(s - _next));
+        long bytes = 0;
+        for (int i = 0; i < missing && bytes < MaxSilenceBytes; i++) bytes += _length[(ushort)(_next + i) & 1];
+        int silence = (int)Math.Min(bytes, MaxSilenceBytes);
+        SilenceSamples += silence / 2;
+        if (silence > 0) output(new byte[silence]);
+        _next = (ushort)(_next + missing);
+        Drain(nowMs);
+    }
+
+    private void Drain(long nowMs)
+    {
+        while (true)
+        {
+            // The numbers wrap every ten minutes or so, and 0 may be left out.
+            if (_next == 0 && !_waiting.ContainsKey(0) && _waiting.ContainsKey(1)) _next = 1;
+            if (!_waiting.Remove(_next, out var pcm)) return;
+            if (pcm.Length > 0) { _length[_next & 1] = pcm.Length; output(pcm); }
+            _next++;
+            _gapSince = nowMs;
+        }
+    }
 }

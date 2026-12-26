@@ -80,6 +80,62 @@ public class CivNetworkBusServiceTests
     }
 
     [Fact]
+    public async Task ReceiveAudioArrivesAndTransmitAudioIsNeverAskedForOrSent()
+    {
+        using var radio = new FakeLanRadio();
+        using var bus = Bus(radio.Link(audio: true));
+        int samples = 0;
+        bool right = true;
+        bus.AudioReceived += pcm =>
+        {
+            right &= System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(pcm.Span) == 1000;
+            Interlocked.Add(ref samples, pcm.Length / 2);
+        };
+        Assert.True(await bus.OpenAsync("", 0));
+        Assert.True(await Until(() => Volatile.Read(ref samples) > 4800));
+        Assert.True(right);
+        Assert.Null(bus.AudioProblem);
+        Assert.Contains("sound packets", bus.LinkQuality);
+        Assert.Equal((1, 0), (radio.AskedReceiveAudio, radio.AskedTransmitAudio));
+        Assert.Equal(0, radio.AudioSentToRadio);
+
+        // Transmitting stays refused with the sound on, and CI-V works alongside it.
+        Assert.Null(await bus.TransactAsync(Command(0x1C, 0x00, 0x01), 0xFB));
+        Assert.NotNull(await bus.TransactAsync(ReadFrequency, 0x03));
+        Assert.Equal(ReadFrequency, Assert.Single(radio.CivReceived));
+    }
+
+    [Fact]
+    public async Task WithoutFullNetworkNoAudioIsAskedFor()
+    {
+        using var radio = new FakeLanRadio();
+        using var bus = Bus(radio.Link());
+        bool any = false;
+        bus.AudioReceived += _ => any = true;
+        Assert.True(await bus.OpenAsync("", 0));
+        await Task.Delay(300);
+        Assert.False(any);
+        Assert.Equal((0, 0), (radio.AskedReceiveAudio, radio.AskedTransmitAudio));
+        Assert.Contains("is off", bus.AudioProblem);
+    }
+
+    [Fact]
+    public async Task ARadioThatSendsNoSoundIsStillControlled()
+    {
+        using var radio = new FakeLanRadio { Silent = true };
+        using var bus = Bus(radio.Link(audio: true));
+        Assert.True(await bus.OpenAsync("", 0));
+        Assert.True(await Until(() => bus.AudioProblem?.Contains("isn't sending") == true, 7000));
+        Assert.True(bus.IsOpen);
+        Assert.NotNull(await bus.TransactAsync(ReadFrequency, 0x03));
+        radio.Silent = false;
+        Assert.True(await Until(() => bus.AudioProblem == null));
+        radio.Silent = true;
+        Assert.True(await Until(() => bus.AudioProblem?.Contains("stopped sending") == true, 4000));
+        Assert.True(bus.IsOpen);
+    }
+
+    [Fact]
     public async Task WhatTheRadioVolunteersIsPassedOn()
     {
         using var radio = new FakeLanRadio();

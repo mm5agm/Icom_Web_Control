@@ -17,6 +17,9 @@ public sealed class LanLink
     /// <summary>The radio's control port; CI-V is the next one up.</summary>
     public int ControlPort { get; init; } = DefaultControlPort;
     public const int DefaultControlPort = 50001;
+
+    /// <summary>Full network operation: ask for the radio's receive audio as well.</summary>
+    public bool ReceiveAudio { get; init; }
 }
 
 /// <summary>
@@ -26,7 +29,8 @@ public sealed class LanLink
 ///
 /// <para><b>Receive only for now.</b> Any frame that would transmit is refused here,
 /// because what the radio does if the network drops while it is transmitting isn't
-/// known yet. No audio is asked for either way.</para>
+/// known yet. The radio's receive audio comes on a third stream when Settings asks for
+/// full network operation; no audio is ever sent to the radio.</para>
 /// </summary>
 public sealed class CivNetworkBusService : ICivClient, IDisposable
 {
@@ -62,10 +66,21 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
     /// <summary>The CI-V address the radio gave at sign-in, or 0 (which every Icom answers) before then.</summary>
     public byte RadioAddress => Volatile.Read(ref _session)?.Control.CivAddress ?? 0;
     public string? LinkQuality => Volatile.Read(ref _session) is { Alive: true } s
-        ? $"packets asked for again {s.Civ.ResendsAsked}, recovered {s.Civ.Recovered}, lost {s.Civ.Lost}; longest reply time {s.Civ.LongestPingMs} ms" : null;
+        ? $"packets asked for again {s.Civ.ResendsAsked}, recovered {s.Civ.Recovered}, lost {s.Civ.Lost}; longest reply time {s.Civ.LongestPingMs} ms" +
+          (s.Audio is { } a ? $"; sound packets asked for again {a.ResendsAsked}, recovered {a.Recovered}, lost {a.Lost}" : "") : null;
     public string? LastOpenProblem { get; private set; }
     public ConnectFailure LastOpenFailure => LastOpenProblem is null ? ConnectFailure.None : ConnectFailure.Other;
     public event EventHandler<CivFrame>? UnsolicitedFrame;
+
+    /// <summary>The radio's receive audio, 48 kHz 16-bit mono, in order. Raised on the network reader.</summary>
+    public event Action<ReadOnlyMemory<byte>>? AudioReceived;
+
+    /// <summary>Why there is no receive audio over the network, or null while it is coming.</summary>
+    public string? AudioProblem =>
+        !_link.ReceiveAudio ? "Full network operation is off, so the radio isn't sending its sound over the network."
+        : Volatile.Read(ref _session) is not { Alive: true } s
+            ? $"No sound: IWC isn't connected to the radio over the network. {LastOpenProblem}".TrimEnd()
+        : s.AudioProblem;
 
     public bool IsOpen => Volatile.Read(ref _session)?.Alive ?? false;
 
@@ -122,8 +137,10 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
                 Volatile.Write(ref _recent, bytes);
                 frames.Append(bytes);
             };
+            if (session.Audio != null) session.Audio.Audio += pcm => AudioReceived?.Invoke(pcm);
             _gate.Reset();
             Volatile.Write(ref _session, session);
+            session.StartAudio();
             if (_disposed) { await CloseSessionAsync(); return false; }
             LastOpenProblem = null;
             _lastWarned = null;
@@ -162,6 +179,9 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         _pending?.Reply.TrySetResult(null);
         _logger.LogInformation("[CivLan] Closing the network link. Packets asked for again: {Asked}, recovered: {Recovered}, lost: {Lost}; longest ping {Ping} ms",
             session.Civ.ResendsAsked, session.Civ.Recovered, session.Civ.Lost, session.Civ.LongestPingMs);
+        if (session.Audio is { } audio)
+            _logger.LogInformation("[CivLan] Sound packets asked for again: {Asked}, recovered: {Recovered}, lost: {Lost}; silence put in for lost ones: {Ms} ms",
+                audio.ResendsAsked, audio.Recovered, audio.Lost, audio.SilenceSamples / 48);
         await Task.Run(session.Dispose);
     }
 
@@ -223,7 +243,7 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
     }
 
     /// <summary>What anyone who tries to transmit is told, until IWC can do it over the network.</summary>
-    public const string NoTransmit = "IWC doesn't transmit over the network yet. To transmit, choose USB only in Settings → Radio & CAT.";
+    public const string NoTransmit = "IWC doesn't transmit over the network yet. To transmit, connect the radio's USB lead, then in Settings → Radio & CAT switch Full network operation off and choose USB only.";
 
     private bool TransmitRefused(byte[] frame)
     {
@@ -251,6 +271,8 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
     {
         public readonly IcomControlLink Control;
         public IcomCivLink Civ { get; private set; }
+        /// <summary>The radio's receive audio, or null when it wasn't asked for.</summary>
+        public IcomAudioLink? Audio { get; }
         private readonly int _civPort;
         private readonly Action<string> _log;
         private readonly IPAddress _address;
@@ -260,12 +282,45 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
             _civPort = link.ControlPort + 1;
             _log = log;
             _address = address;
-            Control = new IcomControlLink(new IPEndPoint(address, link.ControlPort), link.User, link.Password, rxAudio: false) { Log = log };
+            Control = new IcomControlLink(new IPEndPoint(address, link.ControlPort), link.User, link.Password, link.ReceiveAudio) { Log = log };
             // Made before the sign-in, because the radio is told its port when the stream is asked for.
             Civ = new IcomCivLink(new IPEndPoint(address, _civPort)) { Log = log };
             Control.CivLocalPort = Civ.LocalPort;
             Control.AudioLocalPort = Civ.LocalPort + 1;
+            if (!link.ReceiveAudio) return;
+            Audio = new IcomAudioLink(new IPEndPoint(address, _civPort + 1)) { Log = log };
+            Control.AudioLocalPort = Audio.LocalPort;
         }
+
+        private volatile string? _audioProblem = "Waiting for the radio's sound over the network.";
+
+        /// <summary>Sound that stops doesn't end the session: control of the radio matters more.</summary>
+        public string? AudioProblem => _audioProblem
+            ?? (Audio!.NoAudioMs is null or > 2000 ? "The radio has stopped sending its sound over the network. IWC can still control it." : null);
+
+        /// <summary>Starts the sound without holding up CI-V, which works without it.</summary>
+        public void StartAudio()
+        {
+            if (Audio is null) return;
+            if (Control.AudioPort != _civPort + 1)
+            {
+                _audioProblem = Control.AudioPort == 0 ? "The radio didn't offer its sound over the network."
+                    : $"The radio's audio port is {Control.AudioPort}, and IWC only knows {_civPort + 1}.";
+                _log(_audioProblem);
+                return;
+            }
+            Audio.Audio += _ => { if (_audioProblem != null) { _audioProblem = null; _log("the radio's sound is arriving over the network"); } };
+            _ = Audio.OpenAsync();
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(4000);
+                if (_audioProblem == null || _disposed) return;
+                _audioProblem = "The radio isn't sending its sound over the network. IWC can still control it.";
+                _log(_audioProblem);
+            });
+        }
+
+        private volatile bool _disposed;
 
         public bool Alive => !Control.Ended && !Civ.Ended && Control.SilentMs < SilentMs && Civ.SilentMs < SilentMs;
 
@@ -307,6 +362,8 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
 
         public void Dispose()
         {
+            _disposed = true;
+            Audio?.Dispose();
             Civ.Dispose();
             Control.Dispose();
         }

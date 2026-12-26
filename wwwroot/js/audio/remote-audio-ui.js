@@ -200,7 +200,7 @@ export function startRemoteAudioPage() {
     transmitDevice = s.transmitDevice;
     $('raDisabled').hidden = enabled;
     $('raRxDevice').textContent = s.receiveDevice || 'Windows default input (choose the radio under CW Reader in Settings)';
-    $('raTxDevice').textContent = s.transmitDevice || 'no USB sound device found for the radio (choose it on the Voice Keyer page)';
+    $('raTxDevice').textContent = s.transmitDevice || (s.fullNetwork ? 'nowhere: IWC does not transmit over the network yet' : 'no USB sound device found for the radio (choose it on the Voice Keyer page)');
     return s;
   }
 

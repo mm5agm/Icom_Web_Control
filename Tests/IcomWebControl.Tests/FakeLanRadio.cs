@@ -16,12 +16,12 @@ internal sealed class FakeLanRadio : IDisposable
     public const string User = "tester", Password = "right-one";
     public const byte Address = 0xB6;
 
-    private readonly UdpClient _control, _civ;
+    private readonly UdpClient _control, _civ, _audio;
     private readonly CancellationTokenSource _stop = new();
     private readonly object _lock = new();
     private readonly List<byte[]> _received = new();
     private ushort _controlSeq = 1, _civSeq = 1;
-    private IPEndPoint? _civClient, _controlClient;
+    private volatile IPEndPoint? _civClient, _controlClient, _audioClient;
 
     public int Port { get; }
     public int Logins, Logouts;
@@ -29,6 +29,12 @@ internal sealed class FakeLanRadio : IDisposable
     public volatile bool Gone;
     /// <summary>Signs in, but never answers CI-V.</summary>
     public volatile bool Mute;
+    /// <summary>Offers its audio port, but never sends any sound.</summary>
+    public volatile bool Silent;
+    /// <summary>What was last asked for: receive audio, and transmit audio (which IWC never asks for).</summary>
+    public volatile byte AskedReceiveAudio, AskedTransmitAudio;
+    /// <summary>Packets with something in them sent to the audio port. There should never be any.</summary>
+    public int AudioSentToRadio;
     /// <summary>
     /// Still holds a CI-V stream from a program that stopped suddenly: its packet
     /// numbers carry on, and commands are ignored until that stream gets a goodbye.
@@ -43,20 +49,40 @@ internal sealed class FakeLanRadio : IDisposable
         {
             var first = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
             int port = ((IPEndPoint)first.Client.LocalEndPoint!).Port;
+            UdpClient? second = null;
             try
             {
-                _civ = new UdpClient(new IPEndPoint(IPAddress.Loopback, port + 1));
+                second = new UdpClient(new IPEndPoint(IPAddress.Loopback, port + 1));
+                _audio = new UdpClient(new IPEndPoint(IPAddress.Loopback, port + 2));
+                _civ = second;
                 _control = first;
                 Port = port;
                 break;
             }
-            catch (Exception ex) when (tries < 20 && ex is SocketException or ArgumentOutOfRangeException) { first.Dispose(); }
+            catch (Exception ex) when (tries < 20 && ex is SocketException or ArgumentOutOfRangeException) { first.Dispose(); second?.Dispose(); }
         }
         _ = Task.Run(() => Serve(_control, 0x1111, OnControl));
         _ = Task.Run(() => Serve(_civ, 0x2222, OnCiv));
+        _ = Task.Run(() => Serve(_audio, 0x3333, (_, _) => Interlocked.Increment(ref AudioSentToRadio)));
+        _ = Task.Run(SendSound);
     }
 
-    public LanLink Link(string password = Password) => new() { Host = "127.0.0.1", User = User, Password = password, ControlPort = Port };
+    public LanLink Link(string password = Password, bool audio = false) =>
+        new() { Host = "127.0.0.1", User = User, Password = password, ControlPort = Port, ReceiveAudio = audio };
+
+    /// <summary>A steady level of 1000, in the real one's long and short packets, once the stream is open.</summary>
+    private async Task SendSound()
+    {
+        ushort seq = 1;
+        while (!_stop.IsCancellationRequested)
+        {
+            await Task.Delay(10);
+            if (_audioClient is not { } to || Silent || Gone) continue;
+            var p = Packet((seq & 1) == 1 ? 1388 : 580, 0x3333, 0, seq++);
+            for (int i = 0x18; i < p.Length; i += 2) BinaryPrimitives.WriteInt16LittleEndian(p.AsSpan(i), 1000);
+            Send(_audio, to, p);
+        }
+    }
 
     private async Task Serve(UdpClient udp, uint id, Action<IPEndPoint, byte[]> onPacket)
     {
@@ -72,7 +98,9 @@ internal sealed class FakeLanRadio : IDisposable
             {
                 case 0x05 when udp == _civ: _leftover = false; _civSeq = 1; break;
                 case 0x03: Send(udp, got.RemoteEndPoint, Packet(16, id, 0x04)); break;
-                case 0x06: Send(udp, got.RemoteEndPoint, Packet(16, id, 0x06)); break;
+                case 0x06:
+                    if (udp == _audio) _audioClient = got.RemoteEndPoint;
+                    Send(udp, got.RemoteEndPoint, Packet(16, id, 0x06)); break;
                 case 0x07 when r[16] == 0:
                     var pong = (byte[])r.Clone();
                     pong[16] = 1;
@@ -124,8 +152,11 @@ internal sealed class FakeLanRadio : IDisposable
         else if (r.Length == 0x40 && r[0x15] == 0x01) Logouts++;
         else if (r.Length == 0x90)
         {
+            AskedReceiveAudio = r[0x70];
+            AskedTransmitAudio = r[0x71];
             var p = Next(0x50);
             BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x42), (ushort)(Port + 1));
+            BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x46), (ushort)(Port + 2));
             Send(_control, from, p);
         }
     }
@@ -164,5 +195,6 @@ internal sealed class FakeLanRadio : IDisposable
         _stop.Cancel();
         _control.Dispose();
         _civ.Dispose();
+        _audio.Dispose();
     }
 }
