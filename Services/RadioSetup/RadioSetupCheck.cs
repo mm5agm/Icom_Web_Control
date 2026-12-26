@@ -172,7 +172,7 @@ namespace Icom_Web_Control.Services.RadioSetup
             var mode = await _radio.GetModeAsync(_vfo, ct);
             if (mode is "DATA-U" or "DATA-L") return await ReadFilterHereAsync(ct);
             return new(DataFilter, FilterTitle, FilterWhy, null, Widths[0], "manual",
-                $"The radio is in {(string.IsNullOrEmpty(mode) ? "another mode" : mode)}, so IWC can't see the USB-D filter yet. Set it for me changes the radio to USB-D for a moment, sets the filter, and changes back. Nothing is transmitted.", Choices: Widths);
+                $"The radio is in {(string.IsNullOrEmpty(mode) ? "another mode" : mode)}, so IWC can't see the USB-D filter yet. Set it for me changes the radio to USB-D, the mode WSJT-X uses, and sets the filter. The radio stays in USB-D. Nothing is transmitted.", Choices: Widths);
         }
 
         private const string FilterTitle = "Filter width in the data mode";
@@ -204,10 +204,10 @@ namespace Icom_Web_Control.Services.RadioSetup
 
         /// <summary>
         /// The radio keeps a width for each mode, and answers only for the mode
-        /// it is in. So: USB-D, set the filter, and back to the operator's
-        /// mode whatever happened in between. Once the mode
-        /// is changed the page closing doesn't stop it, or the radio would be
-        /// left in USB-D. SetModeAsync keeps FIL1, FIL2 or FIL3 as it is.
+        /// it is in. So: change to USB-D, set the filter, and stay there,
+        /// where the operator sees it and can pick another width. When the
+        /// filter wasn't set, the operator's mode comes back. Once the mode is
+        /// changed the page closing doesn't stop it. SetModeAsync keeps FIL1, FIL2 or FIL3 as it is.
         /// </summary>
         private async Task<RadioSetupResult> SetFilterFromAnotherModeAsync(RadioSetupItem before, string want, CancellationToken ct)
         {
@@ -217,7 +217,7 @@ namespace Icom_Web_Control.Services.RadioSetup
                 return new(before, "The radio didn't say which mode and filter it is using, so nothing was sent.");
 
             RadioSetupItem item = before;
-            string? error;
+            string? error = "The filter was not set.";
             bool back = false;
             try
             {
@@ -232,17 +232,19 @@ namespace Icom_Web_Control.Services.RadioSetup
             }
             finally
             {
-                for (int i = 0; i < Attempts && !back; i++) back = await ChangeModeAsync(was);
+                for (int i = 0; error is not null && i < Attempts && !back; i++) back = await ChangeModeAsync(was);
                 if (back && await _radio.GetSelectedFilterAsync(_vfo, CancellationToken.None) != fil)
                     await _radio.SetSelectedFilterAsync(_vfo, fil, CancellationToken.None);
                 await _radio.GetIfFilterWidthHzAsync(_vfo, CancellationToken.None);   // so the pages show this mode's width
             }
 
-            if (!back) error = $"{error} The radio didn't go back to {was}: choose {was} again.".TrimStart();
+            if (error is null)
+                return new(item with { Note = $"The radio is in USB-D now. It was in {was}." }, null);
+            if (!back) error += $" The radio didn't go back to {was}: choose {was} again.";
             // Read in USB-D, so it says so: the radio is in another mode now.
             if (item.Now is not null)
                 item = item with { Now = $"{item.Now} in USB-D (FIL{fil})", Note = back ? $"The radio is back in {was}." : null };
-            return new(item.State == "ok" ? item : item with { State = "manual", Want = before.Want }, error);
+            return new(item with { State = "manual", Want = before.Want }, error);
         }
 
         /// <summary>Sets the mode and reads it back.</summary>

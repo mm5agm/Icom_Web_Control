@@ -127,7 +127,7 @@ public class RadioSetupCheckTests
     }
 
     [Fact]
-    public async Task FromAnotherModeItOpensTheDataFilterAndComesBack()
+    public async Task FromAnotherModeItOpensTheDataFilterAndStaysThere()
     {
         var (fake, check) = New();
         (fake.Mode, fake.Fil) = ("CW-U", 2);
@@ -141,8 +141,9 @@ public class RadioSetupCheckTests
 
         var r = await check.SetAsync("data-filter");
         Assert.Null(r.Error);
-        Assert.Equal(("ok", "3600 Hz in USB-D (FIL2)"), (r.Item!.State, r.Item.Now));
-        Assert.Equal(new[] { "mode DATA-U", "width 3600", "mode CW-U" }, fake.Sets);
+        Assert.Equal(("ok", "3600 Hz"), (r.Item!.State, r.Item.Now));
+        Assert.Equal("The radio is in USB-D now. It was in CW-U.", r.Item.Note);
+        Assert.Equal(new[] { "mode DATA-U", "width 3600" }, fake.Sets);
         Assert.Equal(250, fake.Widths["CW-U"]);                    // CW's own filter is left alone
     }
 
@@ -153,7 +154,7 @@ public class RadioSetupCheckTests
         fake.Mode = "USB";
         fake.Widths["DATA-U"] = 3600;
         Assert.Equal("ok", (await check.SetAsync("data-filter")).Item!.State);
-        Assert.Equal(new[] { "mode DATA-U", "mode USB" }, fake.Sets);
+        Assert.Equal(new[] { "mode DATA-U" }, fake.Sets);
     }
 
     [Fact]
@@ -186,11 +187,11 @@ public class RadioSetupCheckTests
     public async Task AModeThatDoesNotComeBackIsSaid()
     {
         var (fake, check) = New();
-        (fake.Mode, fake.StuckInData) = ("USB", true);
-        fake.Widths["DATA-U"] = 3600;
+        (fake.Mode, fake.StuckInData, fake.IgnoreSets) = ("USB", true, true);
+        fake.Widths["DATA-U"] = 350;
         var r = await check.SetAsync("data-filter");
-        Assert.Equal("The radio didn't go back to USB: choose USB again.", r.Error);
-        Assert.Equal("ok", r.Item!.State);
+        Assert.Equal("The radio still has 350 Hz. The radio didn't go back to USB: choose USB again.", r.Error);
+        Assert.Equal("manual", r.Item!.State);
     }
 
     [Fact]
