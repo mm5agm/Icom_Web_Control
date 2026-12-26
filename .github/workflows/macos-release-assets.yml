@@ -1,19 +1,49 @@
-# Builds the two Mac DMGs from an existing release's own tag and adds them to
-# that release. For a release made before release.yml published Macs on full
-# releases (v1.7.0), or one whose Mac job failed. Run it from the Actions tab
-# with the tag, e.g. v1.7.0. Nothing else on the release is touched.
+# Builds whichever Mac DMGs an existing release is missing, from that release's
+# own tag, and adds them to it. For a release whose Mac job failed or never got a
+# machine. Run it from the Actions tab with the tag, e.g. v1.7.2-pre20. A DMG
+# already on the release is left alone; to replace one, delete it from the release
+# first. Works for v1.7.1-pre16 and later (older tags lack the build-manual action).
 name: macOS DMGs for an existing release
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build and upload to (e.g. v1.7.0)'
+        description: 'Release tag to build and upload to (e.g. v1.7.2-pre20)'
         required: true
         type: string
 
 jobs:
+  # Without this, a DMG that was already there still waited for a Mac machine,
+  # and the run failed if GitHub had none free.
+  find-missing:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      rids: ${{ steps.find.outputs.rids }}
+    steps:
+      - name: Find which DMGs are missing
+        id: find
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          names="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.state == "uploaded") | .name')"
+          rids=""
+          for arch in arm64 x64; do
+            if printf '%s\n' "$names" | grep -q -- "macos-$arch\.dmg$"; then
+              echo "Already on $TAG: $arch"
+            else
+              echo "Missing from $TAG: $arch"
+              rids="$rids${rids:+,}\"osx-$arch\""
+            fi
+          done
+          echo "rids=[$rids]" >> "$GITHUB_OUTPUT"
+
   build-macos:
+    needs: find-missing
+    if: needs.find-missing.outputs.rids != '[]'
     runs-on: macos-latest
     timeout-minutes: 40
     permissions:
@@ -21,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rid: [osx-arm64, osx-x64]
+        rid: ${{ fromJSON(needs.find-missing.outputs.rids) }}
     env:
       MSBUILDDISABLENODEREUSE: 1
       DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER: 1
@@ -30,12 +60,12 @@ jobs:
     steps:
       - name: Checkout the release tag
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
 
       # The manual, built into wwwroot/docs so the app serves it offline.
       - name: Build the manual
         uses: ./.github/actions/build-manual
-        with:
-          ref: ${{ inputs.tag }}
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
