@@ -106,7 +106,7 @@ namespace Icom_Web_Control.Controllers
         }
 
         // ── The radio's own memory mode and scans ───────────────────────────
-        // For the Radio Panel's VFO, MEMO, BANK, SCAN, S.SCAN and RESUME keys
+        // For the Radio Panel's VFO, MEMO, BANK, RADIO SCAN and S.SCAN keys
         // and memory-mode M.CH steps. Plain CI-V 07, 08 and 0E: none transmits.
         // The radio doesn't report its scan state, so the page keeps track.
 
@@ -228,6 +228,7 @@ namespace Icom_Web_Control.Controllers
                 return new
                 {
                     source = "radio",
+                    kind = rs.Kind,
                     scanning = rs.Scanning,
                     stoppedBy = rs.StoppedBy.ToString().ToLowerInvariant(),
                     memoryId = (int?)null,

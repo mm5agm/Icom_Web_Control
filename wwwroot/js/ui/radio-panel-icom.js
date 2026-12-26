@@ -210,9 +210,9 @@ export function startIcomRadioPanel(root, cfg) {
             ...(cfg.hasMemoryMode && cfg.memoryBanks ? [
                 { id: 'bank', label: 'BANK', title: 'Pick memory bank A to E. The radio goes to memory mode' },
             ] : []),
-            // SCAN lists the list scan's levels and every scan this radio has
-            // (core scan-keys.js, as YWC). S.SCAN is a one-press select memory scan.
-            ...scanKeyDefs(),
+            // MEM SCAN scans IWC's memories or a bank, RADIO SCAN lists the radio's
+            // own scans (core scan-keys.js, as YWC). S.SCAN is a one-press select memory scan.
+            ...scanKeyDefs({ radioScan: !!cfg.hasRadioScan }),
             ...(cfg.hasRadioScan ? [
                 { id: 'sscan', label: 'S.SCAN', title: "Start the radio's select memory scan: only channels marked SEL on the radio. Press again to stop" },
             ] : []),
@@ -647,7 +647,7 @@ export function startIcomRadioPanel(root, cfg) {
     function scanStopped() {
         if (!scan.running) return;
         panel.setKey(scan.running, { on: false, sub: '' }, 'mem');
-        panel.setKey('scan', { on: false, sub: '' }, 'mem');
+        panel.setKey('rscan', { on: false, sub: '' }, 'mem');
     }
     function bankList() {
         if (closeIfListed('bank')) return;
