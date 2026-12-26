@@ -49,6 +49,7 @@ export function startIcomSpectrumPopout(root, cfg) {
         onSpan: (id, hz) => feed.setSpan(id, hz),
         onTune: (vfo, hz) => feed.tune(vfo, hz),
         onStep: (vfo, dir) => stepper.turn(vfo, dir),
+        onJump: (vfo, hz) => stepper.nudge(vfo, hz - feed.state.freq[vfo]),
         onReattach: () => cfg.popout?.reattach(),
         onClose: () => window.close(),
         storagePrefix: 'iwc.radioPanel.',
