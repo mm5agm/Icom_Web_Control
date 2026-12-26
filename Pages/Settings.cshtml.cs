@@ -114,9 +114,10 @@ namespace Icom_Web_Control.Pages
         /// <summary>Why the radio's sound can't go to other programs here, or null.</summary>
         public string? ProgramSoundUnavailable => _programSound.Unavailable;
 
-        /// <summary>The virtual cables on this computer, and the saved one even if it has gone.</summary>
+        /// <summary>The virtual cables on this computer, the one to choose first, and the saved one even if it has gone.</summary>
         public List<string> ProgramSoundDevices => _programSound.Devices().Where(Services.Audio.ProgramSoundService.IsCable)
-            .Append(Settings.ProgramSoundDevice ?? "").Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            .Append(Settings.ProgramSoundDevice ?? "").Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(Services.Audio.ProgramSoundService.IsTheOneToChoose).ToList();
 
         public SettingsModel(
             ISettingsService settingsService,

@@ -75,6 +75,16 @@ public class ProgramSoundTests
     [InlineData(null, false)]
     public void OnlyVirtualCablesCount(string? device, bool cable) => Assert.Equal(cable, ProgramSoundService.IsCable(device));
 
+    [Theory]
+    [InlineData("CABLE Input (VB-Audio Virtual C", true)]
+    [InlineData("CABLE In 16ch (VB-Audio Virtual", false)]
+    [InlineData("CABLE-A Input (VB-Audio Cable A", false)]
+    [InlineData("VoiceMeeter Input (VB-Audio Voi", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void TheOrdinaryCableIsTheOneToChoose(string? device, bool choose) =>
+        Assert.Equal(choose, ProgramSoundService.IsTheOneToChoose(device));
+
     [Fact]
     public async Task ARadiosSoundDeviceIsNeverOpened()
     {
