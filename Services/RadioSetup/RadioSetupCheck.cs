@@ -1,0 +1,180 @@
+using Icom_Web_Control.Services.Civ;
+
+namespace Icom_Web_Control.Services.RadioSetup
+{
+    /// <summary>
+    /// One line of the Radio setup check, as the page shows it.
+    /// State: ok, fix (wrong for WSJT-X), optional (only some people need it),
+    /// manual (can't be checked now; Note says why) or unread (no answer).
+    /// Want is what "Set it for me" would set.
+    /// </summary>
+    public sealed record RadioSetupItem(string Id, string Title, string Why, string? Now, string? Want,
+        string State, string? Note = null, string? Caution = null);
+
+    /// <summary>What happened to one "Set it for me": the item read again, and the error if it wasn't set.</summary>
+    public sealed record RadioSetupResult(RadioSetupItem? Item, string? Error);
+
+    /// <summary>
+    /// Reads the few radio menu settings IWC and WSJT-X need, says which are
+    /// wrong, and sets one when asked, so nobody has to hunt for them in the
+    /// radio's menus. Checking only reads.
+    ///
+    /// The items are fixed here and the page only sends an item's name, never a
+    /// value. None of them keys the radio, and nothing is set while it is
+    /// transmitting. USB SEND, USB Keying and the CI-V settings are left out on
+    /// purpose: a wrong one can make the radio transmit or cut IWC off.
+    /// Every setting is read back after it is set.
+    /// </summary>
+    public sealed class RadioSetupCheck
+    {
+        public const string DataMod = "data-mod";
+        public const string DataFilter = "data-filter";
+        public const string DataOffMod = "data-off-mod";
+        public const string NetworkControl = "network-control";
+
+        /// <summary>FT8 fills about 200 to 3000 Hz of sound. A 2400 Hz filter is usable; narrower than that and WSJT-X misses many stations.</summary>
+        public const int EnoughWidthHz = 2400;
+        public const int WantWidthHz = 3000;
+
+        /// <summary>Network Control's 1A 05 item. Only the IC-7300MK2's menu is mapped (Ic7300Mk2Menu, item 108).</summary>
+        private const int Mk2NetworkControl = 108;
+
+        private readonly IRadioController _radio;
+        private readonly RadioProfile? _profile;
+        private readonly bool _fullNetwork;
+        private readonly RadioVfo _vfo;
+        private readonly Func<bool> _transmitting;
+
+        /// <param name="fullNetwork">The radio's sound comes by network, so the USB sound settings don't matter.</param>
+        /// <param name="vfo">The VFO in use: the filter is read in its mode.</param>
+        public RadioSetupCheck(IRadioController radio, bool fullNetwork, RadioVfo vfo, Func<bool> transmitting)
+        {
+            _radio = radio;
+            _profile = RadioProfile.ForModel(radio.ModelId);
+            _fullNetwork = fullNetwork;
+            _vfo = vfo;
+            _transmitting = transmitting;
+        }
+
+        /// <summary>The items this radio has, in the order they are shown. Empty for a radio with none mapped.</summary>
+        public IReadOnlyList<string> Ids
+        {
+            get
+            {
+                var ids = new List<string>();
+                if (_profile is null) return ids;
+                bool sound = _profile.ModInput is not null && !_fullNetwork;
+                if (sound) ids.Add(DataMod);
+                ids.Add(DataFilter);
+                if (sound) ids.Add(DataOffMod);
+                if (_profile.Model == "IC-7300MK2") ids.Add(NetworkControl);
+                return ids;
+            }
+        }
+
+        /// <summary>What was left out, and why. Null when nothing was.</summary>
+        public string? LeftOut =>
+            _profile is null ? null
+            : _profile.ModInput is null
+                ? $"IWC can't read the {_profile.Model}'s sound settings, so check on the radio that its data modes take their sound from USB."
+            : _fullNetwork
+                ? "The radio is connected by network only, and IWC can't transmit WSJT-X's sound that way yet, so its USB sound settings aren't checked."
+            : null;
+
+        public async Task<IReadOnlyList<RadioSetupItem>> ReadAllAsync(CancellationToken ct = default)
+        {
+            var items = new List<RadioSetupItem>();
+            foreach (var id in Ids) items.Add(await ReadAsync(id, ct));
+            return items;
+        }
+
+        private async Task<RadioSetupItem> ReadAsync(string id, CancellationToken ct) => id switch
+        {
+            DataMod => await ReadModAsync(dataMode: true, ct),
+            DataOffMod => await ReadModAsync(dataMode: false, ct),
+            DataFilter => await ReadFilterAsync(ct),
+            _ => await ReadNetworkAsync(ct),
+        };
+
+        /// <summary>Sets one item to what the check wants, and reads it back.</summary>
+        public async Task<RadioSetupResult> SetAsync(string id, CancellationToken ct = default)
+        {
+            if (!Ids.Contains(id)) return new(null, "That isn't a setting IWC sets on this radio.");
+            if (_transmitting()) return new(null, "The radio is transmitting. Try again when it has stopped.");
+
+            var before = await ReadAsync(id, ct);
+            if (before.State == "ok") return new(before, null);
+            if (before.State is not ("fix" or "optional"))
+                return new(before, before.Note ?? "The radio didn't answer, so nothing was sent.");
+
+            var items = _profile!.ModInput!;
+            switch (id)
+            {
+                case DataMod:
+                    await ModInput.SetAsync(_radio, items, dataMode: true, Choice("USB"), ct);
+                    break;
+                case DataOffMod:
+                    await ModInput.SetAsync(_radio, items, dataMode: false, Choice("MIC,USB"), ct);
+                    break;
+                case DataFilter:
+                    await _radio.SetIfFilterWidthHzAsync(_vfo, WantWidthHz, ct);
+                    break;
+                case NetworkControl:
+                    await _radio.WriteMenuItemAsync(Mk2NetworkControl, new byte[] { 0x01 }, ct);
+                    break;
+            }
+
+            var after = await ReadAsync(id, ct);
+            return new(after, after.State switch
+            {
+                "ok" => null,
+                "unread" => "It was sent, but the radio didn't answer when IWC read it back.",
+                _ => $"The radio still has {after.Now}.",
+            });
+        }
+
+        private int Choice(string name) => _profile!.ModInput!.Choices.ToList().IndexOf(name);
+
+        private async Task<RadioSetupItem> ReadModAsync(bool dataMode, CancellationToken ct)
+        {
+            var items = _profile!.ModInput!;
+            int? value = ModInput.Decode(await _radio.ReadMenuItemAsync(dataMode ? items.DataItem : items.DataOffItem, ct), items);
+            string? now = value is int v ? items.Choices[v] : null;
+            bool usb = now?.Contains("USB", StringComparison.Ordinal) == true;
+            return dataMode
+                ? new(DataMod, "DATA MOD",
+                    "Where the transmit sound comes from in the data modes (USB-D and LSB-D). WSJT-X needs USB; without it the radio transmits no power.",
+                    now, "USB", now is null ? "unread" : usb ? "ok" : "fix",
+                    Caution: "Leave it if your computer's sound goes in through the radio's ACC socket.")
+                : new(DataOffMod, "DATA OFF MOD",
+                    "The same for SSB, AM and FM. IWC's Voice Keyer and Remote Audio need USB in it. With MIC,USB the microphone still works.",
+                    now, "MIC,USB", now is null ? "unread" : usb ? "ok" : "optional",
+                    Caution: "Only needed if you use the Voice Keyer or Remote Audio. The computer's sounds then go out as well when you transmit by voice, if they are played to the radio.");
+        }
+
+        private async Task<RadioSetupItem> ReadFilterAsync(CancellationToken ct)
+        {
+            const string title = "Filter width in the data mode";
+            const string why = "WSJT-X decodes everything in about 3000 Hz at once. A narrow filter hides most of the stations, and makes the sound quieter. The radio remembers a width for each mode.";
+            var mode = await _radio.GetModeAsync(_vfo, ct);
+            if (mode is not ("DATA-U" or "DATA-L"))
+                return new(DataFilter, title, why, null, null, "manual",
+                    $"The radio is in {(string.IsNullOrEmpty(mode) ? "another mode" : mode)}. Choose the data mode you use for FT8 (USB-D), then check again.");
+            int hz = await _radio.GetIfFilterWidthHzAsync(_vfo, ct);
+            return new(DataFilter, title, why, hz > 0 ? $"{hz} Hz" : null, $"{WantWidthHz} Hz",
+                hz <= 0 ? "unread" : hz >= EnoughWidthHz ? "ok" : "fix",
+                Caution: "This changes the filter the radio is using now (FIL1, FIL2 or FIL3), in this mode only.");
+        }
+
+        private async Task<RadioSetupItem> ReadNetworkAsync(CancellationToken ct)
+        {
+            var data = await _radio.ReadMenuItemAsync(Mk2NetworkControl, ct);
+            bool? on = data is { Length: 1 } && data[0] <= 1 ? data[0] == 1 : null;
+            return new(NetworkControl, "Network Control",
+                "Lets IWC connect to the radio through its network socket. Only needed if you want that.",
+                on is bool b ? b ? "ON" : "OFF" : null, "ON", on is null ? "unread" : on.Value ? "ok" : "optional",
+                Note: on == true ? "If it has only just been set, switch the radio off and on again: it doesn't work until you do. The network user ID and password can only be typed on the radio." : null,
+                Caution: "Afterwards you switch the radio off and on again, and type a network user ID and password on the radio: IWC can't set those. A radio with Network Control on can be reached by anyone on your network who has them.");
+        }
+    }
+}

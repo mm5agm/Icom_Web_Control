@@ -314,10 +314,18 @@ namespace Icom_Web_Control.Services
         public Task<int> GetCwPitchHzAsync(CancellationToken ct = default) => Task.FromResult(_cwPitchHz);
         public Task SetCwPitchHzAsync(int hz, CancellationToken ct = default) { _cwPitchHz = Math.Clamp(hz, 300, 900); return Task.CompletedTask; }
         public Task<double> GetCwBreakInDelayDotsAsync(CancellationToken ct = default) => Task.FromResult(_cwDelayDots);
-        // 1A 05 menu items the stub keeps: only the Dot/Dash Ratio items (1:1:3.0).
+        // 1A 05 menu items the stub keeps: the Dot/Dash Ratio items (1:1:3.0), and for
+        // the Radio setup check each radio's DATA OFF MOD and DATA MOD at their factory
+        // settings (MIC,USB and USB) and the IC-7300MK2's Network Control (OFF).
         // Anything else reads as no reply, as before.
         private readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte[]> _menu = new(
-            new[] { 221, 161, 224 }.ToDictionary(i => i, _ => new byte[] { 0x30 }));
+            new (int Item, byte Value)[]
+            {
+                (221, 0x30), (161, 0x30), (224, 0x30),
+                (84, 0x03), (85, 0x01), (108, 0x00),   // IC-7300MK2
+                (66, 0x04), (67, 0x03),                // IC-7300
+                (115, 0x04), (116, 0x03),              // IC-9700
+            }.ToDictionary(i => i.Item, i => new[] { i.Value }));
         public Task<byte[]?> ReadMenuItemAsync(int number, CancellationToken cancellationToken = default)
             => Task.FromResult(_menu.TryGetValue(number, out var v) ? (byte[]?)v.ToArray() : null);
         public Task<bool?> WriteMenuItemAsync(int number, byte[] data, CancellationToken cancellationToken = default)
