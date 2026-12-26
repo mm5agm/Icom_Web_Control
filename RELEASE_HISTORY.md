@@ -10,6 +10,15 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre21 (2026-12-26)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre20 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **You can choose how long a scan listens on each memory**: 1, 2, 3 or 5 seconds. Try a longer time if the scan of your memory list or a bank goes past signals, which may happen if the radio's squelch is slow to open. It is in the lists beside **Scan**, and under the **SCAN** key on the radio display. You can change it while a scan runs. It is 1 second unless you change it. (From an IC-7100 user's report.)
+- **◀ and ▶ on the radio display's spectrum.** Each press tunes down or up by one span. They are on the separate spectrum window too.
+
+**Tested** with IWC's simulated radio only. **Not tested yet** on a real radio.
+
 ### v1.7.2-pre20 (2026-12-25)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre19 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
