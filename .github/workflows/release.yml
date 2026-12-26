@@ -219,10 +219,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
 
-  # The Mac app, radio control only, unsigned. Built on every PR and checked by
-  # starting it. Published on every release, pre and full (Colin, 2026-12-01).
-  # macos-release-assets.yml adds the DMGs to a release made before that.
+  # The Mac app, radio control only, unsigned. The arm64 one is checked by starting
+  # it. Published on every release, pre and full (Colin, 2026-12-01).
+  # macos-release-assets.yml adds a DMG that a release is missing.
+  #
+  # Skipped on pull requests, as in Yaesu Web Control: GitHub is often short of Mac
+  # machines, and off-windows still builds and starts the app on one. If a change
+  # touches the DMG itself (scripts/macos), use "Run workflow" on its branch.
   build-macos:
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 40
     permissions:
