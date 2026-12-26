@@ -55,7 +55,7 @@
             Remote Audio is off. Turn it on in <a href="/Settings" target="_top">Settings</a>, on the Network tab, under Remote Audio. Then reload this page.
         </div>
         <div class="problem" id="raInsecure" hidden>
-            Browsers only allow the microphone on a secure page. Turn on HTTPS in Settings, on the Network tab, restart IWC, and open this page at its https:// address.
+            Browsers only allow this on a secure page. Turn on HTTPS in Settings, on the Network tab, restart IWC, and open this page at its https:// address.
         </div>
         <div class="problem" id="raProblem" role="alert" hidden></div>
         <div class="warning" id="raWarning" hidden></div>
@@ -64,7 +64,9 @@
             <button type="button" id="raStart">Start audio</button>
             <button type="button" id="raStop" disabled>Stop audio</button>
             <span id="raStatus" role="status">Not connected</span>
+            <label><input type="checkbox" id="raListenOnly"> Listen only (no microphone)</label>
         </div>
+        <p class="note" id="raListenNote" hidden>IWC doesn't transmit over the network yet, so this is for listening and needs no microphone.</p>
 
         <div class="row">
             <button type="button" id="raTx" aria-pressed="false" disabled>TX</button>

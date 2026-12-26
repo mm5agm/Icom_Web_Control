@@ -7,7 +7,7 @@
 **What doesn't work over the network yet:**
 
 - **Transmit.** IWC refuses to key the radio, even if the USB lead is in as well. That includes the TX button, TUNE, the voice keyer, the CW paddle, and WSJT-X or a logger through IWC.
-- **WSJT-X's sound.** WSJT-X listens to a sound device, so it still needs the radio's USB lead.
+- **WSJT-X's sound, unless you add a virtual audio cable.** WSJT-X listens to a sound device, and the radio's own one comes with the USB lead. Without the lead, see [WSJT-X and other programs](#wsjt-x-and-other-programs).
 
 **The radio's sound** comes over the network only with [Full network operation](#full-network-operation-no-usb-lead) switched on. With it off, Remote Audio, the CW and RTTY decoders and the recorder use the USB lead.
 
@@ -29,9 +29,9 @@ Leave the three port numbers as they are: 50001, 50002 and 50003.
 
 ## 2. Set up IWC
 
-![Settings → Radio Connection: Connect to the radio by, then the radio's network address with Find it on my network, the network user ID and password, the control port and Test network connection](../pictures/Settings_Radio_Network.png)
+![Settings → Network → Radio Connection: Connect to the radio by, then the radio's network address with Find it on my network, the network user ID and password, the control port and Test network connection](../pictures/Settings_Radio_Network.png)
 
-1. Open **Settings → Radio & CAT** on the computer that runs IWC.
+1. On the computer that runs IWC, open **Settings**, **Network** tab, **Radio Connection**.
 2. Leave **Connect to the radio by** on **Network if available, otherwise USB**, or choose **Network only**.
 3. Press **Find it on my network**. If your radio is found, its address is filled in. If not, type the address the radio shows in **SET → Network → IP Address**.
 4. Type the **Network user ID** and **Network password** you gave the radio.
@@ -40,7 +40,7 @@ Leave the three port numbers as they are: 50001, 50002 and 50003.
 
 ## Full network operation (no USB lead)
 
-*New in the next pre-release.* This switch is at the top of **Settings → Radio Connection**, for the IC-7300 MkII and IC-9700. It is **off** unless you turn it on, and with it off nothing changes.
+*New in the next pre-release.* This switch is at the top of **Settings → Network → Radio Connection**, for the IC-7300 MkII and IC-9700. It is **off** unless you turn it on, and with it off nothing changes.
 
 **With it on**, IWC does everything it can over the network and never uses USB:
 
@@ -53,14 +53,37 @@ It works on Windows, macOS and Linux, except that Remote Audio is Windows only. 
 
 - **IWC doesn't transmit over the network yet**, so your microphone isn't sent either.
 - The CW paddle needs the USB lead.
-- WSJT-X can't hear the radio, unless you play Remote Audio's sound into a virtual audio cable and choose that cable in WSJT-X.
+- WSJT-X needs a virtual audio cable to hear the radio: see [WSJT-X and other programs](#wsjt-x-and-other-programs).
 
 If the network fails, IWC says so and keeps trying. **It never changes to USB by itself.** If only the sound stops, you can still control the radio.
 
 Switch it off and save, and IWC goes back to what you had chosen under **Connect to the radio by**.
 
-!!! warning "New, and not yet tried on a real radio"
-    The sound has been tested only with a simulated radio on the same computer. Please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions) with yours.
+I ran it for over an hour on my IC-7300 MkII with the USB lead out, and no sound was lost. Please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions) with yours.
+
+## WSJT-X and other programs
+
+*New in the next pre-release.* Windows only.
+
+WSJT-X can only listen to a sound device, and with no USB lead there isn't one. A **virtual audio cable** is a small program that adds one: what IWC plays into one end, WSJT-X hears at the other.
+
+[VB-CABLE](https://vb-audio.com/Cable/) is one that works this way. It is donationware: free to use, and its author asks for a donation if you find it useful. It isn't part of IWC, so download it from its own site.
+
+1. Install VB-CABLE and restart the computer.
+2. In IWC, open **Settings**, **Network** tab, **Radio Connection**, and switch **Full network operation** on.
+3. Under **The radio's sound for WSJT-X and other programs**, set **Send it to** to **CABLE Input**, and press **Save Settings**. The line below the box says whether the sound is going.
+4. In WSJT-X, open **File → Settings → Audio** and set **Soundcard Input** to **CABLE Output**.
+
+If the level in WSJT-X is too high or low, change it with WSJT-X's own slider or the cable's volume in Windows.
+
+- **Receive only.** IWC doesn't transmit over the network yet, so leave **Enable Tx** off in WSJT-X.
+- **Only virtual cables are listed.** The radio's USB sound device is left out on purpose, because sound played into it could be transmitted.
+- VoiceMeeter and Virtual Audio Cable are listed too, if you have them.
+- Several programs can listen to **CABLE Output** at once.
+- If the computer's own sound goes quiet after you install the cable, Windows has made the cable its main output. Choose your speakers again in Windows under **Settings → System → Sound**.
+
+!!! warning "Not yet tried with a real radio"
+    So far I have tested it with a tone through VB-CABLE, and with a simulated radio.
 
 ## 3. Set the sweep speed
 
@@ -115,6 +138,7 @@ If the radio refuses the user ID or password, IWC says so and doesn't change to 
 | **The radio refused the network user ID or password** | Type both again, exactly as they are on the radio. |
 | It worked, then IWC or the computer stopped suddenly, and now it won't connect | The radio can hold on to the old connection for a minute or two. IWC keeps trying. |
 | It connects, but there is no sound with **Full network operation** on | **Settings**, the decoder or Remote Audio says why. Check that nothing on the computer or network blocks UDP port 50003, and that the radio's audio port is 50003. |
+| WSJT-X hears nothing with **Full network operation** on | Look at the line under **Send it to** in **Settings → Network → Radio Connection**. If the cable isn't listed, restart the computer. In WSJT-X the input is **CABLE Output**, not CABLE Input. |
 | Another program is connected | Close the other one, for example wfview or Icom's RS-BA1, and try again. |
 | The radio isn't found, but its address is right | Check that the computer isn't on a guest Wi-Fi network, which usually can't reach your other devices. |
 

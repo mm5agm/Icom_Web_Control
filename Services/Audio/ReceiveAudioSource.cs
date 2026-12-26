@@ -28,7 +28,7 @@ namespace Icom_Web_Control.Services.Audio
         public Task StartAsync(CancellationToken cancellationToken = default)
         {
             IsRunning = true;
-            CaptureError = "The radio's USB sound isn't available on this system yet. With an IC-7300 MkII or IC-9700, Full network operation in Settings → Radio & CAT brings it over the network.";
+            CaptureError = "The radio's USB sound isn't available on this system yet. With an IC-7300 MkII or IC-9700, Full network operation in Settings → Network → Radio Connection brings it over the network.";
             return Task.CompletedTask;
         }
 

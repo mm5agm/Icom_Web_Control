@@ -1319,6 +1319,7 @@ test('/radio: every window key opens its window and its x shuts it', async () =>
     try {
         const ids = await page.eval(`[...document.querySelectorAll('.rp-skey[data-group]')].map(b => b.dataset.group)`);
         expect(['cw', 'rtty', 'mem', 'dx', 'meters', 'rx'].every(id => ids.includes(id)), `window keys: ${ids.join(', ')}`);
+        expect(await visible(page, '.rp-skey[data-group="audio"] .rp-skey-icon svg'), 'no headphones on the AUDIO key');
         for (const id of ids) {
             await page.eval(`document.querySelector('.rp-skey[data-group="${id}"]').click()`);
             expect(await winShown(page, id), `${id} window did not open`);
@@ -2004,6 +2005,87 @@ test('Saving during a settings search shows every section again', async () => {
     } finally {
         await page.close();
     }
+});
+
+// The radio's network details. Nothing is saved.
+test('Settings: the network details are on the Network tab, and full network operation offers the sound for WSJT-X', async () => {
+    const page = await open('/Settings#network-host', { before: `__rwcTest.getOverrides['/api/audio/programs'] = { device: 'CABLE Input (VB-Audio Virtual C', playing: true, problem: null, gaps: 0 };` });
+    const shown = id => visible(page, '#' + id);
+    const set = (id, prop, value) => page.eval(`(e => { e.${prop} = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })); })(document.getElementById('${id}'))`);
+    try {
+        expect((await sectionState(page, 'radio-connection')).startsWith('true'), 'the deep link did not open Radio Connection');
+        expect(await page.eval(`['Settings_NetworkHost','NetworkUserInput','NetworkPasswordInput','Settings_NetworkControlPort','Settings_ConnectionMode','Settings_FullNetwork'].every(i => document.getElementById(i).closest('details').id === 'radio-connection')`), 'a network setting is outside Radio Connection');
+        expect(await page.eval(`document.getElementById('radio-connection').dataset.tab`) === 'network', 'Radio Connection is not on the Network tab');
+
+        await set('Settings_RadioModel', 'value', 'IC-7300MK2');
+        await set('Settings_FullNetwork', 'checked', false);
+        await set('Settings_ConnectionMode', 'value', 'Auto');
+        expect(await shown('connectionModeGroup') && await shown('radioNetworkGroup') && !(await shown('programSoundGroup')), 'wrong groups with full network operation off');
+
+        await set('Settings_FullNetwork', 'checked', true);
+        expect(!(await shown('connectionModeGroup')) && await shown('radioNetworkGroup') && await shown('programSoundGroup'), 'wrong groups with full network operation on');
+        expect((await text(page, '#radioLinkNow')).includes('network only'), 'the Radio & CAT tab does not say network only');
+        await page.waitFor(`document.getElementById('programSoundNow').textContent.includes('CABLE Input')`, { what: 'the line that says where the sound is going' });
+        const offered = await page.eval(`[...document.querySelectorAll('#Settings_ProgramSoundDevice option')].map(o => o.value)`);
+        expect(offered[0] === '' && !offered.some(o => /usb audio|codec|icom/i.test(o)), `a device that is not a cable is offered: ${offered.join(', ')}`);
+
+        await set('Settings_RadioModel', 'value', 'IC-7300');
+        expect(!(await shown('fullNetworkGroup')) && !(await shown('programSoundGroup')), 'offered for a radio with no network socket');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+// Remote Audio without a microphone. The sound server is a fake inside the page, and
+// asking for the microphone is counted and refused. TX is only looked at, never pressed.
+const listenPage = (fullNetwork, ticked) => open('/remote-audio', { settleMs: 1200, before: `
+    localStorage.setItem('iwc.remoteAudio.listenOnly', '${ticked ? '1' : ''}');
+    __rwcTest.getOverrides['/api/audio/status'] = { enabled: true, streaming: false, receiveDevice: 'x', transmitDevice: ${fullNetwork ? 'null' : `'Speakers (USB Audio CODEC)'`}, fullNetwork: ${fullNetwork}, rxGain: 1, txGain: 1 };
+    window.__mic = 0;
+    navigator.mediaDevices.getUserMedia = async () => { window.__mic++; throw new DOMException('no', 'NotAllowedError'); };
+    const Real = window.WebSocket;
+    window.WebSocket = class extends EventTarget {
+        static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+        constructor(url, ...rest) {
+            if (!String(url).includes('audio')) return new Real(url, ...rest);
+            super(); this.readyState = 0;
+            setTimeout(() => { this.readyState = 1; this.onopen?.({}); this.dispatchEvent(new Event('open')); }, 20);
+        }
+        send(data) {
+            const m = new Uint8Array(data); if (m[4] !== 0x10) return;
+            const o = JSON.parse(new TextDecoder().decode(m.slice(9)));
+            if (o.cmd !== 'hello') return;
+            window.__hello = o;
+            const p = new TextEncoder().encode(JSON.stringify({ cmd: 'ready', codec: 'pcm16', sampleRate: 48000 }));
+            const b = new ArrayBuffer(9 + p.length), v = new DataView(b);
+            v.setUint32(0, 5 + p.length); v.setUint8(4, 0x10); new Uint8Array(b, 9).set(p);
+            setTimeout(() => this.onmessage?.({ data: b }), 20);
+        }
+        close() { this.readyState = 3; this.onclose?.({}); }
+    };` });
+for (const fullNetwork of [false, true]) {
+    test(`Remote Audio listens without a microphone${fullNetwork ? ', and full network operation ticks it by itself' : ''}`, async () => {
+        const page = await listenPage(fullNetwork, !fullNetwork);
+        const is = (id, prop) => page.eval(`document.getElementById('${id}').${prop}`);
+        try {
+            expect(await is('raListenOnly', 'checked'), 'Listen only is not ticked');
+            expect(await is('raListenOnly', 'disabled') === fullNetwork, 'Listen only can be changed when it should not be, or the other way round');
+            await page.eval(`document.getElementById('raStart').click()`);
+            await page.waitFor(`document.getElementById('raStatus').textContent === 'Connected'`, { what: 'the sound to connect' });
+            expect(await page.eval('__hello.listenOnly') === true, 'IWC was not told it is listening only');
+            expect(await page.eval('__mic') === 0, 'the browser was asked for the microphone');
+            expect(await is('raTx', 'disabled') && await is('raMicMute', 'disabled') && !(await is('raRxMute', 'disabled')), 'the wrong keys are on');
+            expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+        } finally { await page.close(); }
+    });
+}
+test('Remote Audio still asks for the microphone when Listen only is not ticked', async () => {
+    const page = await listenPage(false, false);
+    try {
+        await page.eval(`document.getElementById('raStart').click()`);
+        await page.waitFor(`!document.getElementById('raProblem').hidden`, { what: 'the message that the microphone was refused' });
+        expect(await page.eval('__mic') === 1 && !(await page.eval('__hello.listenOnly')), 'it did not ask for the microphone');
+        expect((await text(page, '#raProblem')).includes('Listen only'), 'the message does not mention Listen only');
+    } finally { await page.close(); }
 });
 
 // The unsaved-changes bar. Nothing is posted: the setting is changed back.

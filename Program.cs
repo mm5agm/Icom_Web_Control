@@ -694,6 +694,14 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IRemoteAudioOutput
 #else
 builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IRemoteAudioOutput, Icom_Web_Control.Services.Audio.UnavailableRemoteAudioOutput>();
 #endif
+// The radio's network sound into a virtual cable, for WSJT-X and other programs.
+#if WINDOWS
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IProgramSoundOutput, Icom_Web_Control.Services.Voice.NAudioProgramSoundOutput>();
+#else
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IProgramSoundOutput, Icom_Web_Control.Services.Audio.UnavailableProgramSoundOutput>();
+#endif
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.ProgramSoundService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.Audio.ProgramSoundService>());
 builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.RemoteAudioService>(sp =>
     ActivatorUtilities.CreateInstance<Icom_Web_Control.Services.Audio.RemoteAudioService>(sp));
 
