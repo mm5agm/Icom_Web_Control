@@ -75,7 +75,7 @@ On the **Network** tab, under **Radio Connection**. *Before the next pre-release
 | Setting | Radios | What it's for |
 |---|---|---|
 | **DATA MOD** | IC-7300, IC-7300 MkII, IC-9700 | Where the transmit sound comes from in the data modes. WSJT-X needs **USB** |
-| **Filter width in the data mode** | All | WSJT-X needs a wide filter, because it decodes everything in about 3000 Hz at once. Under 2400 Hz, IWC offers 3000 Hz. The radio keeps a width for each mode, and IWC can only see the width of the mode it is in. In any other mode, **Set it for me** changes the radio to USB-D for a moment, opens the filter if it is too narrow, and changes back |
+| **Filter width in the data mode** | All | WSJT-X needs a wide filter, because it decodes everything in about 3000 Hz at once. Under 2400 Hz needs changing. Pick the width from the list, 2400 to 3600 Hz: it starts on the widest, and you can change it when it's already OK too. The radio keeps a width for each mode, and IWC can only see the width of the mode it is in. In any other mode, **Set it for me** changes the radio to USB-D for a moment, sets the filter, and changes back |
 | **DATA OFF MOD** | IC-7300, IC-7300 MkII, IC-9700 | Optional. The Voice Keyer and Remote Audio need USB in it. IWC sets **MIC,USB**, so the microphone still works |
 | **Network Control** | IC-7300 MkII | Optional, for connecting by network. Afterwards, switch the radio off and on again, and type a network user ID and password on the radio: IWC can't set those |
 
