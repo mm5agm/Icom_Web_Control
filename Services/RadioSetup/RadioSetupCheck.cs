@@ -5,7 +5,7 @@ namespace Icom_Web_Control.Services.RadioSetup
     /// <summary>
     /// One line of the Radio setup check, as the page shows it.
     /// State: ok, fix (wrong for WSJT-X), optional (only some people need it),
-    /// manual (can't be checked now; Note says why) or unread (no answer).
+    /// manual (can't be read just now; Note says why) or unread (no answer).
     /// Want is what "Set it for me" would set.
     /// </summary>
     public sealed record RadioSetupItem(string Id, string Title, string Why, string? Now, string? Want,
@@ -104,6 +104,7 @@ namespace Icom_Web_Control.Services.RadioSetup
 
             var before = await ReadAsync(id, ct);
             if (before.State == "ok") return new(before, null);
+            if (id == DataFilter && before.State == "manual") return await SetFilterFromAnotherModeAsync(before, ct);
             if (before.State is not ("fix" or "optional"))
                 return new(before, before.Note ?? "The radio didn't answer, so nothing was sent.");
 
@@ -125,13 +126,16 @@ namespace Icom_Web_Control.Services.RadioSetup
             }
 
             var after = await ReadAsync(id, ct);
-            return new(after, after.State switch
-            {
-                "ok" => null,
-                "unread" => "It was sent, but the radio didn't answer when IWC read it back.",
-                _ => $"The radio still has {after.Now}.",
-            });
+            return new(after, Problem(after));
         }
+
+        /// <summary>What to say about an item read back after it was sent. Null when it is right.</summary>
+        private static string? Problem(RadioSetupItem after) => after.State switch
+        {
+            "ok" => null,
+            "unread" => "It was sent, but the radio didn't answer when IWC read it back.",
+            _ => $"The radio still has {after.Now}.",
+        };
 
         private int Choice(string name) => _profile!.ModInput!.Choices.ToList().IndexOf(name);
 
@@ -154,16 +158,82 @@ namespace Icom_Web_Control.Services.RadioSetup
 
         private async Task<RadioSetupItem> ReadFilterAsync(CancellationToken ct)
         {
-            const string title = "Filter width in the data mode";
-            const string why = "WSJT-X decodes everything in about 3000 Hz at once. A narrow filter hides most of the stations, and makes the sound quieter. The radio remembers a width for each mode.";
             var mode = await _radio.GetModeAsync(_vfo, ct);
-            if (mode is not ("DATA-U" or "DATA-L"))
-                return new(DataFilter, title, why, null, null, "manual",
-                    $"The radio is in {(string.IsNullOrEmpty(mode) ? "another mode" : mode)}. Choose the data mode you use for FT8 (USB-D), then check again.");
+            if (mode is "DATA-U" or "DATA-L") return await ReadFilterHereAsync(ct);
+            return new(DataFilter, FilterTitle, FilterWhy, null, $"{WantWidthHz} Hz", "manual",
+                $"The radio is in {(string.IsNullOrEmpty(mode) ? "another mode" : mode)}, so IWC can't see the USB-D filter yet. Set it for me changes the radio to USB-D for a moment, opens the filter if it is too narrow, and changes back. Nothing is transmitted.");
+        }
+
+        private const string FilterTitle = "Filter width in the data mode";
+        private const string FilterWhy = "WSJT-X decodes everything in about 3000 Hz at once. A narrow filter hides most of the stations, and makes the sound quieter. The radio remembers a width for each mode.";
+
+        /// <summary>The filter, with the radio in a data mode now.</summary>
+        private async Task<RadioSetupItem> ReadFilterHereAsync(CancellationToken ct)
+        {
             int hz = await _radio.GetIfFilterWidthHzAsync(_vfo, ct);
-            return new(DataFilter, title, why, hz > 0 ? $"{hz} Hz" : null, $"{WantWidthHz} Hz",
+            return new(DataFilter, FilterTitle, FilterWhy, hz > 0 ? $"{hz} Hz" : null, $"{WantWidthHz} Hz",
                 hz <= 0 ? "unread" : hz >= EnoughWidthHz ? "ok" : "fix",
                 Caution: "This changes the filter the radio is using now (FIL1, FIL2 or FIL3), in this mode only.");
+        }
+
+        // ── The filter, when the radio is in another mode ────────────────────
+
+        private const string DataMode = "DATA-U";
+        private const int Attempts = 3;
+
+        /// <summary>
+        /// The radio keeps a width for each mode, and answers only for the mode
+        /// it is in. So: USB-D, look, open the filter if it is narrow, and back
+        /// to the operator's mode whatever happened in between. Once the mode
+        /// is changed the page closing doesn't stop it, or the radio would be
+        /// left in USB-D. SetModeAsync keeps FIL1, FIL2 or FIL3 as it is.
+        /// </summary>
+        private async Task<RadioSetupResult> SetFilterFromAnotherModeAsync(RadioSetupItem before, CancellationToken ct)
+        {
+            var was = await _radio.GetModeAsync(_vfo, ct);
+            int fil = await _radio.GetSelectedFilterAsync(_vfo, ct);
+            if (string.IsNullOrEmpty(was) || fil < 1)
+                return new(before, "The radio didn't say which mode and filter it is using, so nothing was sent.");
+
+            RadioSetupItem item = before;
+            string? error;
+            bool back = false;
+            try
+            {
+                if (!await ChangeModeAsync(DataMode))
+                    error = "The radio didn't change to USB-D.";
+                else
+                {
+                    item = await ReadFilterHereAsync(CancellationToken.None);
+                    if (item.State == "fix")
+                    {
+                        await _radio.SetIfFilterWidthHzAsync(_vfo, WantWidthHz, CancellationToken.None);
+                        item = await ReadFilterHereAsync(CancellationToken.None);
+                        error = Problem(item);
+                    }
+                    else error = item.State == "ok" ? null : "The radio didn't answer, so the filter was left as it was.";
+                }
+            }
+            finally
+            {
+                for (int i = 0; i < Attempts && !back; i++) back = await ChangeModeAsync(was);
+                if (back && await _radio.GetSelectedFilterAsync(_vfo, CancellationToken.None) != fil)
+                    await _radio.SetSelectedFilterAsync(_vfo, fil, CancellationToken.None);
+                await _radio.GetIfFilterWidthHzAsync(_vfo, CancellationToken.None);   // so the pages show this mode's width
+            }
+
+            if (!back) error = $"{error} The radio didn't go back to {was}: choose {was} again.".TrimStart();
+            // Read in USB-D, so it says so: the radio is in another mode now.
+            if (item.Now is not null)
+                item = item with { Now = $"{item.Now} in USB-D (FIL{fil})", Note = back ? $"The radio is back in {was}." : null };
+            return new(item.State == "ok" ? item : item with { State = "manual", Want = before.Want }, error);
+        }
+
+        /// <summary>Sets the mode and reads it back.</summary>
+        private async Task<bool> ChangeModeAsync(string mode)
+        {
+            await _radio.SetModeAsync(_vfo, mode, CancellationToken.None);
+            return await _radio.GetModeAsync(_vfo, CancellationToken.None) == mode;
         }
 
         private async Task<RadioSetupItem> ReadNetworkAsync(CancellationToken ct)
