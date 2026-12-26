@@ -249,7 +249,7 @@ namespace Icom_Web_Control.Pages
                 // have nothing to do with the radio connection.
                 var oldSerialPort = current.SerialPort;
                 var oldBaudRate   = current.BaudRate;
-                var oldNetwork    = (current.ConnectionMode, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
+                var oldNetwork    = (current.ConnectionMode, current.FullNetwork, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
 
                 current.RadioModel        = Settings.RadioModel;
                 // HttpPort is bound from a number input; clamp to a sane range.
@@ -266,6 +266,7 @@ namespace Icom_Web_Control.Pages
                 current.SerialPort        = Settings.SerialPort;
                 current.BaudRate          = Settings.BaudRate;
                 current.ConnectionMode    = network.Mode;
+                current.FullNetwork       = network.Full;
                 current.NetworkHost       = network.Host;
                 current.NetworkControlPort = network.Port;
                 // The login is kept in its own file, never in settings.
@@ -391,7 +392,7 @@ namespace Icom_Web_Control.Pages
                        !string.Equals(oldRadioModel, current.RadioModel, StringComparison.Ordinal)
                     || !string.Equals(oldSerialPort, current.SerialPort, StringComparison.OrdinalIgnoreCase)
                     || oldBaudRate != current.BaudRate
-                    || oldNetwork != (current.ConnectionMode, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
+                    || oldNetwork != (current.ConnectionMode, current.FullNetwork, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
 
                 if (catConnectionChanged)
                 {
@@ -581,7 +582,7 @@ namespace Icom_Web_Control.Pages
         }
 
         /// <summary>Windows: COM ports. Mac, Linux and Pi: serial device nodes under /dev.</summary>
-        internal sealed record NetworkFields(string Mode, string Host, int Port, RadioNetworkLoginStore.Login? NewLogin, bool Ready, string? Problem, string Note = "");
+        internal sealed record NetworkFields(string Mode, string Host, int Port, RadioNetworkLoginStore.Login? NewLogin, bool Ready, string? Problem, string Note = "", bool Full = false);
 
         /// <summary>
         /// Checks the network fields before anything is saved. With USB only they are
@@ -591,15 +592,19 @@ namespace Icom_Web_Control.Pages
             ApplicationSettings typed, string? user, string? password, bool clear)
         {
             var mode = ConnectionModes.Clean(typed.ConnectionMode);
-            if (mode == ConnectionModes.Serial)
+            // The mode under it is kept as it was, for when it is switched off again.
+            bool full = typed.FullNetwork && RadioProfile.ForModel(typed.RadioModel) is { HasNetwork: true };
+            bool needed = full || mode == ConnectionModes.Network;
+            var useUsb = full ? "switch Full network operation off" : "choose USB";
+            if (mode == ConnectionModes.Serial && !full)
                 return new(mode, saved.NetworkHost ?? "", saved.NetworkControlPort, null, false, null);
 
             var host = (typed.NetworkHost ?? "").Trim();
             int port = typed.NetworkControlPort is >= 1 and <= 65533 ? typed.NetworkControlPort : LanLink.DefaultControlPort;
-            NetworkFields Wrong(string problem) => new(mode, host, port, null, false, problem);
+            NetworkFields Wrong(string problem) => new(mode, host, port, null, false, problem, "", full);
 
             if (host.Length == 0)
-                return mode == ConnectionModes.Network
+                return needed
                     ? Wrong("Enter the radio's network address, or press Find it on my network.")
                     : new(mode, host, port, null, false, null);
             // Said only when the network is asked for: Auto on another radio is just USB.
@@ -609,16 +614,16 @@ namespace Icom_Web_Control.Pages
 
             bool typedLogin = !string.IsNullOrWhiteSpace(user) || !string.IsNullOrEmpty(password);
             if (clear && !typedLogin)
-                return mode == ConnectionModes.Network
-                    ? Wrong("Network only needs the radio's user ID and password. Choose USB before clearing them.")
+                return needed
+                    ? Wrong($"This connection needs the radio's user ID and password. To clear them, first {useUsb}.")
                     : new(mode, host, port, null, false, null, " IWC will use USB, because it has no user ID and password for the network.");
 
             var (login, problem) = store.Resolve(host, user, password);
             if (problem != null)
-                return mode == ConnectionModes.Network || typedLogin
+                return needed || typedLogin
                     ? Wrong(problem)
                     : new(mode, host, port, null, false, null, " IWC will use USB until you enter the radio's network user ID and password for this address.");
-            return new(mode, host, port, typedLogin ? login : null, true, null);
+            return new(mode, host, port, typedLogin ? login : null, true, null, "", full);
         }
 
         internal static bool IsValidSerialPort(string? port, bool? windows = null)

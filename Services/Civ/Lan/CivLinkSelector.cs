@@ -44,9 +44,9 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
     private Wanted? _wanted;
     private bool _saidUsb;
 
-    private sealed record Wanted(string Mode, string Host, int Port, int Login)
+    private sealed record Wanted(string Mode, string Host, int Port, int Login, bool Audio)
     {
-        public static readonly Wanted Usb = new(ConnectionModes.Serial, "", 0, 0);
+        public static readonly Wanted Usb = new(ConnectionModes.Serial, "", 0, 0, false);
     }
 
     public CivLinkSelector(ISettingsService settings, RadioNetworkLoginStore login, ILoggerFactory loggers)
@@ -66,6 +66,15 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
     public event EventHandler<CivFrame>? UnsolicitedFrame;
     private void Forward(object? sender, CivFrame frame) => UnsolicitedFrame?.Invoke(this, frame);
 
+    /// <summary>The radio's receive audio over the network, with full network operation on.</summary>
+    public event Action<ReadOnlyMemory<byte>>? AudioReceived;
+    private void ForwardAudio(ReadOnlyMemory<byte> pcm) => AudioReceived?.Invoke(pcm);
+    /// <summary>Settings now ask for another link than before. Raised with nothing locked against it.</summary>
+    public event Action? LinkChanged;
+
+    /// <summary>Why there is no sound over the network, or null while it is coming.</summary>
+    public string? AudioProblem => _missing ?? (_lan is { } lan ? lan.AudioProblem : "IWC isn't connected to the radio over the network yet.");
+
     public bool IsOpen => _current.IsOpen;
     public string? PortName => _current.PortName;
     public string RecentReceivedHex() => _current.RecentReceivedHex();
@@ -78,15 +87,17 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
 
     public async Task ChooseLinkAsync()
     {
+        bool changed = false;
         await _choosing.WaitAsync();
         try
         {
             var s = await _settings.GetSettingsAsync();
-            var mode = ConnectionModes.Clean(s.ConnectionMode);
+            // Full network operation never uses USB, whatever is chosen under it.
+            var mode = s.FullNetwork ? ConnectionModes.Network : ConnectionModes.Clean(s.ConnectionMode);
             var host = (s.NetworkHost ?? "").Trim();
             // Auto with nothing filled in is USB, so nothing changes for anyone who only uses USB.
             var want = mode == ConnectionModes.Serial || mode == ConnectionModes.Auto && _login.For(host) is null
-                ? Wanted.Usb : new Wanted(mode, host, s.NetworkControlPort, _login.Version);
+                ? Wanted.Usb : new Wanted(mode, host, s.NetworkControlPort, _login.Version, s.FullNetwork);
 
             if (want != _wanted)
             {
@@ -95,8 +106,9 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
                 _saidUsb = false;
                 _missing = null;
                 _current = _usb;
-                if (_lan != null) { _lan.UnsolicitedFrame -= Forward; _lan.Dispose(); _lan = null; }
+                if (_lan != null) { _lan.UnsolicitedFrame -= Forward; _lan.AudioReceived -= ForwardAudio; _lan.Dispose(); _lan = null; }
                 _wanted = want;
+                changed = true;
                 if (want != Wanted.Usb)
                 {
                     if (host.Length == 0)
@@ -105,8 +117,9 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
                         _missing = "IWC is set to reach the radio over the network, but has no user ID and password for it. Enter them in Settings → Radio & CAT, or choose USB there.";
                     else
                     {
-                        _lan = Lan(new LanLink { Host = host, User = login.User, Password = login.Password, ControlPort = want.Port });
+                        _lan = Lan(new LanLink { Host = host, User = login.User, Password = login.Password, ControlPort = want.Port, ReceiveAudio = want.Audio });
                         _lan.UnsolicitedFrame += Forward;
+                        _lan.AudioReceived += ForwardAudio;
                         _current = _lan;
                     }
                 }
@@ -129,7 +142,11 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
                 _saidUsb = true;
             }
         }
-        finally { _choosing.Release(); }
+        finally
+        {
+            _choosing.Release();
+            if (changed) LinkChanged?.Invoke();
+        }
     }
 
     private CivNetworkBusService Lan(LanLink link) => new(link, _loggers.CreateLogger<CivNetworkBusService>());

@@ -20,6 +20,11 @@
         public string ConnectionMode { get; set; } = "Auto";
         public string NetworkHost { get; set; } = "";
         public int NetworkControlPort { get; set; } = 50001;
+
+        // Full network operation: control, scope and receive audio over the network,
+        // and USB never used, whatever ConnectionMode says. ConnectionMode is kept, so
+        // switching this off puts back what was there before.
+        public bool FullNetwork { get; set; } = false;
         public string WebAddress { get; set; } = "0.0.0.0"; // Bind to all interfaces
 
         /// <summary>

@@ -182,7 +182,7 @@
                         <dd class="col-sm-8" id="liveRadioLink">@Model.LiveLink</dd>
                         <dt class="col-sm-4">Serial Port:</dt>
                         <dd class="col-sm-8">
-                            @if (Model.Settings.ConnectionMode == "Network")
+                            @if (Model.Settings.FullNetwork || Model.Settings.ConnectionMode == "Network")
                             {
                                 <span>not used: network only</span>
                             }
@@ -2144,6 +2144,23 @@
                                 Windows creates no COM port at all.
                             </div>
                         </div>
+                        <div class="mb-3" id="fullNetworkGroup">
+                            <div class="form-check form-switch">
+                                <input asp-for="Settings.FullNetwork" class="form-check-input" type="checkbox" role="switch" aria-describedby="fullNetworkHelp" />
+                                <label asp-for="Settings.FullNetwork" class="form-check-label">Full network operation (no USB lead)</label>
+                            </div>
+                            <div class="form-text" id="fullNetworkHelp">
+                                Off: IWC connects as chosen below. On: control, the band scope and the radio&rsquo;s
+                                <strong>receive sound</strong> all come over the network, for the CW and RTTY decoders, the recorder and
+                                Remote Audio. USB is never used, even if the network fails.
+                            </div>
+                            <div class="alert alert-warning py-2 px-3 mt-2 mb-0" id="fullNetworkLimits" hidden>
+                                <strong>IWC doesn&rsquo;t transmit over the network yet</strong>, so this is for listening.
+                                The CW paddle, and FSK keying from another program, need the USB lead. WSJT-X can&rsquo;t hear the radio this way unless you
+                                send it Remote Audio&rsquo;s sound through a virtual audio cable.
+                                New, and not yet tried by other users: please say how it goes.
+                            </div>
+                        </div>
                         <div class="mb-3" id="connectionModeGroup">
                             <label asp-for="Settings.ConnectionMode" class="form-label">Connect to the radio by</label>
                             <select asp-for="Settings.ConnectionMode" class="form-select w-auto" style="max-width: 100%;">
@@ -2157,8 +2174,9 @@
                             <h6>The radio on your network</h6>
                             <p class="form-text mt-0">
                                 For the IC-7300 MkII and IC-9700. Everything on the receive side works, and the band scope is
-                                much faster than over USB. <strong>Transmit and the radio&rsquo;s audio don&rsquo;t work over the
-                                network yet</strong>: to transmit from IWC, or to use WSJT-X, choose USB only.
+                                much faster than over USB. <strong>IWC doesn&rsquo;t transmit over the network yet</strong>: to transmit
+                                from IWC, or to use WSJT-X, switch Full network operation off and choose USB only. The radio&rsquo;s sound comes over the network only with
+                                Full network operation on.
                                 Tried on an IC-7300 MkII; not yet on an IC-9700.
                             </p>
                             <p class="form-text">
@@ -2214,7 +2232,7 @@
                             <div class="mb-3">
                                 <label asp-for="Settings.NetworkControlPort" class="form-label">Control port</label>
                                 <input asp-for="Settings.NetworkControlPort" class="form-control" style="max-width: 8rem;" type="number" min="1" max="65533" />
-                                <div class="form-text">50001 unless you have changed it on the radio. IWC uses the next one up for CI-V.</div>
+                                <div class="form-text">50001 unless you have changed it on the radio. IWC uses the next one up for CI-V, and the one after that for sound.</div>
                             </div>
                             <button type="button" class="btn btn-outline-primary btn-sm" id="networkTestBtn">Test network connection</button>
                             <div id="networkTestResult" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
@@ -2223,16 +2241,21 @@
                             // The network fields: shown only when they are used, Find and Test.
                             (function () {
                                 const $ = id => document.getElementById(id);
-                                const mode = $('Settings_ConnectionMode'), model = $('Settings_RadioModel');
+                                const mode = $('Settings_ConnectionMode'), model = $('Settings_RadioModel'), full = $('Settings_FullNetwork');
                                 const hasNetwork = m => m === 'IC-7300MK2' || m === 'IC-9700';
 
                                 function refresh() {
                                     const can = hasNetwork(model.value);
-                                    $('radioNetworkGroup').hidden = mode.value === 'Serial' || (!can && mode.value !== 'Network');
+                                    const fullOn = can && full.checked;
+                                    $('fullNetworkGroup').hidden = !can;
+                                    $('fullNetworkLimits').hidden = !fullOn;
+                                    $('connectionModeGroup').hidden = fullOn;
+                                    $('radioNetworkGroup').hidden = !fullOn && (mode.value === 'Serial' || (!can && mode.value !== 'Network'));
                                     $('noNetworkSocket').hidden = can;
-                                    $('usbConnectionGroup').hidden = mode.value === 'Network';
+                                    $('usbConnectionGroup').hidden = fullOn || mode.value === 'Network';
                                 }
                                 mode.addEventListener('change', refresh);
+                                full.addEventListener('change', refresh);
                                 model.addEventListener('change', refresh);
                                 document.addEventListener('DOMContentLoaded', refresh);
 
@@ -3391,6 +3414,9 @@
                             <option value="@name" selected="@(string.Equals(Model.Settings.CwAudioDeviceName, name, StringComparison.OrdinalIgnoreCase))">@name</option>
                         }
                     </select>
+                    <div class="form-text">
+                        Not used while <em>Full network operation</em> (Radio &amp; CAT) is on: the sound comes over the network.
+                    </div>
                     <div class="form-text">
                         <strong>Pick the entry Windows calls "Microphone (&hellip; USB Audio
                         Device)", not "Line (&hellip; USB AUDIO CODEC)".</strong> The IC-7300's

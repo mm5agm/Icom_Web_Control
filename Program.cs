@@ -718,6 +718,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.S
 // used to be would be per-request, which is the same bug as keeping it in the
 // browser tab. Nothing here starts until the operator presses Start - the
 // device is not opened at boot.
+builder.Services.AddSingleton<UsbReceiveAudioSource>();
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.NetworkReceiveAudioSource>();
 builder.Services.AddSingleton<ReceiveAudioSource>();
 // One WinMM capture device, two features that want it. The hold is what
 // lets the CW reader and the RTTY tuner run at the same time - and, more

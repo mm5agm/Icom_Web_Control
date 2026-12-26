@@ -73,7 +73,7 @@ namespace Icom_Web_Control.Controllers
             {
                 firstRun = _settings.IsFirstRun,
                 radioModel = SetupWizardOptions.IsModel(s.RadioModel) ? s.RadioModel : "",
-                serialPort = s.ConnectionMode == ConnectionModes.Network ? NetworkPort : s.SerialPort ?? "",
+                serialPort = s.FullNetwork || s.ConnectionMode == ConnectionModes.Network ? NetworkPort : s.SerialPort ?? "",
                 baudRate = s.BaudRate,
                 bandPlan = SetupWizardOptions.IsBandPlan(bandPlan) ? bandPlan : "",
                 swrStopEnabled = s.SwrStopEnabled,
@@ -104,16 +104,19 @@ namespace Icom_Web_Control.Controllers
                 return BadRequest(new { error = $"The {request.RadioModel} has no network socket. Choose its serial port." });
             // A serial port chosen here after Network only means USB from now on.
             var mode = network ? ConnectionModes.Network
-                : current.ConnectionMode == ConnectionModes.Network ? ConnectionModes.Serial : current.ConnectionMode;
+                : current.FullNetwork || current.ConnectionMode == ConnectionModes.Network ? ConnectionModes.Serial : current.ConnectionMode;
             if (network) port = current.SerialPort ?? "";
+            bool fullNetwork = network && current.FullNetwork;
             bool changed = modelChanged
                 || current.ConnectionMode != mode
+                || current.FullNetwork != fullNetwork
                 || !string.Equals(current.SerialPort, port, StringComparison.OrdinalIgnoreCase)
                 || current.BaudRate != request.BaudRate;
 
             current.RadioModel = request.RadioModel!;
             current.SerialPort = port;
             current.ConnectionMode = mode;
+            current.FullNetwork = fullNetwork;
             current.BaudRate = request.BaudRate;
             await _settings.SaveSettingsAsync(current);
             _logger.LogInformation("Setup wizard saved RadioModel={Model}, SerialPort={Port}, BaudRate={Baud}",

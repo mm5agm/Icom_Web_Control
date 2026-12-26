@@ -54,6 +54,9 @@ namespace Icom_Web_Control.Services.Audio
             _appStopping = appStopping;
         }
 
+        internal const string NoNetworkMicrophone =
+            "You can listen, but your microphone can't reach the radio: IWC doesn't transmit over the network yet, and Full network operation is on.";
+
         public bool Streaming => Volatile.Read(ref _busy) != 0;
 
         /// <summary>
@@ -187,8 +190,8 @@ namespace Icom_Web_Control.Services.Audio
                 }
 
                 // No device for the microphone isn't fatal: listening still works.
-                var device = await owner._outputDevice();
-                var micProblem = device is null
+                var device = s.FullNetwork ? null : await owner._outputDevice();
+                var micProblem = s.FullNetwork ? NoNetworkMicrophone : device is null
                     ? "IWC can't find the radio's USB sound device, so your microphone can't reach the radio. Choose it on the Voice Keyer page, under Setup."
                     : owner._output.Open(device);
                 owner._logger.LogInformation("Remote audio started ({Codec}; microphone to {Device})", codec, micProblem is null ? device : "nothing");

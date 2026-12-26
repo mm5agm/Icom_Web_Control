@@ -157,6 +157,65 @@ public sealed class RadioNetworkSettingsTests : IDisposable
         Assert.Equal(1, _radio.Logouts);
     }
 
+    // ── Full network operation ─────────────────────────────────────────
+
+    [Theory]
+    [InlineData("Serial")]
+    [InlineData("Auto")]
+    [InlineData("Network")]
+    public async Task FullNetworkUsesOnlyTheNetworkWhateverIsChosenUnderIt(string mode)
+    {
+        Assert.False(new ApplicationSettings().FullNetwork);
+        Use(mode);
+        _settings.Settings.FullNetwork = true;
+        _radio.Gone = true;
+        Assert.False(await Connect());
+        _radio.Gone = false;
+        Assert.True(await Connect());
+        Assert.Equal(Home, _link.NetworkAddress);
+        Assert.Equal(1, _radio.AskedReceiveAudio);
+        Assert.Equal(0, _radio.AskedTransmitAudio);
+        Assert.Equal(0, _usb.Opens);
+    }
+
+    [Fact]
+    public async Task SwitchingFullNetworkOffGoesBackToWhatWasThere()
+    {
+        Use("Serial");
+        int changes = 0;
+        _link.LinkChanged += () => changes++;
+        _settings.Settings.FullNetwork = true;
+        Assert.True(await Connect());
+        Assert.True(await Connect());
+        Assert.Equal(1, changes);
+        _settings.Settings.FullNetwork = false;
+        Assert.True(await Connect());
+        Assert.Equal(2, changes);
+        Assert.Null(_link.NetworkAddress);
+        Assert.Equal(1, _usb.Opens);
+    }
+
+    [Fact]
+    public async Task TheRadiosSoundComesInTenMillisecondFrames()
+    {
+        Use("Auto");
+        _settings.Settings.FullNetwork = true;
+        var sound = new Icom_Web_Control.Services.Audio.NetworkReceiveAudioSource(_link,
+            NullLogger<Icom_Web_Control.Services.Audio.NetworkReceiveAudioSource>.Instance);
+        int frames = 0;
+        bool right = true;
+        sound.FrameAvailable += f => { right &= f.Length == 480 && f.Span[7] == 1000 / 32768f; Interlocked.Increment(ref frames); };
+        await sound.StartAsync();
+        Assert.Contains("isn't connected", sound.CaptureError);
+        Assert.True(await Connect());
+        for (int i = 0; i < 200 && Volatile.Read(ref frames) < 20; i++) await Task.Delay(20);
+        Assert.True(frames >= 20);
+        Assert.True(right);
+        Assert.Null(sound.CaptureError);
+        await sound.StopAsync();
+        Assert.False(sound.IsRunning);
+    }
+
     // ── The login ──────────────────────────────────────────────────────
 
     [Fact]
@@ -297,9 +356,9 @@ public sealed class RadioNetworkSettingsTests : IDisposable
 
     // ── The Settings page's save ───────────────────────────────────────
 
-    private SettingsModel.NetworkFields Read(string mode, string host, string? user = null, string? password = null, bool clear = false, string model = "IC-7300MK2") =>
+    private SettingsModel.NetworkFields Read(string mode, string host, string? user = null, string? password = null, bool clear = false, string model = "IC-7300MK2", bool full = false) =>
         SettingsModel.ReadNetworkFields(_settings.Settings, _login,
-            new ApplicationSettings { ConnectionMode = mode, NetworkHost = host, NetworkControlPort = 50001, RadioModel = model }, user, password, clear);
+            new ApplicationSettings { ConnectionMode = mode, NetworkHost = host, NetworkControlPort = 50001, RadioModel = model, FullNetwork = full }, user, password, clear);
 
     [Fact]
     public void SavingChecksTheNetworkFields()
@@ -313,6 +372,24 @@ public sealed class RadioNetworkSettingsTests : IDisposable
         Assert.Null(ok.Problem);
         Assert.True(ok.Ready);
         Assert.Equal("192.168.1.5", ok.NewLogin!.Host);
+    }
+
+    [Theory]
+    [InlineData("Auto")]
+    [InlineData("Serial")]
+    public void FullNetworkNeedsTheNetworkFieldsAndKeepsTheChoiceUnderIt(string mode)
+    {
+        Assert.NotNull(Read(mode, "", full: true).Problem);
+        Assert.NotNull(Read(mode, "192.168.1.5", full: true).Problem);
+        Assert.NotNull(Read(mode, "8.8.8.8", "me", "password1", full: true).Problem);
+        var ok = Read(mode, "192.168.1.5", "me", "password1", full: true);
+        Assert.Null(ok.Problem);
+        Assert.True(ok.Full && ok.Ready);
+        Assert.Equal(mode, ok.Mode);
+        Assert.NotNull(ok.NewLogin);
+        // A radio without a network socket can't have it on.
+        Assert.False(Read("Serial", "", model: "IC-7300", full: true).Full);
+        Assert.Null(Read("Serial", "", model: "IC-7300", full: true).Problem);
     }
 
     [Fact]
@@ -351,7 +428,12 @@ public sealed class RadioNetworkSettingsTests : IDisposable
         Assert.Equal("COM8", _settings.Settings.SerialPort);
         Assert.Equal(SetupWizardController.NetworkPort, Body(await wizard.State()).GetProperty("serialPort").GetString());
 
+        // Full network operation is kept with the network, and ends when a COM port is chosen.
+        _settings.Settings.FullNetwork = true;
+        await wizard.Radio(new("IC-7300MK2", SetupWizardController.NetworkPort, 19200), default);
+        Assert.True(_settings.Settings.FullNetwork);
         await wizard.Radio(new("IC-7300MK2", "COM9", 19200), default);
+        Assert.False(_settings.Settings.FullNetwork);
         Assert.Equal("Serial", _settings.Settings.ConnectionMode);
         Assert.Equal("COM9", _settings.Settings.SerialPort);
     }

@@ -7,9 +7,11 @@
 **What doesn't work over the network yet:**
 
 - **Transmit.** IWC refuses to key the radio, even if the USB lead is in as well. That includes the TX button, TUNE, the voice keyer, the CW paddle, and WSJT-X or a logger through IWC.
-- **The radio's audio.** Remote Audio, the CW and RTTY decoders and the recorder still need the radio's USB lead.
+- **WSJT-X's sound.** WSJT-X listens to a sound device, so it still needs the radio's USB lead.
 
-To transmit from IWC, set **Connect to the radio by** to **USB only**.
+**The radio's sound** comes over the network only with [Full network operation](#full-network-operation-no-usb-lead) switched on. With it off, Remote Audio, the CW and RTTY decoders and the recorder use the USB lead.
+
+To transmit from IWC, connect the USB lead, switch **Full network operation** off, and set **Connect to the radio by** to **USB only**.
 
 I have tried this on an IC-7300 MkII only. If you try it on an IC-9700, please tell me how it goes on the [Discussions page](https://github.com/mm5agm/Icom_Web_Control/discussions). The IC-7300 and IC-7100 have no network socket.
 
@@ -35,6 +37,30 @@ Leave the three port numbers as they are: 50001, 50002 and 50003.
 4. Type the **Network user ID** and **Network password** you gave the radio.
 5. Press **Test network connection**. IWC signs in, reads the frequency and signs out. It transmits nothing.
 6. Press **Save Settings**. There is no need to restart IWC.
+
+## Full network operation (no USB lead)
+
+*New in the next pre-release.* This switch is at the top of **Settings → Radio Connection**, for the IC-7300 MkII and IC-9700. It is **off** unless you turn it on, and with it off nothing changes.
+
+**With it on**, IWC does everything it can over the network and never uses USB:
+
+- control and the band scope
+- the radio's receive sound, for the CW and RTTY decoders, the recorder and [Remote Audio](remote-audio.md)
+
+It works on Windows, macOS and Linux, except that Remote Audio is Windows only. The **Audio input device** under CW Reader isn't used.
+
+**This is for listening only so far:**
+
+- **IWC doesn't transmit over the network yet**, so your microphone isn't sent either.
+- The CW paddle needs the USB lead.
+- WSJT-X can't hear the radio, unless you play Remote Audio's sound into a virtual audio cable and choose that cable in WSJT-X.
+
+If the network fails, IWC says so and keeps trying. **It never changes to USB by itself.** If only the sound stops, you can still control the radio.
+
+Switch it off and save, and IWC goes back to what you had chosen under **Connect to the radio by**.
+
+!!! warning "New, and not yet tried on a real radio"
+    The sound has been tested only with a simulated radio on the same computer. Please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions) with yours.
 
 ## 3. Set the sweep speed
 
@@ -64,7 +90,9 @@ It is one setting, kept in the radio. Change it in either place and the other fo
 |---|---|
 | **Network if available, otherwise USB** (default) | Uses USB until you have saved an address, user ID and password. After that it asks the radio on the network first, and uses USB if there is no answer in about a second. Once connected, it stays on that connection until you restart IWC or change these settings. |
 | **USB only** | Never uses the network. |
-| **Network only** | Never uses USB. |
+| **Network only** | Never uses USB for control. The radio's sound still comes from its USB lead. |
+
+With **Full network operation** on, this choice is hidden, and IWC uses only the network for control and sound.
 
 **About** says which one is in use. So does the **COM Ports** panel on **Diagnostics**.
 
@@ -86,6 +114,7 @@ If the radio refuses the user ID or password, IWC says so and doesn't change to 
 | **No Icom answered**, or no answer from the radio | Check that the radio is on and its network lead is in. Check that Network Control is ON, and that you have switched the radio off and on since. |
 | **The radio refused the network user ID or password** | Type both again, exactly as they are on the radio. |
 | It worked, then IWC or the computer stopped suddenly, and now it won't connect | The radio can hold on to the old connection for a minute or two. IWC keeps trying. |
+| It connects, but there is no sound with **Full network operation** on | **Settings**, the decoder or Remote Audio says why. Check that nothing on the computer or network blocks UDP port 50003, and that the radio's audio port is 50003. |
 | Another program is connected | Close the other one, for example wfview or Icom's RS-BA1, and try again. |
 | The radio isn't found, but its address is right | Check that the computer isn't on a guest Wi-Fi network, which usually can't reach your other devices. |
 
