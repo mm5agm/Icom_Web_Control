@@ -1069,8 +1069,8 @@ test("/radio: RADIO SCAN lists the radio's own scans; one starts, a second press
     } finally { await page.close(); }
 });
 
-const MEM_SCAN_BOX = `[...document.querySelectorAll('.rp-wpanel')].find(b => b.querySelector('.rp-wpanel-title')?.textContent === 'MEM SCAN')`;
-test('/radio: the MEMORIES window has a MEM SCAN panel, and the MEM SCAN key uses its settings', async () => {
+const MEM_SCAN_BOX = `[...document.querySelectorAll('.rp-wpanel')].find(b => b.querySelector('.rp-wpanel-title')?.textContent === 'M▸SCAN')`;
+test('/radio: the MEMORIES window has a M▸SCAN panel, and the M▸SCAN key uses its settings', async () => {
     const page = await radioPage();
     try {
         await page.eval(`__rwcTest.getOverrides['/api/memorybank'] = ['Bank A', 'Bank B']`);
@@ -1083,13 +1083,13 @@ test('/radio: the MEMORIES window has a MEM SCAN panel, and the MEM SCAN key use
             expect(await set(label, value) === value, `${label} has no ${value}`);
         await waitForScanWrites(page, 1, 'the resume choice');
         await page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = { source: 'list', scanning: true, waiting: true, resume: 'time', stoppedBy: 'none', bank: 'Bank B' }`);
-        await clickButton(page, '.rp-mem-keys', 'MEM SCAN');
+        await clickButton(page, '.rp-mem-keys', 'M▸SCAN');
         await waitForScanWrites(page, 2, 'the scan start');
         const w = await scanWrites(page);
         expect(w[0] === 'scan {"action":"resume","resume":"time"}', `resume ${w[0]}`);
         const start = JSON.parse(w[1].slice(5));
         expect(start.source === 'list' && start.bank === 'Bank B' && start.resume === 'time' && start.thresholdRaw > 0, `start ${w[1]}`);
-        await page.waitFor(`[...document.querySelectorAll('.rp-mem-keys .rp-sub')].some(s => s.textContent === 'SIGNAL')`, { what: 'SIGNAL on MEM SCAN while it waits' });
+        await page.waitFor(`[...document.querySelectorAll('.rp-mem-keys .rp-sub')].some(s => s.textContent === 'SIGNAL')`, { what: 'SIGNAL on M▸SCAN while it waits' });
         await page.waitFor(`${MEM_SCAN_BOX}.textContent.includes('STOP SCAN')`, { what: 'STOP SCAN in the window' });
     } finally {
         await page.eval(`['bank', 'level', 'resume'].forEach(k => localStorage.removeItem('rwc.listScan.' + k))`);
