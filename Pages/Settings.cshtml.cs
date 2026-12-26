@@ -25,6 +25,7 @@ namespace Icom_Web_Control.Pages
         private readonly DxClusterCredentialsStore _dxClusterCredentials;
         private readonly RadioNetworkLoginStore _networkLogin;
         private readonly ICivClient _link;
+        private readonly Services.Audio.IProgramSoundOutput _programSound;
 
         /// <summary>
         /// The port IWC is actually listening on right now. This is the port
@@ -110,6 +111,13 @@ namespace Icom_Web_Control.Pages
         /// </summary>
         public List<string> CwAudioDeviceNames { get; set; } = new();
 
+        /// <summary>Why the radio's sound can't go to other programs here, or null.</summary>
+        public string? ProgramSoundUnavailable => _programSound.Unavailable;
+
+        /// <summary>The virtual cables on this computer, and the saved one even if it has gone.</summary>
+        public List<string> ProgramSoundDevices => _programSound.Devices().Where(Services.Audio.ProgramSoundService.IsCable)
+            .Append(Settings.ProgramSoundDevice ?? "").Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
         public SettingsModel(
             ISettingsService settingsService,
             ILogger<SettingsModel> logger,
@@ -119,7 +127,8 @@ namespace Icom_Web_Control.Pages
             HttpPortInfo portInfo,
             DxClusterCredentialsStore dxClusterCredentials,
             RadioNetworkLoginStore networkLogin,
-            ICivClient link)
+            ICivClient link,
+            Services.Audio.IProgramSoundOutput programSound)
         {
             _settingsService = settingsService;
             _logger = logger;
@@ -130,6 +139,7 @@ namespace Icom_Web_Control.Pages
             _dxClusterCredentials = dxClusterCredentials;
             _networkLogin = networkLogin;
             _link = link;
+            _programSound = programSound;
         }
 
         public async Task<IActionResult> OnGetAsync()
@@ -152,6 +162,7 @@ namespace Icom_Web_Control.Pages
             ModelState.Remove("Settings.DxClusterPostLoginCommands");
             ModelState.Remove("Settings.ConnectionMode");
             ModelState.Remove("Settings.NetworkHost");
+            ModelState.Remove("Settings.ProgramSoundDevice");
             ModelState.Remove(nameof(NetworkUserInput));
             ModelState.Remove(nameof(NetworkPasswordInput));
             var saved = await _settingsService.GetSettingsAsync();
@@ -305,6 +316,8 @@ namespace Icom_Web_Control.Pages
                 // hand-edited settings file cannot ask for something the
                 // filter ladder has no rung anywhere near; the controller
                 // snaps within that range anyway.
+                // Hidden with Full network operation off; what was saved stays.
+                if (network.Full) current.ProgramSoundDevice = (Settings.ProgramSoundDevice ?? "").Trim();
                 current.CwAudioDeviceName = (Settings.CwAudioDeviceName ?? "").Trim();
                 current.CwReaderFilterHz  = Math.Clamp(Settings.CwReaderFilterHz, 50, 1000);
                 current.CwReaderUseApf    = Settings.CwReaderUseApf;

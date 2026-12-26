@@ -2144,167 +2144,10 @@
                                 Windows creates no COM port at all.
                             </div>
                         </div>
-                        <div class="mb-3" id="fullNetworkGroup">
-                            <div class="form-check form-switch">
-                                <input asp-for="Settings.FullNetwork" class="form-check-input" type="checkbox" role="switch" aria-describedby="fullNetworkHelp" />
-                                <label asp-for="Settings.FullNetwork" class="form-check-label">Full network operation (no USB lead)</label>
-                            </div>
-                            <div class="form-text" id="fullNetworkHelp">
-                                Off: IWC connects as chosen below. On: control, the band scope and the radio&rsquo;s
-                                <strong>receive sound</strong> all come over the network, for the CW and RTTY decoders, the recorder and
-                                Remote Audio. USB is never used, even if the network fails.
-                            </div>
-                            <div class="alert alert-warning py-2 px-3 mt-2 mb-0" id="fullNetworkLimits" hidden>
-                                <strong>IWC doesn&rsquo;t transmit over the network yet</strong>, so this is for listening.
-                                The CW paddle, and FSK keying from another program, need the USB lead. WSJT-X can&rsquo;t hear the radio this way unless you
-                                send it Remote Audio&rsquo;s sound through a virtual audio cable.
-                                New, and not yet tried by other users: please say how it goes.
-                            </div>
-                        </div>
-                        <div class="mb-3" id="connectionModeGroup">
-                            <label asp-for="Settings.ConnectionMode" class="form-label">Connect to the radio by</label>
-                            <select asp-for="Settings.ConnectionMode" class="form-select w-auto" style="max-width: 100%;">
-                                <option value="Auto">Network if available, otherwise USB</option>
-                                <option value="Serial">USB only</option>
-                                <option value="Network">Network only</option>
-                            </select>
-                            <div class="form-text" id="noNetworkSocket" hidden>This radio has no network socket, so IWC reaches it by USB.</div>
-                        </div>
-                        <div class="mb-3 border rounded p-3" id="radioNetworkGroup">
-                            <h6>The radio on your network</h6>
-                            <p class="form-text mt-0">
-                                For the IC-7300 MkII and IC-9700. Everything on the receive side works, and the band scope is
-                                much faster than over USB. <strong>IWC doesn&rsquo;t transmit over the network yet</strong>: to transmit
-                                from IWC, or to use WSJT-X, switch Full network operation off and choose USB only. The radio&rsquo;s sound comes over the network only with
-                                Full network operation on.
-                                Tried on an IC-7300 MkII; not yet on an IC-9700.
-                            </p>
-                            <p class="form-text">
-                                First, on the radio: <em>MENU &rarr; SET &rarr; Network &rarr; Remote Settings</em>
-                                (on the IC-9700, <em>SET &rarr; Network</em>). Set <em>Network Control</em> to <strong>ON</strong>,
-                                give <em>Network User1</em> an ID and a password, then <strong>switch the radio off and on</strong>:
-                                until then the change does nothing.
-                                <a href="/docs/how-to/network-connection.html">More in the manual</a>.
-                            </p>
-                            <div class="mb-3">
-                                <label asp-for="Settings.NetworkHost" class="form-label">Radio&rsquo;s network address</label>
-                                <div class="input-group" style="max-width: 34rem;">
-                                    <input asp-for="Settings.NetworkHost" class="form-control" style="flex: 0 1 14rem;" placeholder="192.168.1.50" autocomplete="off" spellcheck="false" />
-                                    <button type="button" class="btn btn-outline-primary" id="networkDetectBtn">
-                                        <i class="bi bi-search" aria-hidden="true"></i> Find it on my network
-                                    </button>
-                                </div>
-                                <span asp-validation-for="Settings.NetworkHost" class="text-danger"></span>
-                                <div id="networkDetectResult" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
-                            </div>
-                            <div class="mb-3">
-                                <label asp-for="NetworkUserInput" class="form-label">Network user ID
-                                    @if (Model.NetworkHasLogin)
-                                    {
-                                        <span class="badge bg-success ms-1">Saved</span>
-                                    }
-                                </label>
-                                <input asp-for="NetworkUserInput" class="form-control" style="max-width: 20rem;" type="text" value="" maxlength="16"
-                                       placeholder="@(Model.NetworkHasLogin ? "Saved: leave blank to keep" : "")" autocomplete="off" autocapitalize="off" spellcheck="false" />
-                            </div>
-                            <div class="mb-3">
-                                <label asp-for="NetworkPasswordInput" class="form-label">Network password
-                                    @if (Model.NetworkHasLogin)
-                                    {
-                                        <span class="badge bg-success ms-1">Saved</span>
-                                    }
-                                </label>
-                                <input asp-for="NetworkPasswordInput" class="form-control" style="max-width: 20rem;" type="password" value="" maxlength="16"
-                                       placeholder="@(Model.NetworkHasLogin ? "Saved: leave blank to keep" : "")" autocomplete="new-password" />
-                                @if (Model.NetworkHasLogin)
-                                {
-                                    <div class="form-check mt-1">
-                                        <input asp-for="ClearNetworkLogin" class="form-check-input" type="checkbox" />
-                                        <label asp-for="ClearNetworkLogin" class="form-check-label">Clear the saved user ID and password</label>
-                                    </div>
-                                }
-                                <div class="form-text">
-                                    Kept encrypted on the computer IWC runs on. IWC never shows them again, and leaves them out of
-                                    settings exports, backups and logs. It sends them only to this address, and only if that is on
-                                    your own network. Don&rsquo;t open the radio to the internet through your router.
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label asp-for="Settings.NetworkControlPort" class="form-label">Control port</label>
-                                <input asp-for="Settings.NetworkControlPort" class="form-control" style="max-width: 8rem;" type="number" min="1" max="65533" />
-                                <div class="form-text">50001 unless you have changed it on the radio. IWC uses the next one up for CI-V, and the one after that for sound.</div>
-                            </div>
-                            <button type="button" class="btn btn-outline-primary btn-sm" id="networkTestBtn">Test network connection</button>
-                            <div id="networkTestResult" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
-                        </div>
-                        <script>
-                            // The network fields: shown only when they are used, Find and Test.
-                            (function () {
-                                const $ = id => document.getElementById(id);
-                                const mode = $('Settings_ConnectionMode'), model = $('Settings_RadioModel'), full = $('Settings_FullNetwork');
-                                const hasNetwork = m => m === 'IC-7300MK2' || m === 'IC-9700';
-
-                                function refresh() {
-                                    const can = hasNetwork(model.value);
-                                    const fullOn = can && full.checked;
-                                    $('fullNetworkGroup').hidden = !can;
-                                    $('fullNetworkLimits').hidden = !fullOn;
-                                    $('connectionModeGroup').hidden = fullOn;
-                                    $('radioNetworkGroup').hidden = !fullOn && (mode.value === 'Serial' || (!can && mode.value !== 'Network'));
-                                    $('noNetworkSocket').hidden = can;
-                                    $('usbConnectionGroup').hidden = fullOn || mode.value === 'Network';
-                                }
-                                mode.addEventListener('change', refresh);
-                                full.addEventListener('change', refresh);
-                                model.addEventListener('change', refresh);
-                                document.addEventListener('DOMContentLoaded', refresh);
-
-                                function show(box, kind, text) {
-                                    box.className = 'alert alert-' + kind + ' mt-2 mb-0 py-2 px-3';
-                                    box.textContent = text;
-                                    box.hidden = false;
-                                }
-                                async function ask(button, box, waiting, url, body, done) {
-                                    button.disabled = true;
-                                    show(box, 'secondary', waiting);
-                                    try {
-                                        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                                        const d = await r.json().catch(() => ({}));
-                                        if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-                                        done(d);
-                                    } catch (e) { show(box, 'danger', 'That did not work: ' + e.message); }
-                                    finally { button.disabled = false; }
-                                }
-                                const port = () => parseInt($('Settings_NetworkControlPort').value, 10) || 0;
-
-                                $('networkDetectBtn').addEventListener('click', () => {
-                                    const box = $('networkDetectResult'), host = $('Settings_NetworkHost');
-                                    ask($('networkDetectBtn'), box, 'Looking for an Icom on your network…', '/api/radio-network/detect', { port: port() }, d => {
-                                        if (d.found.length === 1) {
-                                            host.value = d.found[0];
-                                            show(box, 'success', 'Found an Icom at ' + d.found[0] + '. Enter its user ID and password, then press Test network connection.');
-                                        } else if (d.found.length > 1) {
-                                            show(box, 'success', 'More than one answered. Choose yours: ');
-                                            d.found.forEach(a => {
-                                                const b = document.createElement('button');
-                                                b.type = 'button'; b.className = 'btn btn-sm btn-outline-primary me-1'; b.textContent = a;
-                                                b.addEventListener('click', () => { host.value = a; });
-                                                box.appendChild(b);
-                                            });
-                                        } else {
-                                            show(box, 'warning', d.searched
-                                                ? 'No Icom answered. Check that the radio is on, that its network lead is in, and that Network Control is ON and the radio has been switched off and on since. If it still isn’t found, type the address the radio shows in its SET menu, under Network.'
-                                                : 'This computer isn’t on a home network that IWC can search. Type the address the radio shows in its SET menu, under Network.');
-                                        }
-                                    });
-                                });
-                                $('networkTestBtn').addEventListener('click', () =>
-                                    ask($('networkTestBtn'), $('networkTestResult'), 'Signing in to the radio… (up to about 15 seconds)', '/api/radio-network/test', {
-                                        host: $('Settings_NetworkHost').value.trim(), port: port(),
-                                        user: $('NetworkUserInput').value, password: $('NetworkPasswordInput').value,
-                                    }, d => show($('networkTestResult'), d.success ? 'success' : 'warning', d.message)));
-                            })();
-                        </script>
+                        <p class="form-text" id="radioLinkNote">
+                            <span id="radioLinkNow"></span>
+                            <a href="#radio-connection">Choose USB or network, and enter the network details, on the Network tab</a>.
+                        </p>
                         <div id="usbConnectionGroup">
                         <div class="mb-3">
                             <label for="serialPortSelect" class="form-label">Serial Port</label>
@@ -2656,6 +2499,221 @@
                 </button>
                 <span class="form-text ms-2">Saves everything on this page.</span>
             </div>
+        </div>
+    </details>
+
+    <!-- Radio Connection: USB or network, and the radio's network details. -->
+    <details class="settings-section" data-tab="network" id="radio-connection" @(ViewContext.ModelState.IsValid ? "" : "open")>
+        <summary><i class="bi bi-hdd-network" aria-hidden="true"></i>&nbsp;Radio Connection</summary>
+        <div class="section-body">
+                        <div class="mb-3" id="fullNetworkGroup">
+                            <div class="form-check form-switch">
+                                <input asp-for="Settings.FullNetwork" class="form-check-input" type="checkbox" role="switch" aria-describedby="fullNetworkHelp" />
+                                <label asp-for="Settings.FullNetwork" class="form-check-label">Full network operation (no USB lead)</label>
+                            </div>
+                            <div class="form-text" id="fullNetworkHelp">
+                                Off: IWC connects as chosen below. On: control, the band scope and the radio&rsquo;s
+                                <strong>receive sound</strong> all come over the network, for the CW and RTTY decoders, the recorder and
+                                Remote Audio. USB is never used, even if the network fails.
+                            </div>
+                            <div class="alert alert-warning py-2 px-3 mt-2 mb-0" id="fullNetworkLimits" hidden>
+                                <strong>IWC doesn&rsquo;t transmit over the network yet</strong>, so this is for listening.
+                                The CW paddle, and FSK keying from another program, need the USB lead.
+                                New, and not yet tried by other users: please say how it goes.
+                            </div>
+                        </div>
+                        <div class="mb-3 border rounded p-3" id="programSoundGroup" hidden>
+                            <h6>The radio&rsquo;s sound for WSJT-X and other programs</h6>
+                            @if (Model.ProgramSoundUnavailable is { } noPrograms)
+                            {
+                                <p class="form-text mt-0 mb-0">@noPrograms</p>
+                            }
+                            else
+                            {
+                                <label asp-for="Settings.ProgramSoundDevice" class="form-label">Send it to</label>
+                                <select asp-for="Settings.ProgramSoundDevice" class="form-select" style="max-width: 24rem;">
+                                    <option value="">Nowhere (off)</option>
+                                    @foreach (var name in Model.ProgramSoundDevices)
+                                    {
+                                        <option value="@name">@name</option>
+                                    }
+                                </select>
+                                <div id="programSoundNow" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
+                                <div class="form-text">
+                                    Without a USB lead there is no sound device for WSJT-X to listen to, so this needs a
+                                    <strong>virtual audio cable</strong>: a small program that passes sound from one program to another.
+                                    @if (Model.ProgramSoundDevices.Count == 0)
+                                    {
+                                        <strong>None was found on this computer.</strong>
+                                    }
+                                    <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-CABLE</a> is one (donationware, from its own site);
+                                    restart the computer after installing it. Choose <em>CABLE Input</em> here, and <em>CABLE Output</em> as the
+                                    sound input in WSJT-X. Only virtual cables are listed, so the sound can never reach a transmitter by mistake.
+                                    <a href="/docs/how-to/network-connection.html#wsjt-x-and-other-programs">More in the manual</a>.
+                                </div>
+                            }
+                        </div>
+                        <div class="mb-3" id="connectionModeGroup">
+                            <label asp-for="Settings.ConnectionMode" class="form-label">Connect to the radio by</label>
+                            <select asp-for="Settings.ConnectionMode" class="form-select w-auto" style="max-width: 100%;">
+                                <option value="Auto">Network if available, otherwise USB</option>
+                                <option value="Serial">USB only</option>
+                                <option value="Network">Network only</option>
+                            </select>
+                            <div class="form-text" id="noNetworkSocket" hidden>This radio has no network socket, so IWC reaches it by USB.</div>
+                        </div>
+                        <div class="mb-3 border rounded p-3" id="radioNetworkGroup">
+                            <h6>The radio on your network</h6>
+                            <p class="form-text mt-0">
+                                For the IC-7300 MkII and IC-9700. Everything on the receive side works, and the band scope is
+                                much faster than over USB. <strong>IWC doesn&rsquo;t transmit over the network yet</strong>: to transmit
+                                from IWC or WSJT-X, switch Full network operation off and choose USB only. The radio&rsquo;s sound comes over the network only with
+                                Full network operation on.
+                                Tried on an IC-7300 MkII; not yet on an IC-9700.
+                            </p>
+                            <p class="form-text">
+                                First, on the radio: <em>MENU &rarr; SET &rarr; Network &rarr; Remote Settings</em>
+                                (on the IC-9700, <em>SET &rarr; Network</em>). Set <em>Network Control</em> to <strong>ON</strong>,
+                                give <em>Network User1</em> an ID and a password, then <strong>switch the radio off and on</strong>:
+                                until then the change does nothing.
+                                <a href="/docs/how-to/network-connection.html">More in the manual</a>.
+                            </p>
+                            <div class="mb-3">
+                                <label asp-for="Settings.NetworkHost" class="form-label">Radio&rsquo;s network address</label>
+                                <div class="input-group" style="max-width: 34rem;">
+                                    <input asp-for="Settings.NetworkHost" class="form-control" style="flex: 0 1 14rem;" placeholder="192.168.1.50" autocomplete="off" spellcheck="false" />
+                                    <button type="button" class="btn btn-outline-primary" id="networkDetectBtn">
+                                        <i class="bi bi-search" aria-hidden="true"></i> Find it on my network
+                                    </button>
+                                </div>
+                                <span asp-validation-for="Settings.NetworkHost" class="text-danger"></span>
+                                <div id="networkDetectResult" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
+                            </div>
+                            <div class="mb-3">
+                                <label asp-for="NetworkUserInput" class="form-label">Network user ID
+                                    @if (Model.NetworkHasLogin)
+                                    {
+                                        <span class="badge bg-success ms-1">Saved</span>
+                                    }
+                                </label>
+                                <input asp-for="NetworkUserInput" class="form-control" style="max-width: 20rem;" type="text" value="" maxlength="16"
+                                       placeholder="@(Model.NetworkHasLogin ? "Saved: leave blank to keep" : "")" autocomplete="off" autocapitalize="off" spellcheck="false" />
+                            </div>
+                            <div class="mb-3">
+                                <label asp-for="NetworkPasswordInput" class="form-label">Network password
+                                    @if (Model.NetworkHasLogin)
+                                    {
+                                        <span class="badge bg-success ms-1">Saved</span>
+                                    }
+                                </label>
+                                <input asp-for="NetworkPasswordInput" class="form-control" style="max-width: 20rem;" type="password" value="" maxlength="16"
+                                       placeholder="@(Model.NetworkHasLogin ? "Saved: leave blank to keep" : "")" autocomplete="new-password" />
+                                @if (Model.NetworkHasLogin)
+                                {
+                                    <div class="form-check mt-1">
+                                        <input asp-for="ClearNetworkLogin" class="form-check-input" type="checkbox" />
+                                        <label asp-for="ClearNetworkLogin" class="form-check-label">Clear the saved user ID and password</label>
+                                    </div>
+                                }
+                                <div class="form-text">
+                                    Kept encrypted on the computer IWC runs on. IWC never shows them again, and leaves them out of
+                                    settings exports, backups and logs. It sends them only to this address, and only if that is on
+                                    your own network. Don&rsquo;t open the radio to the internet through your router.
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label asp-for="Settings.NetworkControlPort" class="form-label">Control port</label>
+                                <input asp-for="Settings.NetworkControlPort" class="form-control" style="max-width: 8rem;" type="number" min="1" max="65533" />
+                                <div class="form-text">50001 unless you have changed it on the radio. IWC uses the next one up for CI-V, and the one after that for sound.</div>
+                            </div>
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="networkTestBtn">Test network connection</button>
+                            <div id="networkTestResult" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
+                        </div>
+                        <script>
+                            // The network fields: shown only when they are used, Find and Test.
+                            (function () {
+                                const $ = id => document.getElementById(id);
+                                const mode = $('Settings_ConnectionMode'), model = $('Settings_RadioModel'), full = $('Settings_FullNetwork');
+                                const hasNetwork = m => m === 'IC-7300MK2' || m === 'IC-9700';
+
+                                function refresh() {
+                                    const can = hasNetwork(model.value);
+                                    const fullOn = can && full.checked;
+                                    $('fullNetworkGroup').hidden = !can;
+                                    $('fullNetworkLimits').hidden = !fullOn;
+                                    $('connectionModeGroup').hidden = fullOn;
+                                    $('radioNetworkGroup').hidden = !fullOn && (mode.value === 'Serial' || (!can && mode.value !== 'Network'));
+                                    $('noNetworkSocket').hidden = can;
+                                    $('usbConnectionGroup').hidden = fullOn || mode.value === 'Network';
+                                    $('programSoundGroup').hidden = !fullOn;
+                                    $('radioLinkNow').textContent = 'IWC connects to the radio by '
+                                        + (fullOn || mode.value === 'Network' ? 'network only.' : mode.value === 'Serial' || !can ? 'USB.' : 'network if available, otherwise USB.');
+                                }
+                                mode.addEventListener('change', refresh);
+                                full.addEventListener('change', refresh);
+                                model.addEventListener('change', refresh);
+                                document.addEventListener('DOMContentLoaded', refresh);
+
+                                function show(box, kind, text) {
+                                    box.className = 'alert alert-' + kind + ' mt-2 mb-0 py-2 px-3';
+                                    box.textContent = text;
+                                    box.hidden = false;
+                                }
+                                // What the sound for other programs is doing, as saved, not as chosen here.
+                                async function programSound() {
+                                    const box = $('programSoundNow');
+                                    if (!box || $('programSoundGroup').hidden || document.hidden) return;
+                                    const d = await fetch('/api/audio/programs', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+                                    if (!d || !d.device) { box.hidden = true; return; }
+                                    const text = d.problem || 'Sending the radio’s sound to ' + d.device + (d.gaps ? '. Gaps so far: ' + d.gaps + '.' : '.');
+                                    // Only when it changes: a screen reader reads it out each time.
+                                    if (box.hidden || box.textContent !== text) show(box, d.problem ? 'warning' : 'success', text);
+                                }
+                                document.addEventListener('DOMContentLoaded', programSound);
+                                full.addEventListener('change', programSound);
+                                setInterval(programSound, 3000);
+
+                                async function ask(button, box, waiting, url, body, done) {
+                                    button.disabled = true;
+                                    show(box, 'secondary', waiting);
+                                    try {
+                                        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                                        const d = await r.json().catch(() => ({}));
+                                        if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                                        done(d);
+                                    } catch (e) { show(box, 'danger', 'That did not work: ' + e.message); }
+                                    finally { button.disabled = false; }
+                                }
+                                const port = () => parseInt($('Settings_NetworkControlPort').value, 10) || 0;
+
+                                $('networkDetectBtn').addEventListener('click', () => {
+                                    const box = $('networkDetectResult'), host = $('Settings_NetworkHost');
+                                    ask($('networkDetectBtn'), box, 'Looking for an Icom on your network…', '/api/radio-network/detect', { port: port() }, d => {
+                                        if (d.found.length === 1) {
+                                            host.value = d.found[0];
+                                            show(box, 'success', 'Found an Icom at ' + d.found[0] + '. Enter its user ID and password, then press Test network connection.');
+                                        } else if (d.found.length > 1) {
+                                            show(box, 'success', 'More than one answered. Choose yours: ');
+                                            d.found.forEach(a => {
+                                                const b = document.createElement('button');
+                                                b.type = 'button'; b.className = 'btn btn-sm btn-outline-primary me-1'; b.textContent = a;
+                                                b.addEventListener('click', () => { host.value = a; });
+                                                box.appendChild(b);
+                                            });
+                                        } else {
+                                            show(box, 'warning', d.searched
+                                                ? 'No Icom answered. Check that the radio is on, that its network lead is in, and that Network Control is ON and the radio has been switched off and on since. If it still isn’t found, type the address the radio shows in its SET menu, under Network.'
+                                                : 'This computer isn’t on a home network that IWC can search. Type the address the radio shows in its SET menu, under Network.');
+                                        }
+                                    });
+                                });
+                                $('networkTestBtn').addEventListener('click', () =>
+                                    ask($('networkTestBtn'), $('networkTestResult'), 'Signing in to the radio… (up to about 15 seconds)', '/api/radio-network/test', {
+                                        host: $('Settings_NetworkHost').value.trim(), port: port(),
+                                        user: $('NetworkUserInput').value, password: $('NetworkPasswordInput').value,
+                                    }, d => show($('networkTestResult'), d.success ? 'success' : 'warning', d.message)));
+                            })();
+                        </script>
         </div>
     </details>
 
@@ -3384,9 +3442,10 @@
                 <label class="form-check-label" asp-for="Settings.AudioStreamingEnabled">Enable Remote Audio</label>
             </div>
             <ul class="form-text mb-0">
-                <li>It listens on the <strong>Audio input device</strong> under CW Reader, on the CW tab. Choose the radio's USB sound there.</li>
+                <li>It listens on the <strong>Audio input device</strong> under CW Reader, on the CW tab. Choose the radio's USB sound there. With <em>Full network operation</em> on it uses the network instead.</li>
                 <li>Your microphone goes to the sound device chosen on the <a href="/voice-keyer">Voice Keyer</a> page. IWC finds the radio's own one if you haven't chosen.</li>
-                <li>Away from this computer, browsers only allow the microphone over HTTPS. Turn that on under Web / HTTP, on this tab.</li>
+                <li>To listen without a microphone, tick <strong>Listen only</strong> on the Remote Audio page.</li>
+                <li>Away from this computer, browsers only allow this over HTTPS. Turn that on under Web / HTTP, on this tab.</li>
                 <li>Then open <strong>Remote Audio</strong> from the menu.</li>
             </ul>
         </div>
@@ -3415,7 +3474,7 @@
                         }
                     </select>
                     <div class="form-text">
-                        Not used while <em>Full network operation</em> (Radio &amp; CAT) is on: the sound comes over the network.
+                        Not used while <em>Full network operation</em> (Network tab) is on: the sound comes over the network.
                     </div>
                     <div class="form-text">
                         <strong>Pick the entry Windows calls "Microphone (&hellip; USB Audio

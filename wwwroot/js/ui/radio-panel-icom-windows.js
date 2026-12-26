@@ -32,6 +32,9 @@ import {
     memoriesWindow, dxWatchWindow, frequencyEntryWindow, wheelSteps,
 } from '/js/radio-panel/window-kit.js';
 
+// Bootstrap Icons' headphones: this page doesn't load the icon font.
+const HEADPHONES = 'M8 3a5 5 0 0 0-5 5v1h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a6 6 0 1 1 12 0v5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1V8a5 5 0 0 0-5-5';
+
 export const ICOM_WINDOWS = [
     { id: 'cw', key: 'CW', title: 'CW', tip: 'Open or close the CW window: keyer, reader and keyboard send. Opening it switches the radio to CW', pos: [330, 230, 980, 340], popout: { width: 1000, height: 400 }, panels: [
         { id: 'keyer', title: 'KEYER', w: 230 },
@@ -66,7 +69,7 @@ export const ICOM_WINDOWS = [
     ] },
     // One panel, so it is never torn off: moving a frame reloads it, and
     // reloading this page drops the audio. Closing it stops the audio.
-    { id: 'audio', key: 'AUDIO', title: 'REMOTE AUDIO', tip: 'Open or close Remote Audio: hear the radio in this browser and talk through its microphone. Closing it stops the audio', pos: [330, 150, 760, 560], panels: [
+    { id: 'audio', key: 'AUDIO', icon: HEADPHONES, title: 'REMOTE AUDIO', tip: 'Open or close Remote Audio: hear the radio in this browser and talk through its microphone. Closing it stops the audio', pos: [330, 150, 760, 560], panels: [
         { id: 'aLink', title: 'RECEIVE · TRANSMIT',
           popout: { name: 'remote-audio', url: '/remote-audio', size: { width: 780, height: 640 } } },
     ] },

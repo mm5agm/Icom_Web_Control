@@ -8,6 +8,7 @@ import { createAudioSession } from './audio-session.js?v=1';
 import { supportsWebCodecsOpus } from './audio-protocol.js?v=1';
 
 const MIC_KEY = 'iwc.remoteAudio.mic';
+const LISTEN_KEY = 'iwc.remoteAudio.listenOnly';
 const CODEC_KEY = 'iwc.remoteAudio.codec';
 // IWC's sound capture arrives 50 ms at a time, so the buffer is deeper than YWC's.
 const JITTER = { maxFrames: 16, prefillFrames: 8 };
@@ -20,7 +21,7 @@ export function startRemoteAudioPage() {
   const ui = {
     start: $('raStart'), stop: $('raStop'), status: $('raStatus'), tx: $('raTx'), vfo: $('raVfo'),
     micMute: $('raMicMute'), rxMute: $('raRxMute'), rxMeter: $('raRxMeter'), txMeter: $('raTxMeter'),
-    rxGain: $('raRxGain'), txGain: $('raTxGain'), mic: $('raMic'), codec: $('raCodec'),
+    rxGain: $('raRxGain'), txGain: $('raTxGain'), mic: $('raMic'), codec: $('raCodec'), listen: $('raListenOnly'),
     problem: $('raProblem'), warning: $('raWarning'),
   };
 
@@ -28,6 +29,8 @@ export function startRemoteAudioPage() {
   let starting = false;
   let enabled = false;
   let transmitDevice = null;
+  let fullNetwork = false;  // IWC doesn't transmit over the network, so no microphone
+  let noMic = false;        // this session is listening only
   let transmitting = false;
   let holding = false;      // this page turned transmit on
   let txBusy = false;
@@ -39,9 +42,13 @@ export function startRemoteAudioPage() {
   function refresh() {
     ui.start.disabled = !enabled || starting || live();
     ui.stop.disabled = !starting && !live();
-    ui.micMute.disabled = ui.rxMute.disabled = !live();
+    ui.rxMute.disabled = !live();
+    ui.micMute.disabled = !live() || noMic;
+    ui.listen.disabled = fullNetwork || starting || live();
+    ui.mic.disabled = ui.txGain.disabled = ui.listen.checked;
+    $('raListenNote').hidden = !fullNetwork;
     // Off is always allowed; on needs a microphone path to the radio.
-    ui.tx.disabled = txBusy || !(transmitting || (live() && transmitDevice));
+    ui.tx.disabled = txBusy || !(transmitting || (live() && transmitDevice && !noMic));
     ui.tx.setAttribute('aria-pressed', String(transmitting));
     ui.tx.textContent = transmitting ? 'TX ON - press to stop' : 'TX';
   }
@@ -129,21 +136,22 @@ export function startRemoteAudioPage() {
     refresh();
     try {
       await readStatus();
-      await mine.start({ deviceId: ui.mic.value, preferredCodec: ui.codec.value, jitter: JITTER });
+      noMic = ui.listen.checked;
+      await mine.start({ listenOnly: noMic, deviceId: ui.mic.value, preferredCodec: ui.codec.value, jitter: JITTER });
       if (session !== mine) { await mine.stop(); return; }   // Stop was pressed meanwhile
       ui.status.textContent = 'Connected';
       resetMutes();
       fillMics();
-      checkTransmit();
+      if (!noMic) checkTransmit();
     } catch (e) {
       await mine.stop();
       if (session !== mine) return;
       session = null;
       ui.status.textContent = 'Not connected';
       show(ui.problem, e.name === 'NotAllowedError'
-        ? 'The browser refused the microphone. Allow it for this page, then press Start audio again.'
+        ? 'The browser refused the microphone. Allow it for this page, or tick Listen only, then press Start audio again.'
         : e.name === 'NotFoundError' || e.name === 'OverconstrainedError'
-          ? 'That microphone is not there. Choose another one, then press Start audio again.'
+          ? 'That microphone is not there. Choose another one, or tick Listen only, then press Start audio again.'
           : e.message);
     } finally {
       if (session === mine || session === null) starting = false;
@@ -179,7 +187,7 @@ export function startRemoteAudioPage() {
     } catch { /* only advice */ }
   }
   // While something is wrong, look again, so the warning goes when it's put right.
-  setInterval(() => { if (live() && !ui.warning.hidden && !transmitting) checkTransmit(); }, 5000);
+  setInterval(() => { if (live() && !noMic && !ui.warning.hidden && !transmitting) checkTransmit(); }, 5000);
 
   // --- settings ---------------------------------------------------------
   function gainText() {
@@ -198,6 +206,8 @@ export function startRemoteAudioPage() {
     const s = await json('/api/audio/status');
     enabled = s.enabled;
     transmitDevice = s.transmitDevice;
+    fullNetwork = s.fullNetwork;
+    ui.listen.checked = fullNetwork || load(LISTEN_KEY) === '1';
     $('raDisabled').hidden = enabled;
     $('raRxDevice').textContent = s.receiveDevice || 'Windows default input (choose the radio under CW Reader in Settings)';
     $('raTxDevice').textContent = s.transmitDevice || (s.fullNetwork ? 'nowhere: IWC does not transmit over the network yet' : 'no USB sound device found for the radio (choose it on the Voice Keyer page)');
@@ -233,6 +243,7 @@ export function startRemoteAudioPage() {
   ui.rxGain.addEventListener('input', gainChanged);
   ui.txGain.addEventListener('input', gainChanged);
   ui.mic.addEventListener('change', () => save(MIC_KEY, ui.mic.value));
+  ui.listen.addEventListener('change', () => { save(LISTEN_KEY, ui.listen.checked ? '1' : ''); refresh(); });
   ui.codec.addEventListener('change', () => save(CODEC_KEY, ui.codec.value));
   // Closing the page: say so at once rather than leave it to the server's 8 s.
   window.addEventListener('pagehide', () => {

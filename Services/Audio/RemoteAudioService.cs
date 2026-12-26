@@ -166,6 +166,7 @@ namespace Icom_Web_Control.Services.Audio
             private volatile float _rxGain = 1f, _txGain = 1f;
             private float _rxPeak, _txPeak;
             private uint _rxSeq;
+            private volatile bool _listenOnly;
 
             public async Task RunAsync(CancellationToken outer)
             {
@@ -190,11 +191,11 @@ namespace Icom_Web_Control.Services.Audio
                 }
 
                 // No device for the microphone isn't fatal: listening still works.
-                var device = s.FullNetwork ? null : await owner._outputDevice();
-                var micProblem = s.FullNetwork ? NoNetworkMicrophone : device is null
+                var device = s.FullNetwork || _listenOnly ? null : await owner._outputDevice();
+                var micProblem = _listenOnly ? null : s.FullNetwork ? NoNetworkMicrophone : device is null
                     ? "IWC can't find the radio's USB sound device, so your microphone can't reach the radio. Choose it on the Voice Keyer page, under Setup."
                     : owner._output.Open(device);
-                owner._logger.LogInformation("Remote audio started ({Codec}; microphone to {Device})", codec, micProblem is null ? device : "nothing");
+                owner._logger.LogInformation("Remote audio started ({Codec}; microphone to {Device})", codec, micProblem is null && device is not null ? device : "nothing");
 
                 Control(new
                 {
@@ -239,6 +240,8 @@ namespace Icom_Web_Control.Services.Audio
                     if (root.ValueKind != JsonValueKind.Object
                         || !root.TryGetProperty("cmd", out var cmd) || cmd.ValueKind != JsonValueKind.String || cmd.GetString() != "hello"
                         || !root.TryGetProperty("codecs", out var codecs) || codecs.ValueKind != JsonValueKind.Array) return null;
+                    // No microphone from this browser: the radio's sound device isn't opened for it.
+                    _listenOnly = root.TryGetProperty("listenOnly", out var listen) && listen.ValueKind == JsonValueKind.True;
                     return ChooseCodec(codecs.EnumerateArray()
                         .Select(c => c.ValueKind == JsonValueKind.String ? c.GetString() : null).ToList());
                 }
@@ -304,7 +307,7 @@ namespace Icom_Web_Control.Services.Audio
             {
                 Gain(samples, _txGain, ref _txPeak);
                 // The meter works with TX off, so the level can be set first.
-                if (owner._micMayPass()) owner._output.Write(samples);
+                if (!_listenOnly && owner._micMayPass()) owner._output.Write(samples);
             }
 
             // On the capture's own pump thread.

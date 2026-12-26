@@ -29,10 +29,10 @@ public class RemoteAudioServiceTests
             NullLogger<RemoteAudioService>.Instance);
     }
 
-    private async Task<(FakeSocket Socket, Task Run)> Connect(string codec = "pcm16")
+    private async Task<(FakeSocket Socket, Task Run)> Connect(string codec = "pcm16", bool listenOnly = false)
     {
         var socket = new FakeSocket();
-        socket.FromBrowser(AudioWireProtocol.FrameControl(0, new { cmd = "hello", codecs = new[] { codec } }));
+        socket.FromBrowser(AudioWireProtocol.FrameControl(0, new { cmd = "hello", codecs = new[] { codec }, listenOnly }));
         var run = _audio.RunAsync(socket, default);
         Assert.Equal("ready", (await socket.NextControl()).GetProperty("cmd").GetString());
         return (socket, run);
@@ -190,6 +190,28 @@ public class RemoteAudioServiceTests
         Assert.Null(_output.OpenedOn);
         socket.BrowserCloses();
         await run;
+    }
+
+    [Fact]
+    public async Task ListeningOnlyNeverOpensTheRadiosSoundDeviceOrPassesAMicrophone()
+    {
+        _keyed = true;
+        var (socket, run) = await Connect(listenOnly: true);
+        // A browser that sends a microphone anyway.
+        socket.FromBrowser(AudioWireProtocol.Frame(AudioConstants.MsgPcmTx, 1, Pcm(1000)));
+        while ((await socket.NextControl("levels")).GetProperty("tx").GetDouble() == 0) { }
+        _input.Give(new float[AudioConstants.FrameSamples]);
+        await socket.Next(AudioConstants.MsgPcmRx);
+        Assert.Null(_output.OpenedOn);
+        Assert.Equal(0, _output.Samples);
+        socket.BrowserCloses();
+        await run;
+
+        // The next session, with a microphone, gets the device as usual.
+        var (again, second) = await Connect();
+        Assert.Equal("Speakers (USB Audio CODEC)", _output.OpenedOn);
+        again.BrowserCloses();
+        await second;
     }
 
     [Fact]

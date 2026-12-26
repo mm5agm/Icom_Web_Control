@@ -103,7 +103,7 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
             if (_loginRefused) return false;
 
             var address = await ResolveAsync(_link.Host);
-            if (address is null) return Failed($"IWC can't find {_link.Host} on the network. Check the radio's network address in Settings → Radio & CAT.");
+            if (address is null) return Failed($"IWC can't find {_link.Host} on the network. Check the radio's network address in Settings → Network → Radio Connection.");
             // Before anything is sent: the login must never leave the operator's own network.
             if (!HomeNetwork.Contains(address))
                 return Failed($"{_link.Host} is an internet address, so IWC hasn't sent the radio's user ID and password to it. " +
@@ -125,7 +125,7 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
                 _loginRefused = session.Control.WrongLogin;
                 await Task.Run(session.Dispose);
                 return Failed(_loginRefused
-                    ? $"The radio at {_link.Host} refused the network user ID or password. Enter them again in Settings → Radio & CAT."
+                    ? $"The radio at {_link.Host} refused the network user ID or password. Enter them again in Settings → Network → Radio Connection."
                     : $"IWC couldn't connect to the radio at {_link.Host}: {problem}. Check that it is switched on and on the network, and that Network Control is ON " +
                       "(in the radio's SET menu, under Network; it takes effect after the radio is switched off and on). If IWC or another program stopped suddenly while connected, the radio can take a minute or two to let go. IWC keeps trying.");
             }
@@ -243,7 +243,7 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
     }
 
     /// <summary>What anyone who tries to transmit is told, until IWC can do it over the network.</summary>
-    public const string NoTransmit = "IWC doesn't transmit over the network yet. To transmit, connect the radio's USB lead, then in Settings → Radio & CAT switch Full network operation off and choose USB only.";
+    public const string NoTransmit = "IWC doesn't transmit over the network yet. To transmit, connect the radio's USB lead, then in Settings → Network → Radio Connection switch Full network operation off and choose USB only.";
 
     private bool TransmitRefused(byte[] frame)
     {

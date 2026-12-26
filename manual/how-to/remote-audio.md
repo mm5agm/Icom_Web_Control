@@ -21,13 +21,13 @@ On the PC the radio is connected to:
 2. On the **Network** tab, open **Remote Audio** and tick **Enable Remote Audio**.
 3. Press **Save Settings**.
 
-**With no USB lead**, switch on [Full network operation](network-connection.md#full-network-operation-no-usb-lead) instead of choosing an audio input device. You can listen, but your microphone isn't sent to the radio yet.
+**With no USB lead**, switch on [Full network operation](network-connection.md#full-network-operation-no-usb-lead) instead of choosing an audio input device. You can listen, but your microphone isn't sent to the radio yet, so **Listen only** is ticked for you.
 
 IWC finds the radio's sound device for your voice by itself. To choose it, open the [Voice Keyer](voice-keyer.md) page, then **Setup**, **Play to (the radio)**. If IWC can't find one, Remote Audio still lets you listen, and says so on the page. It never sends your voice to the PC's own speakers instead.
 
 ## Set up HTTPS
 
-Browsers only allow the microphone on a secure page, and Remote Audio needs the microphone allowed even if you only want to listen. On the radio's own PC, `http://localhost:8080` is enough. From anywhere else, turn on HTTPS: the steps are in [HTTPS, for a browser on another computer](cw-paddle.md#https-for-a-browser-on-another-computer). Then open `https://` followed by the PC's address and `:8444`.
+Browsers only allow this kind of sound, and the microphone, on a secure page, even if you only want to listen. On the radio's own PC, `http://localhost:8080` is enough. From anywhere else, turn on HTTPS: the steps are in [HTTPS, for a browser on another computer](cw-paddle.md#https-for-a-browser-on-another-computer). Then open `https://` followed by the PC's address and `:8444`.
 
 Anyone on your network who can open IWC can listen and transmit. Set a [web page password](../reference/settings.md#web-server-settings) if you share the network. Don't forward IWC's ports on your router: from outside the house, use a VPN.
 
@@ -35,11 +35,15 @@ Anyone on your network who can open IWC can listen and transmit. Set a [web page
 
 Open it in whichever place suits you:
 
-- **On the Radio panel**, press **AUDIO**, with the other window keys under the meter. *New in v1.7.2-pre2.*
+- **On the Radio panel**, press **AUDIO** (the key with the headphones), with the other window keys under the meter. *New in v1.7.2-pre2.*
 - **On the Classic page**, press **Audio**, beside **FM Rep**. *New in v1.7.2-pre2.*
 - **From the menu**, choose **Remote Audio**. It opens in a browser tab of its own.
 
 On the Radio panel and the Classic page it opens as a panel you can drag about, so you can see the meters while you talk. To move it to another screen, press **⇱** on the Radio panel or **Pop out** on Classic. **Reattach** puts it back. Moving it either way stops the sound, so press **Start audio** again. **Closing the panel, or leaving the page it is on, stops the audio too.**
+
+**Just want to listen?** Tick **Listen only (no microphone)**, then press **Start audio**. The browser doesn't ask for a microphone, so you don't need to have one, and **TX** stays off. *New in the next pre-release.*
+
+To talk as well:
 
 1. Press **Start audio**, and allow the microphone when the browser asks.
 2. Set **Radio volume** for comfortable listening.
@@ -69,8 +73,8 @@ Opus is used if your browser has it. The choice takes effect the next time you p
 | What you see | What to do |
 |---|---|
 | *Remote Audio is off* | Turn it on in **Settings**, **Network** tab, then reload the page. |
-| *Browsers only allow the microphone on a secure page* | Open IWC at its `https://` address. See [Set up HTTPS](#set-up-https). |
-| *The browser refused the microphone* | Allow the microphone for this page in the browser's site settings, then press **Start audio** again. |
+| *Browsers only allow this on a secure page* | Open IWC at its `https://` address. See [Set up HTTPS](#set-up-https). |
+| *The browser refused the microphone* | To listen, tick **Listen only**. To talk, allow the microphone for this page in the browser's site settings, then press **Start audio** again. |
 | It connects, but **Radio level** doesn't move | Choose the other USB entry in **Audio input device**. The radio appears twice in Windows, and one of them is silent. |
 | *Windows has the volume of … at …%*, or *has … muted* | Your voice goes to the radio through a Windows sound device, and its volume is at or under 10%, or muted. Turn it up in Windows under **Settings**, **System**, **Sound**. FT8 programs use the same volume, so note the old setting first. IWC only reads it and never changes it. *New in v1.7.2-pre2.* |
 | TX works but there is no power on SSB | Check **DATA OFF MOD**, and the radio's volume in Windows' Sound settings, then look at **Microphone level** while you speak. |

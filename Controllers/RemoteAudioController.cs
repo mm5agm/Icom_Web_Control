@@ -14,14 +14,16 @@ namespace Icom_Web_Control.Controllers
         private readonly RemoteAudioService _audio;
         private readonly PcVoiceKeyerService _keyer;
         private readonly IRemoteAudioOutput _output;
+        private readonly ProgramSoundService _programs;
 
         public RemoteAudioController(ISettingsService settings, RemoteAudioService audio, PcVoiceKeyerService keyer,
-            IRemoteAudioOutput output)
+            IRemoteAudioOutput output, ProgramSoundService programs)
         {
             _settings = settings;
             _audio = audio;
             _keyer = keyer;
             _output = output;
+            _programs = programs;
         }
 
         public sealed class GainRequest
@@ -45,6 +47,10 @@ namespace Icom_Web_Control.Controllers
                 txGain = RemoteAudioService.ClampGain(s.AudioTxGain),
             });
         }
+
+        /// <summary>The radio's network sound on its way to WSJT-X and other programs.</summary>
+        [HttpGet("programs")]
+        public IActionResult Programs() => Ok(_programs.Now);
 
         /// <summary>
         /// What would stop the operator's voice going out: the radio's MOD input

@@ -112,9 +112,9 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
                 if (want != Wanted.Usb)
                 {
                     if (host.Length == 0)
-                        _missing = "IWC is set to reach the radio over the network, but has no address for it. Enter it in Settings → Radio & CAT, or choose USB there.";
+                        _missing = "IWC is set to reach the radio over the network, but has no address for it. Enter it in Settings → Network → Radio Connection, or choose USB there.";
                     else if (_login.For(host) is not { } login)
-                        _missing = "IWC is set to reach the radio over the network, but has no user ID and password for it. Enter them in Settings → Radio & CAT, or choose USB there.";
+                        _missing = "IWC is set to reach the radio over the network, but has no user ID and password for it. Enter them in Settings → Network → Radio Connection, or choose USB there.";
                     else
                     {
                         _lan = Lan(new LanLink { Host = host, User = login.User, Password = login.Password, ControlPort = want.Port, ReceiveAudio = want.Audio });

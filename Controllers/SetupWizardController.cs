@@ -127,7 +127,7 @@ namespace Icom_Web_Control.Controllers
             // respond". Say why instead.
             string? notReady = network
                 ? _networkLogin?.For(current.NetworkHost) != null ? null
-                    : "Saved. IWC now needs the radio's network address, user ID and password. Finish the wizard, then enter them in Settings → Radio & CAT, " +
+                    : "Saved. IWC now needs the radio's network address, user ID and password. Finish the wizard, then enter them in Settings → Network → Radio Connection, " +
                       "where IWC can also find the radio on your network for you."
                 : ChecksUsbLines() && current.UsbLinesOffConfirmedFor != current.UsbLinesKey()
                 ? $"Saved. IWC won't open {port} until you confirm the radio's USB SEND and USB Keying are OFF: " +

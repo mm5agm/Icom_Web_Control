@@ -145,7 +145,7 @@ namespace Icom_Web_Control.Controllers
 
             var s = await _settings.GetSettingsAsync();
             if (s.FullNetwork)
-                return Ok(new { success = false, error = "Full network operation is on, so the sound comes from the radio's network socket and no device is needed. Check the radio's connection in Settings → Radio & CAT." });
+                return Ok(new { success = false, error = "Full network operation is on, so the sound comes from the radio's network socket and no device is needed. Check the radio's connection in Settings → Network → Radio Connection." });
             s.CwAudioDeviceName = device;
             await _settings.SaveSettingsAsync(s);
 
