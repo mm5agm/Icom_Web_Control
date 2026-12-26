@@ -34,9 +34,9 @@ Once those four are done there is nothing further to do differently, and nothing
 
 ## I have an IC-7100: what works, and what should I avoid?
 
-**The IC-7100 is under test.** It is written from Icom's manual and has only been run against a simulated radio. Nothing has been tried on a real IC-7100 yet, so please treat every part of it as unproven.
+**The IC-7100 is under test.** I don't have one, so it is written from Icom's manual and tested with a simulated radio. One owner uses it on a real IC-7100, for receive, and has reported that the memory keys and the scans work. The rest is still unproven.
 
-**IWC doesn't transmit on an IC-7100 yet.** Those commands have never reached a real radio, so nobody knows yet that they do only what they should. Until an owner has confirmed receive works, IWC refuses them: TX, Tune, CW text from CW Send and keyer memories, voice commands that transmit, and paddle keying by DTR. The radio's own PTT, mic and key still work as normal. The log says "Transmit refused" each time. Tuning, changing band and mode, reading the meters and reading memories are the things to try.
+**IWC doesn't transmit on an IC-7100 yet.** Those commands have never reached a real radio, so nobody knows yet that they do only what they should. For now, IWC refuses them: TX, Tune, CW text from CW Send and keyer memories, voice commands that transmit, and paddle keying by DTR. The radio's own PTT, mic and key still work as normal. The log says "Transmit refused" each time. Tuning, changing band and mode, the meters and the memories are the things to try.
 
 **To set it up:**
 

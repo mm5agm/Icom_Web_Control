@@ -82,8 +82,10 @@ If the level in WSJT-X is too high or low, change it with WSJT-X's own slider or
 - Several programs can listen to **CABLE Output** at once.
 - If the computer's own sound goes quiet after you install the cable, Windows has made the cable its main output. Choose your speakers again in Windows under **Settings → System → Sound**.
 
-!!! warning "Not yet tried with a real radio"
-    So far I have tested it with a tone through VB-CABLE, and with a simulated radio.
+- **If the sound is quiet or the waterfall is narrow, check the IF filter.** The radio keeps a separate filter width for each mode, and WSJT-X usually changes the mode to USB-D. If the filter for USB-D was left narrow, WSJT-X only hears part of the band. Set it to about 3000 Hz.
+
+!!! note "What has been tried"
+    Receive only, on an IC-7300MK2 with no USB lead, through VB-CABLE: decoding on 80, 40 and 20 m for about 20 minutes, with no sound lost on the network.
 
 ## 3. Set the sweep speed
 
