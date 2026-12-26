@@ -117,9 +117,6 @@ public class RadioSetupCheckTests
         var (silent, unread) = New();
         Assert.NotNull((await unread.SetAsync("data-mod")).Error);           // no answer to the read
 
-        silent.Mode = "CW-U";
-        Assert.NotNull((await unread.SetAsync("data-filter")).Error);        // wrong mode
-
         Assert.NotNull((await unread.SetAsync("usb-send")).Error);           // not one of ours
 
         silent.Menu[85] = new byte[] { 1 };
@@ -129,12 +126,77 @@ public class RadioSetupCheckTests
         Assert.Empty(silent.Sets);
     }
 
-    /// <summary>A radio with a menu, a mode and a filter. Any other call fails the test.</summary>
+    [Fact]
+    public async Task FromAnotherModeItOpensTheDataFilterAndComesBack()
+    {
+        var (fake, check) = New();
+        (fake.Mode, fake.Fil) = ("CW-U", 2);
+        fake.Widths["CW-U"] = 250;
+        fake.Widths["DATA-U"] = 350;
+
+        var before = (await check.ReadAllAsync()).Single(i => i.Id == "data-filter");
+        Assert.Equal(("manual", "3000 Hz"), (before.State, before.Want));
+        Assert.Contains("CW-U", before.Note);
+        Assert.Empty(fake.Sets);                                   // checking never changes the mode
+
+        var r = await check.SetAsync("data-filter");
+        Assert.Null(r.Error);
+        Assert.Equal(("ok", "3000 Hz in USB-D (FIL2)"), (r.Item!.State, r.Item.Now));
+        Assert.Equal(new[] { "mode DATA-U", "width 3000", "mode CW-U" }, fake.Sets);
+        Assert.Equal(250, fake.Widths["CW-U"]);                    // CW's own filter is left alone
+    }
+
+    [Fact]
+    public async Task FromAnotherModeAFilterThatIsWideEnoughIsLeftAlone()
+    {
+        var (fake, check) = New();
+        fake.Mode = "USB";
+        fake.Widths["DATA-U"] = 3600;
+        Assert.Equal("ok", (await check.SetAsync("data-filter")).Item!.State);
+        Assert.Equal(new[] { "mode DATA-U", "mode USB" }, fake.Sets);
+    }
+
+    [Fact]
+    public async Task FromAnotherModeTheModeAndFilComeBackWhenTheWidthIsNotTaken()
+    {
+        var (fake, check) = New();
+        (fake.Mode, fake.Fil, fake.IgnoreSets, fake.ModeChangePicksFil1) = ("USB", 3, true, true);
+        fake.Widths["DATA-U"] = 350;
+        var r = await check.SetAsync("data-filter");
+        Assert.Equal("The radio still has 350 Hz.", r.Error);
+        Assert.Equal(("manual", "3000 Hz"), (r.Item!.State, r.Item.Want));
+        Assert.Equal(("USB", 3), (fake.Mode, fake.Fil));
+    }
+
+    [Fact]
+    public async Task AModeThatDoesNotComeBackIsSaid()
+    {
+        var (fake, check) = New();
+        (fake.Mode, fake.StuckInData) = ("USB", true);
+        var r = await check.SetAsync("data-filter");
+        Assert.Equal("The radio didn't go back to USB: choose USB again.", r.Error);
+        Assert.Equal("ok", r.Item!.State);
+    }
+
+    [Fact]
+    public async Task WithNoFilterNumberNothingIsSent()
+    {
+        var (fake, check) = New();
+        (fake.Mode, fake.Fil) = ("USB", -1);
+        Assert.NotNull((await check.SetAsync("data-filter")).Error);
+        Assert.Empty(fake.Sets);
+    }
+
+    /// <summary>A radio with a menu, a mode and a filter width for each mode. Any other call fails the test.</summary>
     public class FakeRadio : DispatchProxy
     {
         public string Model = "IC-7300MK2";
         public string Mode = "DATA-U";
-        public int WidthHz = 3000;
+        public Dictionary<string, int> Widths { get; } = new();
+        public int WidthHz { get => Widths.GetValueOrDefault(Mode, 3000); set => Widths[Mode] = value; }
+        public int Fil = 1;
+        public bool ModeChangePicksFil1;
+        public bool StuckInData;
         public bool IgnoreSets;
         public Dictionary<int, byte[]> Menu { get; } = new();
         public List<string> Sets { get; } = new();
@@ -145,6 +207,15 @@ public class RadioSetupCheckTests
             {
                 case "get_ModelId": return Model;
                 case nameof(IRadioController.GetModeAsync): return Task.FromResult(Mode);
+                case nameof(IRadioController.SetModeAsync):
+                    Sets.Add($"mode {args![1]}");
+                    if (!StuckInData || Mode != "DATA-U") Mode = (string)args[1]!;
+                    if (ModeChangePicksFil1) Fil = 1;
+                    return Task.CompletedTask;
+                case nameof(IRadioController.GetSelectedFilterAsync): return Task.FromResult(Fil);
+                case nameof(IRadioController.SetSelectedFilterAsync):
+                    Fil = (int)args![1]!;
+                    return Task.CompletedTask;
                 case nameof(IRadioController.GetIfFilterWidthHzAsync): return Task.FromResult(WidthHz);
                 case nameof(IRadioController.SetIfFilterWidthHzAsync):
                     Sets.Add($"width {args![1]}");
