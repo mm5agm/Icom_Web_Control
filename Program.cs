@@ -455,6 +455,12 @@ builder.Services.AddSingleton<IRadioStateService>(sp => sp.GetRequiredService<Ra
 builder.Services.AddRazorPages(options =>
     options.Conventions.AddPageRoute("/Index", "flexui"));
 
+// The Memories page posts every row in one form: see WebFormLimits.
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(
+    o => o.ValueCountLimit = Icom_Web_Control.WebFormLimits.ValueCountLimit);
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(
+    o => o.MaxModelBindingCollectionSize = Icom_Web_Control.WebFormLimits.ModelBindingCollectionSize);
+
 // ── Web address (Settings, Web / HTTP, Network Interface) ──────────────────
 // Before this, IWC ignored WebAddress and always listened on every interface.
 // On the first start of this version, any saved value other than 0.0.0.0 is

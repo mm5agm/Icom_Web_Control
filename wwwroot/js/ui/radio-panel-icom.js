@@ -210,7 +210,7 @@ export function startIcomRadioPanel(root, cfg) {
             ...(cfg.hasMemoryMode && cfg.memoryBanks ? [
                 { id: 'bank', label: 'BANK', title: 'Pick memory bank A to E. The radio goes to memory mode' },
             ] : []),
-            // MEM SCAN scans IWC's memories or a bank, RADIO SCAN lists the radio's
+            // M▸SCAN scans IWC's memories or a bank, RADIO SCAN lists the radio's
             // own scans (core scan-keys.js, as YWC). S.SCAN is a one-press select memory scan.
             ...scanKeyDefs({ radioScan: !!cfg.hasRadioScan }),
             ...(cfg.hasRadioScan ? [
