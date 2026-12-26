@@ -39,5 +39,6 @@ window.RWC_SETTINGS_KEYWORDS = {
     'rtty-tuner': 'fsk decoder mark space',
     'rtty-contest-mode': 'cq ww wae',
     'backup-restore': 'export import save copy',
+    'radio-setup-check': 'data mod usb wsjt-x ft8 filter network control voice keyer no power transmit',
     'radio-menu': 'eeprom backup',
 };

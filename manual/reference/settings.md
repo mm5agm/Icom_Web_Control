@@ -68,6 +68,21 @@ On the **Network** tab, under **Radio Connection**. *Before the next pre-release
 | Control port | **50001**, unless you have changed it on the radio. IWC uses the next port up for CI-V, and the one after that for sound. |
 | Test network connection | Signs in with what is on the page, reads the frequency and signs out. Nothing is transmitted or saved. |
 
+## Radio setup check
+
+*New in the next pre-release.* **Settings → Radio → Radio Setup Check** looks at the few settings in the radio's own menus that WSJT-X and IWC need, so you don't have to find them in the radio's menus. Press **Check the radio**. Checking only reads the radio. Each setting shows what the radio has now, and one that needs changing has a **Set it for me** button. IWC sets it, reads it back, and tells you if the radio didn't take it. The same list is on the last page of the setup wizard.
+
+| Setting | Radios | What it's for |
+|---|---|---|
+| **DATA MOD** | IC-7300, IC-7300 MkII, IC-9700 | Where the transmit sound comes from in the data modes. WSJT-X needs **USB** |
+| **Filter width in the data mode** | All | WSJT-X needs a wide filter, because it decodes everything in about 3000 Hz at once. Under 2400 Hz, IWC offers 3000 Hz. The radio keeps a width for each mode, so put it in the data mode you use for FT8 (USB-D) before you check |
+| **DATA OFF MOD** | IC-7300, IC-7300 MkII, IC-9700 | Optional. The Voice Keyer and Remote Audio need USB in it. IWC sets **MIC,USB**, so the microphone still works |
+| **Network Control** | IC-7300 MkII | Optional, for connecting by network. Afterwards, switch the radio off and on again, and type a network user ID and password on the radio: IWC can't set those |
+
+With **Full network operation** on, the two MOD settings are left out, because the USB sound isn't used. On the IC-7100, IWC can only check the filter.
+
+IWC never sets **USB SEND**, **USB Keying** or the CI-V settings here: a wrong one can make the radio transmit, or cut IWC off from it. Nothing is set while the radio is transmitting.
+
 ## Web Server Settings
 
 | Setting | Description |

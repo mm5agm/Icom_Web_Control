@@ -19,7 +19,7 @@ I have tried this on an IC-7300 MkII only. If you try it on an IC-9700, please t
 
 1. Run a network lead from the radio to your router, or to a network switch or mesh unit.
 2. On the IC-7300 MkII press **MENU**, then **SET → Network → Remote Settings**. On the IC-9700 the same items are in **SET → Network**.
-3. Set **Network Control** to **ON**.
+3. Set **Network Control** to **ON**. *New in the next pre-release:* on the IC-7300 MkII, with the USB lead in, IWC can do this step for you: **Settings → Radio → Radio Setup Check** ([Radio setup check](../reference/settings.md#radio-setup-check)). Step 4 can only be done on the radio.
 4. Open **Network User1** and give it an **ID** and a **Password**. The password must be 8 to 16 characters, and not all the same one.
 5. **Switch the radio off and on again.** Until you do, Network Control stays off, whatever the menu says.
 

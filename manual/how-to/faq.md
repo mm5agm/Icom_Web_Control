@@ -8,7 +8,7 @@ This is the most common digital-mode setup pitfall and it's not an IWC problem �
 
 Set `MENU → SET → Connectors → MOD Input → DATA MOD` to **USB**, and set `USB MOD Level` to roughly **30–50%**. With DATA MOD left on MIC or ACC (a common factory default), the radio keys but ignores the USB audio, so you get no power out.
 
-The radio remembers this across power cycles, so it's a once-only change. You can also set it from the Radio panel: press **MOD IN** and pick **USB** under **DATA MOD** ([Radio panel](../reference/radio-panel.md#radio-panel)). USB MOD Level is still set on the radio.
+The radio remembers this across power cycles, so it's a once-only change. You can also set it from the Radio panel: press **MOD IN** and pick **USB** under **DATA MOD** ([Radio panel](../reference/radio-panel.md#radio-panel)). From the next pre-release, **Settings → Radio → Radio Setup Check** checks it and sets it for you ([Radio setup check](../reference/settings.md#radio-setup-check)). USB MOD Level is still set on the radio.
 
 **Windows gotcha — WSJT-X pointed at the wrong "Speakers" endpoint.** Even with the radio set correctly, TX can still produce zero power if WSJT-X is sending audio to the wrong playback device. The IC-7300's USB codec can appear **twice** in Windows' Playback list (`Win+R → mmsys.cpl → Playback`) as two identically-named entries — e.g. two **"Speakers (2- USB Audio Device)"** rows, one flagged *Default Device* and one just *Ready*. Only one of them is actually wired to the radio's modulator. If WSJT-X's **Output** (Settings → Audio → Output) is set to the wrong one, its Tune tone drives that endpoint to full scale (you'll see the green bar move in `mmsys.cpl`) yet the radio makes no power — the audio is going nowhere useful.
 
