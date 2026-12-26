@@ -745,6 +745,29 @@ test('/radio: scope frames light the lamp and are drawn', async () => {
     } finally { await page.close(); }
 });
 
+for (const path of ['/radio', '/RadioSpectrum'])
+    test(`${path}: the arrows at the scope edges move the dial one span`, async () => {
+        const page = await open(path, { settleMs: 1500 });
+        try {
+            await page.waitFor('__rwcTest.handlers.some(h => h.name === "radiostateupdate")', { what: 'the radio hub handler' });
+            await page.state('FrequencyA', 14_100_000);
+            const bins = Array.from({ length: 475 }, () => -110);
+            await page.state('SdrStatus', { sdrId: 'A', status: 'streaming' });
+            await page.state('SpectrumUpdate', { sdrId: 'A', bins, centreHz: 14_100_000, spanHz: 50_000, mode: 'Center' });
+            const pane = path === '/radio' ? '.rp-specpane-A' : '[data-pane="A"]';
+            const press = dir => page.eval(`document.querySelector('${pane} .rp-jump-${dir}').click()`);
+            const wrote = async () => (await page.writes()).filter(x => x.path === '/api/cat/frequency/a').map(x => x.body?.frequencyHz);
+            await press('up');
+            await sleep(300);
+            expect(JSON.stringify(await wrote()) === '[14150000]', `▶ wrote ${JSON.stringify(await wrote())}`);
+            await press('dn');
+            await press('dn');
+            await sleep(300);
+            expect((await wrote()).at(-1) === 14_050_000, `◀ twice wrote ${JSON.stringify(await wrote())}`);
+            expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+        } finally { await page.close(); }
+    });
+
 // The cross-band peek only runs while some page reports the watch pane on
 // screen; the board must report its spectrum tab, not only Classic.
 test('/radio: the spectrum tabs tell the hub which panes are on screen', async () => {
