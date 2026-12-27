@@ -458,7 +458,7 @@ take before shipping, not after.
 |---|---|---|
 | **1** | CI-V and the scope over LAN, behind three environment variables (gone in stage 2). **Built.** | USB unchanged; receive controls, meters and scope work over LAN |
 | 2 | Settings (USB / network / automatic), Detect, Test connection, user ID and password; Diagnostics; setup wizard; manual. First pre-release after this. **Built.** | Clean behaviour with the cable out, Network Control off, wrong password, another program connected |
-| 3 | Transmit over LAN | Transmit tests, including losing the network while transmitting |
+| 3 | Transmit over LAN: keying, tuning, CW and the radio's own voice memories. IC-7300MK2 only. **Built**, off by default, not yet tried through IWC on a real radio. | Transmit tests, including losing the network while transmitting |
 | 4 | Receive audio (port 50003) into Remote Audio, CW reader, RTTY and recorder | An hour with no dropouts or drift |
 | 5 | Microphone audio to the radio | Transmit tests |
 
@@ -474,7 +474,34 @@ Decisions changed since August:
 - Auto with no address and login is plain USB, with no probe. A refused login does not fall back to USB.
 - The user ID and password are in their own file (`RadioNetworkLoginStore`), not in the settings file, which is exported and backed up. They are encrypted with Data Protection and stored with the address they were typed for, and are never sent to another address.
 - `HomeNetwork` allows only addresses on this computer's own networks. IWC won't sign in to an internet address.
-- Transmit is refused over LAN until stage 3 (`IRadioController.TransmitRefusal`). That includes what would reach the radio by a USB lead that is also in: the paddle's key port, and voice messages, which VOX could transmit.
+- Transmit was refused over LAN until stage 3 (`IRadioController.TransmitRefusal`). That included what would reach the radio by a USB lead that is also in: the paddle's key port, and voice messages, which VOX could transmit.
+
+### Stage 3 as built
+
+- `NetworkTransmitGuard` sits in front of the link. Before every keying command it reads the radio's CI-V Time-Out Timer and VOX. It refuses to key with the timer off or unread, and switches VOX off. Over USB it does nothing.
+- `RadioProfile.CivTimeOutTimerItem` says which models may transmit over LAN: only those where the timer has been seen to stop a real radio. Today that is the IC-7300MK2.
+- Letting go is never refused. IWC lets go before it signs out, when the link is thrown away, and as soon as it is back after a lost link.
+- A keying packet that was lost is not sent again late, or after letting go.
+- The Morse paddle's key port stays refused with full network operation. Sound to the radio is stage 5, below.
+
+### Losing the network while transmitting (IC-7300MK2, 2026-12-27, dummy load, a bench program, not IWC)
+
+| CI-V Time-Out Timer | What happened | Result |
+|---|---|---|
+| OFF | normal unkey | receive in 0.1 s |
+| OFF | program signed off, was killed, or network lead pulled | still transmitting after 120 s; stopped over USB |
+| 3 min | program killed, or network lead pulled | stopped by itself 179.9 s after transmit began |
+
+### Stage 5 as built (simulated radio only)
+
+- Transmit sound is asked for at sign-in only with full network operation and network transmit both on: 48 kHz, 16-bit, mono, with a 150 ms buffer in the radio.
+- `NetworkTransmitSound` is the only sender. It sends 20 ms at a time on the PC's clock, 40 ms ahead, while the link holds PTT (`1C 00 01`). `CivNetworkBusService.SendSound` checks PTT and both switches again.
+- One source at a time: a recorded message, else the operator's microphone while IWC's own keying holds transmit, else WSJT-X's cable while a rigctld client holds it, else silence. Nothing from before the radio was keyed is sent.
+- `ProgramTransmitSoundService` records a second virtual cable, and refuses the one that carries receive sound.
+- Sound that stops never unkeys the radio by itself. The transmit watchdog and the radio's own timer still do.
+- To find out on a real radio: whether it accepts this stream, whether receive sound stops while it transmits, and the delay.
+
+The keying in the table was a CI-V command with no sound. The timer probably ends a normal over longer than its time too; that wasn't tried.
 
 ### Measured on an IC-7300MK2, receive only
 
@@ -493,8 +520,8 @@ If IWC is killed or the PC loses power, the radio keeps the session. This was fo
 
 ### Not known yet
 
-- What the radio does if the network drops while transmitting. Stage 3 waits for this.
-- Two LAN programs at once, pulling the network lead, switching on from standby over LAN, and any other model.
+- Whether an IC-9700's timer stops it in the same way. Transmitting over LAN stays refused there until someone has tried it.
+- Two LAN programs at once, switching on from standby over LAN, and any other model.
 
 Related: `iwc-clone-split-plan.md` (this is not one of its phases — it postdates
 the plan), and the `iwc-lan-transport-opportunity` memory note for the raw

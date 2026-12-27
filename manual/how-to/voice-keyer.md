@@ -27,7 +27,7 @@ Choose **This computer** if you operate remotely or want more than eight message
 
 ## This computer: setting up the radio
 
-The radio has to transmit the sound that comes in over USB. On the radio, set **DATA OFF MOD** to **USB**, or to **MIC,USB** so the microphone still works too: **MENU → SET → Connectors → MOD Input → DATA OFF MOD**. **MOD IN** on the Radio panel sets it as well.
+The radio has to transmit the sound that comes in over USB. On the radio, set **DATA OFF MOD** to **USB**, or to **MIC,USB** so the microphone still works too: **MENU → SET → Connectors → MOD Input → DATA OFF MOD**. **MOD IN** on the Radio panel sets it as well. With no USB lead, on an IC-7300 MkII, it has to be **LAN** instead: see [Sending sound to the radio](network-connection.md#sending-sound-to-the-radio).
 
 On an IC-7300, IC-7300MK2 and IC-9700, IWC reads DATA OFF MOD before every message and refuses to transmit unless it includes USB.
 

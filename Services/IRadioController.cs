@@ -120,6 +120,13 @@ namespace Icom_Web_Control.Services
     /// Frequencies are always in Hz. Modes are the app's display strings
     /// (e.g. "USB", "LSB", "CW-U"), matching what RadioStateService stores.
     /// </summary>
+    /// <param name="OnNetwork">IWC is connected to the radio over the network now.</param>
+    /// <param name="Proved">This model's time-out timer is known to stop it.</param>
+    /// <param name="TimerMinutes">The timer: minutes, 0 for off, null if not read.</param>
+    /// <param name="Refusal">Why IWC won't transmit over the network, or null when it will.</param>
+    /// <param name="Problem">Why the timer wasn't set, when that was asked for.</param>
+    public sealed record NetworkTransmitStatus(bool OnNetwork, bool Proved, int? TimerMinutes, string? Refusal, string? Problem);
+
     public interface IRadioController
     {
         /// <summary>Open the link to the radio. Returns false on failure (no throw for the common "radio absent" case).</summary>
@@ -170,6 +177,17 @@ namespace Icom_Web_Control.Services
         /// audio into it (VOX), must check this first.
         /// </summary>
         string? TransmitRefusal => null;
+
+        /// <summary>Why VOX can't be switched on over the link in use, or null when it can.</summary>
+        string? VoxRefusal => null;
+
+        /// <summary>
+        /// Where transmitting over the network stands, for the Settings page: reads the radio's
+        /// CI-V Time-Out Timer. With <paramref name="setTimer"/>, sets that to 3 minutes first.
+        /// Never transmits.
+        /// </summary>
+        Task<NetworkTransmitStatus> GetNetworkTransmitAsync(bool setTimer, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new NetworkTransmitStatus(false, false, null, null, setTimer ? "IWC isn't connected to the radio over the network." : null));
 
         // -- Antenna tuner (CI-V 1C 01) -----------------------------------------
         // The IC-7300's internal ATU. Unlike the Yaesu AC command, CI-V reports a

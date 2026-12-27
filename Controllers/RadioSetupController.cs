@@ -29,8 +29,11 @@ namespace Icom_Web_Control.Controllers
             _logger = logger;
         }
 
-        private async Task<RadioSetupCheck> CheckAsync() => new(_radio, (await _settings.GetSettingsAsync()).FullNetwork,
-            _state.ActiveVfo == 1 ? RadioVfo.B : RadioVfo.A, () => _state.IsTransmitting);
+        private async Task<RadioSetupCheck> CheckAsync()
+        {
+            var s = await _settings.GetSettingsAsync();
+            return new(_radio, s.FullNetwork, _state.ActiveVfo == 1 ? RadioVfo.B : RadioVfo.A, () => _state.IsTransmitting, s.NetworkTransmit);
+        }
 
         private const string NotConnected = "The radio isn't connected. Connect it, then check again.";
         private const string Busy = "IWC is already checking the radio. Try again in a moment.";

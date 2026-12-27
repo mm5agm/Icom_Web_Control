@@ -76,6 +76,8 @@ GetMonitorLevelPercentAsync()
   FE FE 94 E0 14 15 FD
 GetNbLevelAsync()
   FE FE 94 E0 14 12 FD
+GetNetworkTransmitAsync(True)
+GetNetworkTransmitAsync(False)
 GetNoiseBlankerAsync()
   FE FE 94 E0 16 22 FD
 GetNoiseReductionAsync()

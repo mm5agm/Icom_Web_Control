@@ -1,4 +1,4 @@
-// Says why IWC wouldn't transmit (POST /api/cat/tx answered 409), so a TX button
+// Says why IWC wouldn't transmit (the server answered 409), so a TX button
 // that does nothing isn't a mystery. Gone after 10 s, or when clicked.
 window.showTxRefused = async function (response) {
     if (response.status !== 409) return;

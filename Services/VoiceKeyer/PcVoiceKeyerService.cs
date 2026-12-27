@@ -6,13 +6,14 @@ namespace Icom_Web_Control.Services.VoiceKeyer
     /// <summary>
     /// The PC voice keyer: voice messages kept as .wav files on this PC,
     /// recorded from a PC microphone, played by keying the radio over CI-V
-    /// (1C 00 01) and sending the sound to the radio's USB sound device.
+    /// (1C 00 01) and sending the sound to the radio's USB sound device, or
+    /// over the network with full network operation (NetworkTransmitSound).
     ///
     /// Playing TRANSMITS, so the rules are strict:
     /// - only from the operator's press, never on its own;
     /// - only in LSB, USB, AM or FM, with the radio connected and receiving;
     /// - only when the radio takes SSB audio from USB (DATA OFF MOD is USB or
-    ///   MIC,USB), where IWC can read that setting;
+    ///   MIC,USB; LAN over the network), where IWC can read that setting;
     /// - only to a chosen USB sound device, never the Windows default, so the
     ///   radio is never keyed while the sound goes to the PC's speakers;
     /// - unkeyed when the sound ends, on Stop, if the sound fails, after the
@@ -33,6 +34,7 @@ namespace Icom_Web_Control.Services.VoiceKeyer
         private readonly IPcVoiceAudio _audio;
         private readonly ILogger<PcVoiceKeyerService> _logger;
         private readonly Func<global::Icom_Web_Control.Services.Audio.RadioAudioDevices.Found> _radioDevices;
+        private readonly global::Icom_Web_Control.Services.Audio.NetworkTransmitSound? _network;
         private readonly SemaphoreSlim _gate = new(1, 1);
 
         private string? _playingId;
@@ -45,8 +47,10 @@ namespace Icom_Web_Control.Services.VoiceKeyer
 
         public PcVoiceKeyerService(IRadioController radio, RadioStateService state, ISettingsService settings,
             PcVoiceMessageStore store, IPcVoiceAudio audio, ILogger<PcVoiceKeyerService> logger,
-            Func<global::Icom_Web_Control.Services.Audio.RadioAudioDevices.Found>? radioDevices = null)
+            Func<global::Icom_Web_Control.Services.Audio.RadioAudioDevices.Found>? radioDevices = null,
+            global::Icom_Web_Control.Services.Audio.NetworkTransmitSound? network = null)
         {
+            _network = network;
             _radioDevices = radioDevices ?? global::Icom_Web_Control.Services.Audio.RadioAudioDevices.Find;
             _radio = radio;
             _state = state;
@@ -77,6 +81,13 @@ namespace Icom_Web_Control.Services.VoiceKeyer
                 return (vfo, mode, $"VFO {vfo} is in {mode}. Voice messages play only in LSB, USB, AM or FM.");
             return (vfo, mode, null);
         }
+
+        /// <summary>With full network operation messages go over the network, and the USB sound device isn't used.</summary>
+        public async Task<bool> OverNetworkAsync() => (await _settings.GetSettingsAsync()).FullNetwork;
+
+        /// <summary>Why the network can't take a message's sound, or null when it can or isn't used. Keying anyway would transmit nothing.</summary>
+        public async Task<string?> NetworkSoundRefusalAsync() =>
+            !await OverNetworkAsync() ? null : _network is null ? "IWC can't send sound to the radio over the network." : _network.Problem;
 
         /// <summary>The name every Icom and Yaesu USB sound device carries. As an input it is the receiver, not a microphone.</summary>
         public const string RadioCodec = "USB Audio CODEC";
@@ -128,7 +139,7 @@ namespace Icom_Web_Control.Services.VoiceKeyer
         }
 
         /// <summary>
-        /// Null when DATA OFF MOD includes USB, or when this radio's MOD input
+        /// Null when DATA OFF MOD includes USB (over the network, when it is LAN), or when this radio's MOD input
         /// can't be read (then the operator's setup is trusted); otherwise why not.
         /// </summary>
         public async Task<string?> ModInputRefusalAsync(CancellationToken ct)
@@ -138,6 +149,9 @@ namespace Icom_Web_Control.Services.VoiceKeyer
             var state = await ModInput.ReadAsync(_radio, items, ct);
             if (state.DataOff is not int i) return "Couldn't read DATA OFF MOD from the radio, so IWC can't tell whether it takes audio from USB.";
             var name = items.Choices[i];
+            if (await OverNetworkAsync())
+                return name == "LAN" ? null
+                    : $"DATA OFF MOD is {name}, so the radio won't hear IWC over the network. Set it to LAN with MOD IN on the Radio panel (the radio's own microphone doesn't work while it is on LAN).";
             return name.Contains("USB", StringComparison.Ordinal)
                 ? null
                 : $"DATA OFF MOD is {name}, so the radio won't hear the PC. Set it to MIC,USB with MOD IN on the Radio panel (the mic still works).";
@@ -156,7 +170,9 @@ namespace Icom_Web_Control.Services.VoiceKeyer
                 var (vfo, mode, refusal) = Check();
                 if (refusal is not null) return Refuse(message, refusal);
                 if (_state.IsTransmitting) return Refuse(message, "The radio is already transmitting.");
-                var device = await OutputDeviceAsync();
+                if (await NetworkSoundRefusalAsync() is { } noSound) return Refuse(message, noSound);
+                var network = await OverNetworkAsync() ? _network : null;
+                var device = network is null ? await OutputDeviceAsync() : "the network";
                 if (device is null) return Refuse(message, "Choose the radio's USB sound device under Sound devices first.");
                 if (await ModInputRefusalAsync(ct) is { } mod) return Refuse(message, mod);
 
@@ -166,9 +182,17 @@ namespace Icom_Web_Control.Services.VoiceKeyer
                     message.Name, message.Seconds, device, vfo, mode);
                 _keyed = true;
                 await _radio.SetTransmitAsync(true, ct);
+                // Over the network the radio is asked again just before it is keyed.
+                if (_radio.TransmitRefusal is { } late)
+                {
+                    await UnkeyLockedAsync("not keyed");
+                    return Refuse(message, late);
+                }
                 await Task.Delay(KeyToAudioMs, ct);
 
-                var error = _audio.Play(_store.PathFor(message.Id), device, () => _ = UnkeyAsync(gen, "message ended"));
+                void Ended() => _ = UnkeyAsync(gen, "message ended");
+                var path = _store.PathFor(message.Id);
+                var error = network is null ? _audio.Play(path, device, Ended) : network.Play(path, Ended);
                 if (error is not null)
                 {
                     await UnkeyLockedAsync("sound failed: " + error);
@@ -216,6 +240,7 @@ namespace Icom_Web_Control.Services.VoiceKeyer
             _generation++;
             _playingId = null;
             try { _audio.StopPlaying(); } catch (Exception ex) { _logger.LogDebug(ex, "PC voice stop playing"); }
+            _network?.StopPlaying();
             if (!_keyed) return;
             _keyed = false;
             _logger.LogInformation("PC voice message: unkey 1C 00 00 ({Why})", why);

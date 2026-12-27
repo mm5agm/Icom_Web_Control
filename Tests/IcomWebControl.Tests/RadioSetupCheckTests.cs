@@ -10,12 +10,12 @@ namespace IcomWebControl.Tests;
 /// </summary>
 public class RadioSetupCheckTests
 {
-    private static (FakeRadio Fake, RadioSetupCheck Check) New(string model = "IC-7300MK2", bool fullNetwork = false, bool transmitting = false)
+    private static (FakeRadio Fake, RadioSetupCheck Check) New(string model = "IC-7300MK2", bool fullNetwork = false, bool transmitting = false, bool networkTransmit = false)
     {
         var radio = DispatchProxy.Create<IRadioController, FakeRadio>();
         var fake = (FakeRadio)(object)radio;
         fake.Model = model;
-        return (fake, new RadioSetupCheck(radio, fullNetwork, RadioVfo.A, () => transmitting));
+        return (fake, new RadioSetupCheck(radio, fullNetwork, RadioVfo.A, () => transmitting, networkTransmit));
     }
 
     [Theory]
@@ -27,6 +27,23 @@ public class RadioSetupCheckTests
     [InlineData("STUB", false, "")]
     public void EachRadioGetsItsOwnItems(string model, bool fullNetwork, string ids) =>
         Assert.Equal(ids, string.Join(",", New(model, fullNetwork).Check.Ids));
+
+    // Over the network the radio's transmit sound comes from LAN.
+    [Fact]
+    public async Task TransmittingOverTheNetworkNeedsLan()
+    {
+        var (fake, check) = New(fullNetwork: true, networkTransmit: true);
+        Assert.Null(check.LeftOut);
+        fake.Menu[85] = [1];
+        fake.Menu[84] = [3];
+        var got = await check.ReadAllAsync();
+        Assert.Equal(("fix", "LAN"), (got.Single(i => i.Id == "data-mod").State, got.Single(i => i.Id == "data-mod").Want));
+        Assert.Equal("optional", got.Single(i => i.Id == "data-off-mod").State);
+        Assert.Equal("ok", (await check.SetAsync("data-mod")).Item!.State);
+        Assert.Equal(new[] { "menu 85=5" }, fake.Sets);
+        // Not on a radio whose timer hasn't been tested.
+        Assert.DoesNotContain("data-mod", New("IC-9700", true, networkTransmit: true).Check.Ids);
+    }
 
     [Fact]
     public void WhatIsLeftOutIsSaid()

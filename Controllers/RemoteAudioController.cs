@@ -15,15 +15,17 @@ namespace Icom_Web_Control.Controllers
         private readonly PcVoiceKeyerService _keyer;
         private readonly IRemoteAudioOutput _output;
         private readonly ProgramSoundService _programs;
+        private readonly ProgramTransmitSoundService _fromPrograms;
 
         public RemoteAudioController(ISettingsService settings, RemoteAudioService audio, PcVoiceKeyerService keyer,
-            IRemoteAudioOutput output, ProgramSoundService programs)
+            IRemoteAudioOutput output, ProgramSoundService programs, ProgramTransmitSoundService fromPrograms)
         {
             _settings = settings;
             _audio = audio;
             _keyer = keyer;
             _output = output;
             _programs = programs;
+            _fromPrograms = fromPrograms;
         }
 
         public sealed class GainRequest
@@ -42,7 +44,8 @@ namespace Icom_Web_Control.Controllers
                 streaming = _audio.Streaming,
                 fullNetwork = s.FullNetwork,
                 receiveDevice = s.FullNetwork ? "the radio, over the network" : string.IsNullOrWhiteSpace(s.CwAudioDeviceName) ? null : s.CwAudioDeviceName,
-                transmitDevice = s.FullNetwork ? null : await _keyer.OutputDeviceAsync(),
+                networkTransmit = s.FullNetwork && s.NetworkTransmit,
+                transmitDevice = s.FullNetwork ? s.NetworkTransmit ? "the radio, over the network" : null : await _keyer.OutputDeviceAsync(),
                 rxGain = RemoteAudioService.ClampGain(s.AudioRxGain),
                 txGain = RemoteAudioService.ClampGain(s.AudioTxGain),
             });
@@ -52,17 +55,22 @@ namespace Icom_Web_Control.Controllers
         [HttpGet("programs")]
         public IActionResult Programs() => Ok(_programs.Now);
 
+        /// <summary>WSJT-X's transmit sound on its way to the radio over the network.</summary>
+        [HttpGet("programs/transmit")]
+        public IActionResult ProgramsTransmit() => Ok(_fromPrograms.Now);
+
         /// <summary>
         /// What would stop the operator's voice going out: the radio's MOD input
-        /// not being USB, or Windows having the radio's sound device muted or
+        /// not being USB (LAN over the network), or Windows having the radio's sound device muted or
         /// turned right down. Reads only; changes neither.
         /// </summary>
         [HttpGet("transmit-check")]
         public async Task<IActionResult> TransmitCheck(CancellationToken ct)
         {
-            // Nothing is transmitted over the network, and the page has already been told.
-            if ((await _settings.GetSettingsAsync()).FullNetwork) return Ok(new { warnings = Array.Empty<string>() });
-            var device = await _keyer.OutputDeviceAsync();
+            var s = await _settings.GetSettingsAsync();
+            // With transmitting over the network off, the page has already been told.
+            if (s.FullNetwork && !s.NetworkTransmit) return Ok(new { warnings = Array.Empty<string>() });
+            var device = s.FullNetwork ? null : await _keyer.OutputDeviceAsync();
             var warnings = new[]
             {
                 await _keyer.ModInputRefusalAsync(ct),

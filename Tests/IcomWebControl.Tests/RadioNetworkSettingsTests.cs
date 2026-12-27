@@ -178,6 +178,31 @@ public sealed class RadioNetworkSettingsTests : IDisposable
         Assert.Equal(0, _usb.Opens);
     }
 
+    // The link can only key the radio when Settings says so, so changing that means a new link.
+    [Fact]
+    public async Task SwitchingTransmitOnOrOffSignsInAgain()
+    {
+        Assert.False(new ApplicationSettings().NetworkTransmit);
+        Use("Network");
+        byte[] key = [0xFE, 0xFE, FakeLanRadio.Address, 0xE0, 0x1C, 0x00, 0x01, 0xFD];
+        Assert.True(await Connect());
+        Assert.Null(await _link.TransactAsync(key, CivProtocol.AckOk));
+        Assert.False(_radio.Keyed);
+
+        _settings.Settings.NetworkTransmit = true;
+        Assert.True(await Connect());
+        Assert.NotNull(await _link.TransactAsync(key, CivProtocol.AckOk));
+        Assert.True(_radio.Keyed);
+
+        _settings.Settings.NetworkTransmit = false;
+        Assert.True(await Connect());
+        for (int i = 0; i < 50 && _radio.Keyed; i++) await Task.Delay(50);
+        Assert.False(_radio.Keyed);     // let go when the old link was closed
+        Assert.Null(await _link.TransactAsync(key, CivProtocol.AckOk));
+        Assert.Equal(2, _radio.Logouts);
+        Assert.False(_radio.Keyed);
+    }
+
     [Fact]
     public async Task SwitchingFullNetworkOffGoesBackToWhatWasThere()
     {
@@ -274,7 +299,7 @@ public sealed class RadioNetworkSettingsTests : IDisposable
         Assert.True(await Connect());
         await _link.TransactAsync(ReadFrequency, 0x03);
         await _link.CloseAsync();
-        var api = new RadioNetworkController(_link, _login);
+        var api = new RadioNetworkController(_link, _login, null!);
         var answer = Body(await api.Test(new() { Host = Home, Port = _radio.Port }));
         Assert.True(answer.GetProperty("success").GetBoolean(), answer.ToString());
         var everything = string.Join("\n", _logs.Lines) + answer + JsonSerializer.Serialize(_settings.Settings);
@@ -296,7 +321,7 @@ public sealed class RadioNetworkSettingsTests : IDisposable
     [Fact]
     public async Task TheTestSignsInReadsTheFrequencyAndSignsOut()
     {
-        var api = new RadioNetworkController(_link, _login);
+        var api = new RadioNetworkController(_link, _login, null!);
         var r = Body(await api.Test(new() { Host = Home, Port = _radio.Port, User = FakeLanRadio.User, Password = FakeLanRadio.Password }));
         Assert.True(r.GetProperty("success").GetBoolean(), r.ToString());
         Assert.Contains("14.1", r.GetProperty("message").GetString());
@@ -313,7 +338,7 @@ public sealed class RadioNetworkSettingsTests : IDisposable
     [InlineData(Home, "", "Enter both")]
     public async Task TheTestSaysWhatIsWrong(string host, string password, string says)
     {
-        var api = new RadioNetworkController(_link, _login);
+        var api = new RadioNetworkController(_link, _login, null!);
         var r = Body(await api.Test(new() { Host = host, Port = _radio.Port, User = FakeLanRadio.User, Password = password }));
         Assert.False(r.GetProperty("success").GetBoolean());
         Assert.Contains(says, r.GetProperty("message").GetString());

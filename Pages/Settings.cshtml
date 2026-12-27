@@ -2517,8 +2517,8 @@
                                 Remote Audio. USB is never used, even if the network fails.
                             </div>
                             <div class="alert alert-warning py-2 px-3 mt-2 mb-0" id="fullNetworkLimits" hidden>
-                                <strong>IWC doesn&rsquo;t transmit over the network yet</strong>, so this is for listening.
-                                The CW paddle, and FSK keying from another program, need the USB lead.
+                                <strong>To transmit this way, switch on Transmit over the network below.</strong> Until then your microphone,
+                                recorded messages and WSJT-X aren&rsquo;t transmitted. The CW paddle, and FSK keying from another program, need the USB lead.
                                 New, and not yet tried by other users: please say how it goes.
                             </div>
                         </div>
@@ -2551,6 +2551,23 @@
                                     sound input in WSJT-X. Only virtual cables are listed, so the sound can never reach a transmitter by mistake.
                                     <a href="/docs/how-to/network-connection.html#wsjt-x-and-other-programs">More in the manual</a>.
                                 </div>
+                                <div id="programTransmitGroup" class="mt-3" hidden>
+                                    <label asp-for="Settings.ProgramTransmitSoundDevice" class="form-label">Take WSJT-X&rsquo;s transmit sound from</label>
+                                    <select asp-for="Settings.ProgramTransmitSoundDevice" class="form-select" style="max-width: 32rem;" aria-describedby="programTransmitHelp">
+                                        <option value="">Nowhere (off)</option>
+                                        @foreach (var name in Model.ProgramTransmitSoundDevices)
+                                        {
+                                            <option value="@name">@name</option>
+                                        }
+                                    </select>
+                                    <div id="programTransmitNow" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
+                                    <div class="form-text" id="programTransmitHelp">
+                                        This needs a <strong>second virtual audio cable</strong>, not the one above: with one cable the radio would
+                                        transmit what it receives. VB-Audio has more on the same site. In WSJT-X choose the second cable&rsquo;s
+                                        <em>Input</em> as the Soundcard Output, and choose its <em>Output</em> here. IWC sends this sound only
+                                        while WSJT-X itself is holding the radio in transmit.
+                                    </div>
+                                </div>
                             }
                         </div>
                         <div class="mb-3" id="connectionModeGroup">
@@ -2566,8 +2583,7 @@
                             <h6>The radio on your network</h6>
                             <p class="form-text mt-0">
                                 For the IC-7300 MkII and IC-9700. Everything on the receive side works, and the band scope is
-                                much faster than over USB. <strong>IWC doesn&rsquo;t transmit over the network yet</strong>: to transmit
-                                from IWC or WSJT-X, switch Full network operation off and choose USB only. The radio&rsquo;s sound comes over the network only with
+                                much faster than over USB. Transmitting is <strong>off</strong> unless you switch it on below. The radio&rsquo;s sound comes over the network only with
                                 Full network operation on.
                                 Tried on an IC-7300 MkII; not yet on an IC-9700.
                             </p>
@@ -2628,12 +2644,34 @@
                             </div>
                             <button type="button" class="btn btn-outline-primary btn-sm" id="networkTestBtn">Test network connection</button>
                             <div id="networkTestResult" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
+
+                            <hr />
+                            <div id="networkTransmitGroup">
+                                <div class="form-check form-switch">
+                                    <input asp-for="Settings.NetworkTransmit" class="form-check-input" type="checkbox" role="switch" aria-describedby="networkTransmitHelp" />
+                                    <label asp-for="Settings.NetworkTransmit" class="form-check-label">Transmit over the network</label>
+                                </div>
+                                <div class="alert alert-warning py-2 px-3 mt-2 mb-2" id="networkTransmitHelp">
+                                    <strong>If the network or this computer fails while you are transmitting, the radio could go on
+                                    transmitting for up to 3 minutes</strong>, and IWC can&rsquo;t stop it. The radio&rsquo;s own
+                                    <em>CI-V Time-Out Timer</em> stops it, so IWC won&rsquo;t transmit over the network unless that timer is on.
+                                    With a longer time on the timer, it could be that much longer.
+                                    IWC also keeps the radio&rsquo;s VOX off.
+                                    <a href="/docs/how-to/network-connection.html#transmitting-over-the-network">More in the manual</a>.
+                                </div>
+                                <div id="networkTransmitNow" class="mt-2 mb-0" role="status" aria-live="polite" hidden></div>
+                                <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="networkTimerBtn" hidden>Set the timer for me (3 minutes)</button>
+                            </div>
+                            <p class="form-text mb-0" id="networkTransmitNotHere" hidden>
+                                IWC doesn&rsquo;t transmit over the network on this radio yet, because nobody has tested that it stops
+                                by itself if the network fails. To transmit, switch Full network operation off and choose USB only.
+                            </p>
                         </div>
                         <script>
                             // The network fields: shown only when they are used, Find and Test.
                             (function () {
                                 const $ = id => document.getElementById(id);
-                                const mode = $('Settings_ConnectionMode'), model = $('Settings_RadioModel'), full = $('Settings_FullNetwork');
+                                const mode = $('Settings_ConnectionMode'), model = $('Settings_RadioModel'), full = $('Settings_FullNetwork'), transmit = $('Settings_NetworkTransmit');
                                 const hasNetwork = m => m === 'IC-7300MK2' || m === 'IC-9700';
 
                                 function refresh() {
@@ -2646,11 +2684,15 @@
                                     $('noNetworkSocket').hidden = can;
                                     $('usbConnectionGroup').hidden = fullOn || mode.value === 'Network';
                                     $('programSoundGroup').hidden = !fullOn;
+                                    if ($('programTransmitGroup')) $('programTransmitGroup').hidden = !transmit.checked || model.value !== 'IC-7300MK2';
+                                    $('networkTransmitGroup').hidden = model.value !== 'IC-7300MK2';
+                                    $('networkTransmitNotHere').hidden = model.value !== 'IC-9700';
                                     $('radioLinkNow').textContent = 'IWC connects to the radio by '
                                         + (fullOn || mode.value === 'Network' ? 'network only.' : mode.value === 'Serial' || !can ? 'USB.' : 'network if available, otherwise USB.');
                                 }
                                 mode.addEventListener('change', refresh);
                                 full.addEventListener('change', refresh);
+                                transmit.addEventListener('change', refresh);
                                 model.addEventListener('change', refresh);
                                 document.addEventListener('DOMContentLoaded', refresh);
 
@@ -2670,9 +2712,40 @@
                                     // Only when it changes: a screen reader reads it out each time.
                                     if (box.hidden || box.textContent !== text) show(box, d.problem ? 'warning' : 'success', text);
                                 }
+                                async function programTransmit() {
+                                    const box = $('programTransmitNow');
+                                    if (!box?.parentElement.offsetParent || document.hidden) return;
+                                    const d = await fetch('/api/audio/programs/transmit', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+                                    if (!d || !d.device) { box.hidden = true; return; }
+                                    const text = d.problem || 'Ready: sound from ' + d.device + ' goes to the radio while WSJT-X transmits.';
+                                    if (box.hidden || box.textContent !== text) show(box, d.problem ? 'warning' : 'success', text);
+                                }
+                                document.addEventListener('DOMContentLoaded', programTransmit);
+                                setInterval(programTransmit, 3000);
                                 document.addEventListener('DOMContentLoaded', programSound);
                                 full.addEventListener('change', programSound);
                                 setInterval(programSound, 3000);
+
+                                // Whether transmitting over the network is ready: as saved, not as chosen here.
+                                function transmitNow(d) {
+                                    const box = $('networkTransmitNow'), t = d.timerMinutes;
+                                    $('networkTimerBtn').hidden = !(d.onNetwork && d.proved && t !== null && t !== 3);
+                                    const timer = t === null ? '' : t === 0 ? 'The radio’s CI-V Time-Out Timer is OFF. ' : 'The radio’s CI-V Time-Out Timer is on: ' + t + ' minutes. ';
+                                    const text = d.problem || (!d.onNetwork ? 'IWC isn’t connected to the radio over the network now, so it can’t check the radio’s timer.'
+                                        : timer + (d.refusal === null ? 'IWC can transmit over the network.'
+                                            : t === 0 ? 'IWC won’t transmit over the network until it is on.' : t === null ? d.refusal
+                                            : 'Transmitting over the network is switched off in the saved settings.'));
+                                    if (box.hidden || box.textContent !== text) show(box, d.problem || t === 0 ? 'warning' : d.refusal === null && d.onNetwork ? 'success' : 'secondary', text);
+                                }
+                                async function checkTransmit() {
+                                    if (document.hidden || !$('networkTransmitGroup').offsetParent || $('networkTimerBtn').disabled) return;
+                                    const d = await fetch('/api/radio-network/transmit', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+                                    if (d && !$('networkTimerBtn').disabled) transmitNow(d);
+                                }
+                                document.addEventListener('DOMContentLoaded', checkTransmit);
+                                setInterval(checkTransmit, 5000);
+                                $('networkTimerBtn').addEventListener('click', () =>
+                                    ask($('networkTimerBtn'), $('networkTransmitNow'), 'Setting the radio’s timer…', '/api/radio-network/transmit/set-timer', {}, transmitNow));
 
                                 async function ask(button, box, waiting, url, body, done) {
                                     button.disabled = true;

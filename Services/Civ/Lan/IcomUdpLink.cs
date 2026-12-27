@@ -76,16 +76,40 @@ internal abstract class IcomUdpLink : IDisposable
     protected void SendControl(ushort type, ushort seq = 0) => SendRaw(NewPacket(Header, type, seq));
 
     /// <summary>Numbered, and kept so the radio can ask for it again.</summary>
-    protected void SendTracked(byte[] p)
+    /// <param name="keys">It makes the radio transmit, so a late copy must never be sent: see <see cref="ForgetKeying"/>.</param>
+    protected void SendTracked(byte[] p, bool keys = false)
     {
         lock (_lock)
         {
+            if (keys) _keying.Add((_sendSeq, Environment.TickCount64));
             BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(6), _sendSeq);
             _sent[_sendSeq] = p;
             _sent.Remove((ushort)(_sendSeq - 500));
             _sendSeq++;
             _lastSentAt = Environment.TickCount64;
             SendRaw(p);
+        }
+    }
+
+    /// <summary>How long the radio may ask again for a lost packet that keys it. After that the operator has moved on.</summary>
+    internal const int KeyingResendMs = 400;
+    private readonly List<(ushort Seq, long At)> _keying = new();
+
+    /// <summary>
+    /// Drops the kept copies of packets that key the radio: all of them when it is let go,
+    /// else the ones too old to send. Asked for one of those, IWC answers with an empty packet.
+    /// </summary>
+    protected void ForgetKeying(bool all)
+    {
+        lock (_lock)
+        {
+            long now = Environment.TickCount64;
+            _keying.RemoveAll(k =>
+            {
+                if (!all && now - k.At <= KeyingResendMs) return false;
+                _sent.Remove(k.Seq);
+                return true;
+            });
         }
     }
 
@@ -179,6 +203,7 @@ internal abstract class IcomUdpLink : IDisposable
         var wanted = new List<ushort>();
         if (r.Length == Header) wanted.Add(seq);
         else for (int i = Header; i + 1 < r.Length; i += 2) wanted.Add(BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(i)));
+        ForgetKeying(all: false);
         foreach (var s in wanted.Distinct())
         {
             byte[]? p; lock (_lock) _sent.TryGetValue(s, out p);
@@ -236,8 +261,8 @@ internal abstract class IcomUdpLink : IDisposable
     }
 }
 
-/// <summary>Port 50001: login, token and the request for the CI-V stream. Asks for no transmit audio.</summary>
-internal sealed class IcomControlLink(IPEndPoint radio, string user, string password, bool rxAudio) : IcomUdpLink(radio)
+/// <summary>Port 50001: login, token and the request for the CI-V stream, and for sound each way when wanted.</summary>
+internal sealed class IcomControlLink(IPEndPoint radio, string user, string password, bool rxAudio, bool txAudio = false) : IcomUdpLink(radio)
 {
     private readonly ushort _tokRequest = (ushort)Random.Shared.Next(1, 0xFFFF);
     private readonly TaskCompletionSource<string?> _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -339,6 +364,9 @@ internal sealed class IcomControlLink(IPEndPoint radio, string user, string pass
         }
     }
 
+    /// <summary>How much transmit sound the radio keeps waiting, so a late packet leaves no gap.</summary>
+    internal const uint TransmitBufferMs = 150;
+
     private void RequestStream()
     {
         _requested = true;
@@ -353,13 +381,14 @@ internal sealed class IcomControlLink(IPEndPoint radio, string user, string pass
         cap.AsSpan(0x10, 32).CopyTo(p.AsSpan(0x40));
         Scramble(user).CopyTo(p, 0x60);
         p[0x70] = (byte)(rxAudio ? 1 : 0);   // receive audio
-        p[0x71] = 0;                         // transmit audio: never
+        p[0x71] = (byte)(txAudio ? 1 : 0);   // transmit audio, only when the operator has switched it on
         p[0x72] = 0x04;                      // 16-bit PCM
-        p[0x73] = 0;
+        p[0x73] = (byte)(txAudio ? 0x04 : 0);
         BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x74), 48000);
-        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x78), 0);
+        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x78), txAudio ? 48000u : 0);
         BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x7C), (uint)CivLocalPort);
         BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x80), (uint)AudioLocalPort);
+        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x84), txAudio ? TransmitBufferMs : 0u);
         p[0x88] = 1;
         SendTracked(p);
     }
@@ -427,7 +456,8 @@ internal sealed class IcomCivLink : IcomUdpLink
         BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(0x11), (ushort)civ.Length);
         BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x13), _civSeq++);
         civ.CopyTo(p, 0x15);
-        SendTracked(p);
+        if (NetworkTransmitGuard.IsRelease(civ)) ForgetKeying(all: true);
+        SendTracked(p, keys: RadioProfile.IsTransmitFrame(civ));
     }
 
     protected override void OnPacket(byte[] r) { if (r.Length > 0x15) Data?.Invoke(r[0x15..]); }
@@ -436,8 +466,9 @@ internal sealed class IcomCivLink : IcomUdpLink
 }
 
 /// <summary>
-/// Port 50003: the radio's receive audio, 48 kHz 16-bit mono. Listens only: nothing here
-/// can send sound to the radio, and the sign-in asks for no transmit audio.
+/// Port 50003: the radio's receive audio, 48 kHz 16-bit mono, and transmit audio the same
+/// way when the sign-in asked for it. Whether it may be sent is
+/// <see cref="CivNetworkBusService.SendSound"/>'s business.
 /// </summary>
 internal sealed class IcomAudioLink : IcomUdpLink
 {
@@ -454,6 +485,28 @@ internal sealed class IcomAudioLink : IcomUdpLink
     public long? NoAudioMs => Volatile.Read(ref _lastAudioAt) is var at and not 0 ? Environment.TickCount64 - at : null;
 
     public Task OpenAsync() { Start(); return _ready.Task; }
+
+    /// <summary>The most sound the radio takes in one packet.</summary>
+    internal const int MostData = 1364;
+    private ushort _soundSeq;
+
+    /// <summary>Sends 48 kHz 16-bit mono sound, in as many packets as it needs. False before the stream is open. Used by one thread.</summary>
+    public bool Send(ReadOnlySpan<byte> pcm)
+    {
+        if (!_ready.Task.IsCompletedSuccessfully || Ended) return false;
+        while (pcm.Length > 0)
+        {
+            var part = pcm[..Math.Min(pcm.Length, MostData)];
+            pcm = pcm[part.Length..];
+            var p = NewPacket(AudioHeader + part.Length);
+            BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(0x10), (ushort)(part.Length == 0xA0 ? 0x9781 : 0x0080));
+            BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x12), _soundSeq++);
+            BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x16), (ushort)part.Length);
+            part.CopyTo(p.AsSpan(AudioHeader));
+            SendTracked(p);
+        }
+        return true;
+    }
 
     protected override void OnReady() => _ready.TrySetResult();
     protected override void OnEmpty(ushort seq) => _order.Add(seq, default, Environment.TickCount64);

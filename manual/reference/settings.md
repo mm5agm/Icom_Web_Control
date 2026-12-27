@@ -60,12 +60,13 @@ On the **Network** tab, under **Radio Connection**. *Before the next pre-release
 
 | Setting | Description |
 |---------|-------------|
-| Full network operation (no USB lead) | Off by default, and shown only for the IC-7300 MkII and IC-9700. On: control, the band scope and the receive sound all come over the network, and USB is never used. IWC doesn't transmit this way yet. See [Full network operation](../how-to/network-connection.md#full-network-operation-no-usb-lead). *New in the next pre-release.* |
+| Full network operation (no USB lead) | Off by default, and shown only for the IC-7300 MkII and IC-9700. On: control, the band scope and the receive sound all come over the network, and USB is never used. IWC doesn't send sound to the radio this way yet. See [Full network operation](../how-to/network-connection.md#full-network-operation-no-usb-lead). *New in the next pre-release.* |
 | Send it to | Shown with Full network operation on. Plays the radio's receive sound into a virtual audio cable, so WSJT-X and other programs can hear the radio with no USB lead. Off by default, Windows only, and only virtual cables are listed. See [WSJT-X and other programs](../how-to/network-connection.md#wsjt-x-and-other-programs). *New in the next pre-release.* |
-| Connect to the radio by | **Network if available, otherwise USB** (the default), **USB only** or **Network only**. The network is for the IC-7300 MkII and IC-9700, and is receive only for now. IWC uses USB until you save the radio's address, user ID and password. See [Connect to the radio by network](../how-to/network-connection.md). *New in v1.7.2-pre16.* |
+| Connect to the radio by | **Network if available, otherwise USB** (the default), **USB only** or **Network only**. The network is for the IC-7300 MkII and IC-9700. IWC uses USB until you save the radio's address, user ID and password. See [Connect to the radio by network](../how-to/network-connection.md). *New in v1.7.2-pre16.* |
 | Radio's network address | The radio's address on your own network, such as `192.168.1.50`. **Find it on my network** looks for an Icom and fills it in. |
 | Network user ID, Network password | The ones you set on the radio under **Network User1**. Kept encrypted on this computer, never shown again, and left out of exports, backups and logs. |
 | Control port | **50001**, unless you have changed it on the radio. IWC uses the next port up for CI-V, and the one after that for sound. |
+| Transmit over the network | Off by default, IC-7300 MkII only. If the network fails while you are transmitting, the radio could go on transmitting for up to 3 minutes, so IWC refuses unless the radio's CI-V Time-Out Timer is on. **Set the timer for me** sets it to 3 minutes. See [Transmitting over the network](../how-to/network-connection.md#transmitting-over-the-network). *New in the next pre-release.* |
 | Test network connection | Signs in with what is on the page, reads the frequency and signs out. Nothing is transmitted or saved. |
 
 ## Radio setup check
@@ -79,7 +80,7 @@ On the **Network** tab, under **Radio Connection**. *Before the next pre-release
 | **DATA OFF MOD** | IC-7300, IC-7300 MkII, IC-9700 | Optional. The Voice Keyer and Remote Audio need USB in it. IWC sets **MIC,USB**, so the microphone still works |
 | **Network Control** | IC-7300 MkII | Optional, for connecting by network. Afterwards, switch the radio off and on again, and type a network user ID and password on the radio: IWC can't set those |
 
-With **Full network operation** on, the two MOD settings are left out, because the USB sound isn't used. On the IC-7100, IWC can only check the filter.
+With **Full network operation** on, the two MOD settings are left out, because the USB sound isn't used. If **Transmit over the network** is on as well, they are checked for **LAN** instead. On the IC-7100, IWC can only check the filter.
 
 IWC never sets **USB SEND**, **USB Keying** or the CI-V settings here: a wrong one can make the radio transmit, or cut IWC off from it. Nothing is set while the radio is transmitting.
 

@@ -40,6 +40,16 @@ public class VoiceDryRunTests
         Assert.NotEmpty(await RadioCallsFrom(intent, value, macroCat, dryRun: false));
     }
 
+    // As over the network with transmitting switched off. Going back to receive always works.
+    [Theory]
+    [InlineData("TxOn", false)]
+    [InlineData("AtuTune", false)]
+    [InlineData("TxOff", true)]
+    public async Task ARefusedTransmitSendsNothing(string intent, bool sends)
+    {
+        Assert.Equal(sends, (await RadioCallsFrom(intent, null, null, dryRun: false, refusal: "not over the network")).Count > 0);
+    }
+
     // "Confirm" is settled before the dispatcher, and is not a command of its own.
     [Fact]
     public async Task ConfirmItselfSendsNothingToTheRadio()
@@ -132,9 +142,10 @@ public class VoiceDryRunTests
         Assert.False(voice.CurrentStatus.DryRun);
     }
 
-    private static async Task<IReadOnlyList<string>> RadioCallsFrom(string intent, string? value, string? macroCat, bool dryRun)
+    private static async Task<IReadOnlyList<string>> RadioCallsFrom(string intent, string? value, string? macroCat, bool dryRun, string? refusal = null)
     {
         var radio = DispatchProxy.Create<IRadioController, RecordingRadio>();
+        ((RecordingRadio)(object)radio).Refusal = refusal;
         var (_, _, state) = TestHost.NewController();
         var dispatcher = new IntentDispatcher(
             NullLogger<IntentDispatcher>.Instance, state, new TestHost.MemorySettings(),
@@ -159,6 +170,7 @@ public class VoiceDryRunTests
     public class RecordingRadio : DispatchProxy
     {
         public List<string> Calls { get; } = new();
+        public string? Refusal;
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
@@ -178,6 +190,7 @@ public class VoiceDryRunTests
                 return typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(inner)
                     .Invoke(null, new[] { answer });
             }
+            if (method.Name.EndsWith("Refusal")) return Refusal;
             if (type == typeof(string)) return "IC-7300MK2";
             return type.IsValueType && type != typeof(void) ? Activator.CreateInstance(type) : null;
         }

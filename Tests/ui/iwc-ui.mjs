@@ -2071,17 +2071,79 @@ test('Settings: the network details are on the Network tab, and full network ope
         const offered = await page.eval(`[...document.querySelectorAll('#Settings_ProgramSoundDevice option')].map(o => o.value)`);
         expect(offered[0] === '' && !offered.some(o => /usb audio|codec|icom/i.test(o)), `a device that is not a cable is offered: ${offered.join(', ')}`);
 
+        // WSJT-X's transmit sound, only with transmitting over the network switched on.
+        if (await page.eval(`!!document.getElementById('programTransmitGroup')`)) {
+            await set('Settings_NetworkTransmit', 'checked', false);
+            expect(!(await shown('programTransmitGroup')), 'the transmit cable is offered with transmitting off');
+            await page.eval(`__rwcTest.getOverrides = { '/api/audio/programs/transmit': { device: 'CABLE-A Output (VB-Audio Cable A)', listening: true, problem: null }, ...__rwcTest.getOverrides }`);
+            await set('Settings_NetworkTransmit', 'checked', true);
+            expect(await shown('programTransmitGroup'), 'the transmit cable is not offered');
+            await page.waitFor(`document.getElementById('programTransmitNow').textContent.includes('CABLE-A Output')`, { what: 'the line about the transmit cable' });
+            const from = await page.eval(`[...document.querySelectorAll('#Settings_ProgramTransmitSoundDevice option')].map(o => o.value)`);
+            expect(from[0] === '' && !from.some(o => /usb audio|codec|icom|microphone/i.test(o)), `a device that is not a cable is offered: ${from.join(', ')}`);
+        }
+
         await set('Settings_RadioModel', 'value', 'IC-7300');
         expect(!(await shown('fullNetworkGroup')) && !(await shown('programSoundGroup')), 'offered for a radio with no network socket');
         expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
     } finally { await page.close(); }
 });
 
+// Transmitting over the network. The answers are faked, and nothing is saved or keyed.
+test('Settings: transmitting over the network is offered for the IC-7300MK2 only, and the timer button asks first', async () => {
+    const status = o => ({ onNetwork: true, proved: true, timerMinutes: 3, refusal: null, problem: null, ...o });
+    const page = await open('/Settings#network-host', { before: `__rwcTest.getOverrides['/api/radio-network/transmit'] = ${JSON.stringify(status({ timerMinutes: 0, refusal: 'off' }))};` });
+    const shown = id => visible(page, '#' + id);
+    const model = m => page.eval(`(e => { e.value = '${m}'; e.dispatchEvent(new Event('change', { bubbles: true })); })(document.getElementById('Settings_RadioModel'))`);
+    const says = t => page.waitFor(`document.getElementById('networkTransmitNow').textContent.includes(${JSON.stringify(t)})`, { what: `"${t}"`, timeoutMs: 12000 });
+    try {
+        await model('IC-9700');
+        expect(!(await shown('networkTransmitGroup')) && await shown('networkTransmitNotHere'), 'the IC-9700 is offered it, or is not told why not');
+        await model('IC-7300MK2');
+        expect(await shown('networkTransmitGroup') && !(await shown('networkTransmitNotHere')), 'the IC-7300MK2 is not offered it');
+        expect((await text(page, '#networkTransmitHelp')).replace(/\s+/g, ' ').includes('transmitting for up to 3 minutes'), 'the warning is missing');
+        await says('until it is on');
+        expect(await shown('networkTimerBtn'), 'no button to set the timer');
+        expect((await page.writes()).length === 0, 'looking at the page changed something');
+
+        await page.eval(`document.getElementById('networkTimerBtn').click()`);
+        await page.waitFor(`__rwcTest.writes.length > 0`, { what: 'the timer request' });
+        expect((await page.writes())[0].path === '/api/radio-network/transmit/set-timer', 'the button asked for something else');
+
+        await page.eval(`__rwcTest.getOverrides['/api/radio-network/transmit'] = ${JSON.stringify(status({}))}`);
+        await says('IWC can transmit over the network');
+        expect(!(await shown('networkTimerBtn')), 'the timer button is still there');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+// The page's own copy of fetch answers 409, so no request leaves the page.
+test('A refused VOX or TUNE says why and does not light the key', async () => {
+    const page = await open('/', { settleMs: 1500, before: `
+        const inner = window.fetch;
+        window.fetch = async (input, init = {}) => {
+            const path = new URL(input.url ?? input, location.href).pathname;
+            if (!/^\\/api\\/cat\\/(vox|atu\\/tune)$/.test(path)) return inner(input, init);
+            __rwcTest.writes.push({ method: 'POST', path, body: init.body });
+            return new Response(JSON.stringify({ error: 'Refused: ' + path }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+        };` });
+    try {
+        for (const [id, path] of [['voxOnBtn', '/api/cat/vox'], ['atuTuneBtn', '/api/cat/atu/tune']]) {
+            const look = `document.getElementById('${id}').className + document.getElementById('${id}').getAttribute('aria-pressed')`;
+            const before = await page.eval(look);
+            await page.eval(`document.getElementById('${id}').click()`);
+            await page.waitFor(`document.getElementById('txRefused')?.textContent === 'Refused: ${path}'`, { what: `why ${id} did nothing` });
+            expect(await page.eval(look) === before, `${id} changed though it was refused`);
+        }
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 // Remote Audio without a microphone. The sound server is a fake inside the page, and
 // asking for the microphone is counted and refused. TX is only looked at, never pressed.
-const listenPage = (fullNetwork, ticked) => open('/remote-audio', { settleMs: 1200, before: `
+const listenPage = (fullNetwork, ticked, networkTransmit = false) => open('/remote-audio', { settleMs: 1200, before: `
     localStorage.setItem('iwc.remoteAudio.listenOnly', '${ticked ? '1' : ''}');
-    __rwcTest.getOverrides['/api/audio/status'] = { enabled: true, streaming: false, receiveDevice: 'x', transmitDevice: ${fullNetwork ? 'null' : `'Speakers (USB Audio CODEC)'`}, fullNetwork: ${fullNetwork}, rxGain: 1, txGain: 1 };
+    __rwcTest.getOverrides['/api/audio/status'] = { enabled: true, streaming: false, receiveDevice: 'x', transmitDevice: ${networkTransmit ? `'the radio, over the network'` : fullNetwork ? 'null' : `'Speakers (USB Audio CODEC)'`}, fullNetwork: ${fullNetwork}, networkTransmit: ${networkTransmit}, rxGain: 1, txGain: 1 };
     window.__mic = 0;
     navigator.mediaDevices.getUserMedia = async () => { window.__mic++; throw new DOMException('no', 'NotAllowedError'); };
     const Real = window.WebSocket;
@@ -2120,9 +2182,10 @@ for (const fullNetwork of [false, true]) {
         } finally { await page.close(); }
     });
 }
-test('Remote Audio still asks for the microphone when Listen only is not ticked', async () => {
-    const page = await listenPage(false, false);
+for (const network of [false, true]) test(`Remote Audio still asks for the microphone when Listen only is not ticked${network ? ', also when transmitting over the network' : ''}`, async () => {
+    const page = await listenPage(network, false, network);
     try {
+        expect(!(await page.eval(`document.getElementById('raListenOnly').checked || document.getElementById('raListenOnly').disabled`)), 'Listen only is ticked or locked');
         await page.eval(`document.getElementById('raStart').click()`);
         await page.waitFor(`!document.getElementById('raProblem').hidden`, { what: 'the message that the microphone was refused' });
         expect(await page.eval('__mic') === 1 && !(await page.eval('__hello.listenOnly')), 'it did not ask for the microphone');

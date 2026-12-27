@@ -974,7 +974,7 @@ export function startIcomRadioPanel(root, cfg) {
         }
         disarmTune();
         refreshAtu();
-        return post('/api/cat/atu/tune');
+        return post('/api/cat/atu/tune').then(res => { if (res) window.showTxRefused?.(res); return res; });
     }
 
     // ---- the turned knobs ----------------------------------------------

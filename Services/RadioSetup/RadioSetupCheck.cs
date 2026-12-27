@@ -47,17 +47,19 @@ namespace Icom_Web_Control.Services.RadioSetup
 
         private readonly IRadioController _radio;
         private readonly RadioProfile? _profile;
-        private readonly bool _fullNetwork;
+        private readonly bool _fullNetwork, _networkTransmit;
         private readonly RadioVfo _vfo;
         private readonly Func<bool> _transmitting;
 
-        /// <param name="fullNetwork">The radio's sound comes by network, so the USB sound settings don't matter.</param>
+        /// <param name="fullNetwork">The radio's sound goes by network, so the USB sound settings don't matter.</param>
+        /// <param name="networkTransmit">Transmitting over the network is on. With <paramref name="fullNetwork"/>, sound for the radio comes from LAN.</param>
         /// <param name="vfo">The VFO in use: the filter is read in its mode.</param>
-        public RadioSetupCheck(IRadioController radio, bool fullNetwork, RadioVfo vfo, Func<bool> transmitting)
+        public RadioSetupCheck(IRadioController radio, bool fullNetwork, RadioVfo vfo, Func<bool> transmitting, bool networkTransmit = false)
         {
             _radio = radio;
             _profile = RadioProfile.ForModel(radio.ModelId);
             _fullNetwork = fullNetwork;
+            _networkTransmit = networkTransmit && _profile?.CivTimeOutTimerItem is not null;
             _vfo = vfo;
             _transmitting = transmitting;
         }
@@ -69,7 +71,7 @@ namespace Icom_Web_Control.Services.RadioSetup
             {
                 var ids = new List<string>();
                 if (_profile is null) return ids;
-                bool sound = _profile.ModInput is not null && !_fullNetwork;
+                bool sound = _profile.ModInput is not null && (!_fullNetwork || _networkTransmit);
                 if (sound) ids.Add(DataMod);
                 ids.Add(DataFilter);
                 if (sound) ids.Add(DataOffMod);
@@ -86,8 +88,8 @@ namespace Icom_Web_Control.Services.RadioSetup
             _profile is null ? null
             : _profile.ModInput is null
                 ? $"IWC can't read the {_profile.Model}'s sound settings, so check on the radio that its data modes take their sound from USB."
-            : _fullNetwork
-                ? "The radio is connected by network only, and IWC can't transmit WSJT-X's sound that way yet, so its USB sound settings aren't checked."
+            : _fullNetwork && !_networkTransmit
+                ? "The radio is connected by network only, and transmitting over the network is off, so the settings for transmit sound aren't checked."
             : null;
 
         public async Task<IReadOnlyList<RadioSetupItem>> ReadAllAsync(CancellationToken ct = default)
@@ -126,10 +128,10 @@ namespace Icom_Web_Control.Services.RadioSetup
             switch (id)
             {
                 case DataMod:
-                    await ModInput.SetAsync(_radio, items, dataMode: true, Choice("USB"), ct);
+                    await ModInput.SetAsync(_radio, items, dataMode: true, Choice(_fullNetwork ? "LAN" : "USB"), ct);
                     break;
                 case DataOffMod:
-                    await ModInput.SetAsync(_radio, items, dataMode: false, Choice("MIC,USB"), ct);
+                    await ModInput.SetAsync(_radio, items, dataMode: false, Choice(_fullNetwork ? "LAN" : "MIC,USB"), ct);
                     break;
                 case NetworkControl:
                     await _radio.WriteMenuItemAsync(Mk2NetworkControl, new byte[] { 0x01 }, ct);
@@ -155,6 +157,13 @@ namespace Icom_Web_Control.Services.RadioSetup
             var items = _profile!.ModInput!;
             int? value = ModInput.Decode(await _radio.ReadMenuItemAsync(dataMode ? items.DataItem : items.DataOffItem, ct), items);
             string? now = value is int v ? items.Choices[v] : null;
+            if (_fullNetwork)
+                return new(dataMode ? DataMod : DataOffMod, dataMode ? "DATA MOD" : "DATA OFF MOD",
+                    dataMode ? "Where the transmit sound comes from in the data modes (USB-D and LSB-D). WSJT-X over the network needs LAN; without it the radio transmits no power."
+                        : "The same for SSB, AM and FM. IWC's Voice Keyer and Remote Audio need LAN to reach the radio over the network.",
+                    now, "LAN", now is null ? "unread" : now == "LAN" ? "ok" : dataMode ? "fix" : "optional",
+                    Caution: dataMode ? "Set it back to USB if you go back to the USB lead."
+                        : "Only needed if you use the Voice Keyer or Remote Audio. The radio's own microphone doesn't work while this is LAN. Set it back to MIC,USB if you go back to the USB lead.");
             bool usb = now?.Contains("USB", StringComparison.Ordinal) == true;
             return dataMode
                 ? new(DataMod, "DATA MOD",
