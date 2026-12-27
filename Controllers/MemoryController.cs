@@ -322,8 +322,8 @@ namespace Icom_Web_Control.Controllers
 
             // Recall tunes the VFO asked for, else the active one, to the memory. IWC
             // drives the IC-7300 through the CI-V seam (IRadioController), so the
-            // two universal fields — mode and frequency — are pushed here and that
-            // is what "recall a memory" means on this radio. The Yaesu-specific
+            // two universal fields — mode and frequency — are pushed here, and
+            // then an FM memory's tones and shift (MemoryFmSetup). The Yaesu-specific
             // extras the old CAT recall also sent (clarifier, antenna, roofing
             // filter, NB/NR/AGC, per-memory power) are not part of the IC-7300
             // memory model; they remain stored in the app memory but are not
@@ -333,6 +333,8 @@ namespace Icom_Web_Control.Controllers
 
             try
             {
+                await MemoryFmSetup.PrepareAsync(_radio, _radioStateService, rvfo, memory);
+
                 // Mode before frequency so the radio applies any mode-dependent
                 // offset (e.g. CW pitch) before it tunes — avoids a small landing
                 // error on the first read-back.
@@ -348,10 +350,13 @@ namespace Icom_Web_Control.Controllers
                 if (rvfo == RadioVfo.B) _radioStateService.FrequencyB = memory.FrequencyHz;
                 else _radioStateService.FrequencyA = memory.FrequencyHz;
 
+                var note = await MemoryFmSetup.ApplyAsync(_radio, _radioStateService, rvfo, memory);
+                if (note != null) _logger.LogWarning("Memory {Id}: {Note}", id, note);
+
                 _logger.LogInformation("Recalled memory {Id} ('{Label}') to VFO-{Vfo}: {Freq} Hz {Mode}",
                     id, memory.Label, rvfo, memory.FrequencyHz, memory.Mode);
 
-                return Ok(new { recalled = true, vfo = rvfo.ToString(), frequencyHz = memory.FrequencyHz, mode = memory.Mode });
+                return Ok(new { recalled = true, vfo = rvfo.ToString(), frequencyHz = memory.FrequencyHz, mode = memory.Mode, note });
             }
             catch (Exception ex)
             {
@@ -432,12 +437,14 @@ namespace Icom_Web_Control.Controllers
             {
                 if (channel.IsEmpty || channel.FrequencyHz <= 0) continue;
 
-                imported.Add(new AppMemory
+                var entry = new AppMemory
                 {
                     Label       = string.IsNullOrWhiteSpace(channel.Name) ? RadioProfile.OrDefault(_radio.ModelId).ChannelLabel(channel.Channel) : channel.Name.Trim(),
                     FrequencyHz = channel.FrequencyHz,
                     Mode        = string.IsNullOrWhiteSpace(channel.Mode) ? "USB" : channel.Mode,
-                });
+                };
+                FillFm(entry, channel);
+                imported.Add(entry);
             }
 
             if (imported.Count == 0)
@@ -461,6 +468,16 @@ namespace Icom_Web_Control.Controllers
             _logger.LogInformation("Imported {Count} memory channels from the radio (add; {Skipped} already in the list)",
                 added, imported.Count - added);
             return Ok(new { imported = added, skipped = imported.Count - added });
+        }
+
+        // An FM channel's tones and shift. A 7300 keeps the shift as a split channel.
+        internal static void FillFm(AppMemory m, RadioMemoryChannel c)
+        {
+            if (!MemoryFmSetup.IsFm(m.Mode)) return;
+            m.ToneTxTenths = c.ToneTxTenths;
+            m.ToneRxTenths = c.ToneRxTenths;
+            long tx = c.SplitOn ? c.TxFrequencyHz : c.FrequencyHz + (c.DuplexOffsetHz ?? 0);
+            (m.RepeaterShift, m.RepeaterOffsetHz) = MemoryFmSetup.ShiftBetween(c.FrequencyHz, tx);
         }
 
         // ── Export to Radio ──────────────────────────────────────────────────
@@ -883,6 +900,10 @@ namespace Icom_Web_Control.Controllers
                     AgcMode           = src.AgcMode,
                     PowerWatts        = src.PowerWatts,
                     Notes             = src.Notes,
+                    ToneTxTenths      = src.ToneTxTenths,
+                    ToneRxTenths      = src.ToneRxTenths,
+                    RepeaterShift     = src.RepeaterShift,
+                    RepeaterOffsetHz  = src.RepeaterOffsetHz,
                 };
 
                 var label = (e.Label ?? "").ToUpperInvariant();

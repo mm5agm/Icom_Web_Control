@@ -20,6 +20,9 @@ namespace Icom_Web_Control.Services.Civ
         private const int ModeAt = 10;
         private const int FilterAt = 11;
         private const int DataModeAt = 12;
+        private const int DuplexToneAt = 13;    // high digit: 0 off, 1 DUP−, 2 DUP+; low digit: tone type
+        private const int TonesAt = 15;         // repeater tone, then TSQL tone, 3 bytes each
+        private const int OffsetAt = 25;        // duplex offset, 3 bytes, 100 Hz steps
         private const int BlockLength = 47;     // frequency through the three call signs
         private const int TxBlockAt = FrequencyAt + BlockLength;
         private const int NameAt = TxBlockAt + BlockLength;
@@ -85,6 +88,17 @@ namespace Icom_Web_Control.Services.Civ
                 txMode = CivRadioController.NameForMode(data[TxBlockAt + 5], data[TxBlockAt + 7] != 0);
             }
 
+            int? toneTx = null, toneRx = null, duplex = null;
+            bool split = (data[RecordAt] >> 4) != 0;
+            if (data.Length >= OffsetAt + 3)
+            {
+                (toneTx, toneRx) = CivRadioController.ChannelTones(data[DuplexToneAt] & 0x0F, data.AsSpan(TonesAt, 6));
+                int offset = (int)CivProtocol.DecodeBcd(data.AsSpan(OffsetAt, 3)) * 100;
+                duplex = (data[DuplexToneAt] >> 4) switch { 0 => 0, 1 => -offset, 2 => offset, _ => null };
+                if (split && data.Length >= BlockLength + TonesAt + 6)
+                    toneTx = CivRadioController.ChannelTones(data[BlockLength + DuplexToneAt] & 0x0F, data.AsSpan(BlockLength + TonesAt, 6)).Tx;
+            }
+
             return new RadioMemoryChannel
             {
                 Channel = channel,
@@ -92,9 +106,12 @@ namespace Icom_Web_Control.Services.Civ
                 FrequencyHz = hz,
                 Mode = mode,
                 Filter = data[FilterAt] is >= 1 and <= 3 ? data[FilterAt] : 1,
-                SplitOn = (data[RecordAt] >> 4) != 0,
+                SplitOn = split,
                 TxFrequencyHz = txHz,
                 TxMode = txMode,
+                ToneTxTenths = toneTx,
+                ToneRxTenths = toneRx,
+                DuplexOffsetHz = duplex,
                 Name = data.Length >= NameAt + NameLength
                     ? CivRadioController.DecodeName(data.AsSpan(NameAt, NameLength))
                     : "",

@@ -46,7 +46,8 @@ namespace RadioWebControl.Core.Tests
             ClarifierOffsetHz = 120, RxClarOn = true, TxClarOn = false,
             Antenna = "2", IfWidthCode = "8", IfShiftHz = -40, RoofingCode = "7",
             NbOn = true, NbLevel = 5, NrLevel = "1", AgcMode = "4", PowerWatts = 50,
-            Notes = "the whole setup"
+            Notes = "the whole setup",
+            ToneTxTenths = 885, ToneRxTenths = 770, RepeaterShift = "minus", RepeaterOffsetHz = 600_000
         };
 
         [Fact]

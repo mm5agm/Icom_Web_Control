@@ -9,11 +9,11 @@ namespace Icom_Web_Control;
 public static class WebFormLimits
 {
     /// <summary>
-    /// Fields each row posts at most: fifteen names, two of which (RxClarOn,
+    /// Fields each row posts at most: nineteen names, two of which (RxClarOn,
     /// TxClarOn) post twice when ticked. MemoriesFormSizeTests counts the
     /// real page against this.
     /// </summary>
-    public const int MemoryRowFields = 17;
+    public const int MemoryRowFields = 21;
 
     /// <summary>
     /// Memories the page must handle. The IC-7100 holds 495, and the ADIF

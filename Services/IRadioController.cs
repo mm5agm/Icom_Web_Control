@@ -49,6 +49,13 @@ namespace Icom_Web_Control.Services
         public long TxFrequencyHz { get; init; }
         public string TxMode { get; init; } = "USB";
         public string Name { get; init; } = "";        // up to 16 chars
+
+        // Read only: IWC never writes these to a channel. CTCSS in tenths of a
+        // Hz, 0 = none; null = not known (another radio's layout, or DTCS).
+        public int? ToneTxTenths { get; init; }
+        public int? ToneRxTenths { get; init; }
+        /// <summary>The radio's own duplex shift, signed Hz; 0 = simplex, null = this radio has none.</summary>
+        public int? DuplexOffsetHz { get; init; }
     }
 
     /// <summary>
@@ -538,13 +545,20 @@ namespace Icom_Web_Control.Services
         Task ExchangeVfosAsync(CancellationToken cancellationToken = default);
 
         /// <summary>Make both VFOs equal — Icom "equalize" (CI-V 07 A0).</summary>
-        Task EqualizeVfosAsync(CancellationToken cancellationToken = default);
+        Task<bool> EqualizeVfosAsync(CancellationToken cancellationToken = default);
 
         /// <summary>Read split state — true when transmitting on the other VFO (CI-V 0F).</summary>
         Task<bool> GetSplitAsync(CancellationToken cancellationToken = default);
 
         /// <summary>Turn split on or off (CI-V 0F 01/00).</summary>
         Task SetSplitAsync(bool on, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Set the radio's repeater duplex: the offset (CI-V 0D), then simplex, DUP−
+        /// or DUP+ (0F 10/11/12) by the sign. False on a radio without duplex, or
+        /// if the radio refused.
+        /// </summary>
+        Task<bool> SetDuplexAsync(int signedOffsetHz, CancellationToken cancellationToken = default);
 
         // -- Twin PBT (Digital Passband Tuning, CI-V 14 07 / 14 08) -------------
         // A single receiver-wide passband adjustment (the IC-7300 has one

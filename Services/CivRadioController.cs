@@ -3312,7 +3312,7 @@ namespace Icom_Web_Control.Services
             }
         }
 
-        public async Task EqualizeVfosAsync(CancellationToken cancellationToken = default)
+        public async Task<bool> EqualizeVfosAsync(CancellationToken cancellationToken = default)
         {
             // Command 07 A0 — make both VFOs equal (the unselected takes the
             // selected VFO's contents). Mirror selected → other in cache.
@@ -3323,11 +3323,10 @@ namespace Icom_Web_Control.Services
             {
                 if (ActiveVfo == RadioVfo.A) { _state.FrequencyB = _state.FrequencyA; _state.ModeB = _state.ModeA; }
                 else                          { _state.FrequencyA = _state.FrequencyB; _state.ModeA = _state.ModeB; }
+                return true;
             }
-            else
-            {
-                _logger.LogWarning("[CivRadioController] Equalize VFOs was not acknowledged");
-            }
+            _logger.LogWarning("[CivRadioController] Equalize VFOs was not acknowledged");
+            return false;
         }
 
         public async Task<bool> GetSplitAsync(CancellationToken cancellationToken = default)
@@ -3336,8 +3335,21 @@ namespace Icom_Web_Control.Services
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress, CivProtocol.CmdSplit);
             var reply = await TransactAsync(frame, CivProtocol.CmdSplit, cancellationToken: cancellationToken);
             if (reply != null && reply.Cmd == CivProtocol.CmdSplit && reply.Data.Length >= 1)
-                return reply.Data[0] != 0;
+                return reply.Data[0] == CivProtocol.SplitOn;   // an IC-7100 answers 11 or 12 for duplex, which isn't split
             return _state.SplitMode > 0; // keep last known on a miss
+        }
+
+        public async Task<bool> SetDuplexAsync(int signedOffsetHz, CancellationToken cancellationToken = default)
+        {
+            if (!RadioProfile.OrDefault(ModelId).HasDuplex || Math.Abs(signedOffsetHz) > MemoryFmSetup.OffsetMaxHz) return false;
+            if (signedOffsetHz != 0)
+            {
+                var d = CivProtocol.EncodeBcd(Math.Abs(signedOffsetHz) / 100, 3);   // 100 Hz steps (IC-7100 manual, p. 20-13)
+                if (!await SendAckedAsync("Duplex offset", cancellationToken, CivProtocol.CmdSetDuplexOffset, d[0], d[1], d[2])) return false;
+            }
+            byte way = signedOffsetHz == 0 ? CivProtocol.DuplexSimplex
+                : signedOffsetHz < 0 ? CivProtocol.DuplexMinus : CivProtocol.DuplexPlus;
+            return await SendAckedAsync("Duplex", cancellationToken, CivProtocol.CmdSplit, way);
         }
 
         public async Task SetSplitAsync(bool on, CancellationToken cancellationToken = default)
@@ -3606,6 +3618,7 @@ namespace Icom_Web_Control.Services
             byte rxMode = d[p]; p += 1;
             byte rxFilter = d[p]; p += 1;
             byte rxDataTone = d[p]; p += 1;
+            var (toneTx, toneRx) = ChannelTones(rxDataTone & 0x0F, d.AsSpan(p, 6));
             p += 6;                                             // rptr tone (3) + tone sql (3)
 
             long txFreq = rxFreq; byte txMode = rxMode; byte txDataTone = rxDataTone;
@@ -3615,6 +3628,7 @@ namespace Icom_Web_Control.Services
                 txMode = d[p]; p += 1;
                 p += 1;                                         // TX filter (unused by the app)
                 txDataTone = d[p]; p += 1;
+                if ((split >> 4) != 0) toneTx = ChannelTones(txDataTone & 0x0F, d.AsSpan(p, 6)).Tx;
                 p += 6;                                         // TX rptr tone (3) + tone sql (3)
             }
 
@@ -3633,7 +3647,30 @@ namespace Icom_Web_Control.Services
                 TxFrequencyHz = txFreq,
                 TxMode        = NameForMode(txMode, (txDataTone >> 4) != 0),
                 Name          = name,
+                ToneTxTenths  = toneTx,
+                ToneRxTenths  = toneRx,
             };
+        }
+
+        /// <summary>
+        /// The tones in a memory record: the type (0 off, 1 TONE, 2 TSQL), then the
+        /// repeater tone and the squelch tone, three BCD bytes each. Null for a type
+        /// IWC doesn't know (DTCS on the IC-7100) or a number that isn't a tone.
+        /// </summary>
+        internal static (int? Tx, int? Rx) ChannelTones(int type, ReadOnlySpan<byte> tones)
+        {
+            static int? Tone(ReadOnlySpan<byte> b)
+            {
+                int t = CivProtocol.BcdByte(b[0]) * 10000 + CivProtocol.BcdByte(b[1]) * 100 + CivProtocol.BcdByte(b[2]);
+                return t is >= MemoryFmSetup.ToneMinTenths and <= MemoryFmSetup.ToneMaxTenths ? t : null;
+            }
+            switch (type)
+            {
+                case 0: return (0, 0);
+                case 1: return Tone(tones[..3]) is int t ? (t, 0) : (null, null);
+                case 2: var s = Tone(tones.Slice(3, 3)); return (s, s);
+                default: return (null, null);
+            }
         }
 
         public async Task<bool> WriteMemoryChannelAsync(RadioMemoryChannel memory, CancellationToken cancellationToken = default)

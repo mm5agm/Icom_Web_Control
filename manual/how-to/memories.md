@@ -31,20 +31,21 @@ The app maintains its own list of memory channels, independent of the radio's bu
 | Noise reduction | Off, NR1 or NR2 |
 | AGC | Off, Fast, Mid, Slow or Auto |
 | Transmit power | In watts |
+| CTCSS tones, repeater shift and offset | For FM *(new in the next pre-release)* |
 | Notes | Free text, up to 100 characters |
 | Its place in the list | The order of the tiles, and the order Export uses |
 
-Clicking an IWC memory sets the radio to all of these that you have filled in, and leaves the rest as they are ([Memories Editor](#memories-editor)). Memory banks keep every field too ([Memory Banks](#memory-banks)).
+Clicking an IWC memory sets the radio's frequency and mode and, on an FM memory, its tone and repeater shift if you have filled them in ([Tones and repeater shift](#tones-and-repeater-shift)). **IWC doesn't send the clarifier, IF width, NB, NR, AGC or power to the radio yet**: they are kept with the memory for you to read. Memory banks keep every field too ([Memory Banks](#memory-banks)).
 
 So:
 
-- **Export to Radio** sends only the label, frequency and mode. The clarifier, IF width, NB, NR, AGC, power and notes stay in IWC.
-- **Import from the radio** brings in the name, frequency and mode. The other fields of an imported memory are empty until you fill them in, or until you save the same frequency again with **Save to Mem**.
-- To keep a full setup - "20 m FT8, 2.4 kHz filter, NR2, AGC Slow, 25 W" - save it in IWC, not in the radio.
+- **Export to Radio** sends only the label, frequency and mode. The clarifier, IF width, NB, NR, AGC, power, tones, shift and notes stay in IWC.
+- **Import from the radio** brings in the name, frequency and mode and, for FM channels, the tones, shift and offset *(new in the next pre-release)*. The other fields of an imported memory are empty until you fill them in, or until you save the same frequency again with **Save to Mem**.
+- To keep a note of a full setup - "20 m FT8, 2.4 kHz filter, NR2, AGC Slow, 25 W" - save it in IWC, not in the radio.
 
 ## Memory Panel
 
-The **Mem** button in the toolbar (bold black text) opens a floating memory panel showing all your saved memory channels as clickable tiles. Each tile shows the label, frequency, and mode. **Click a tile to QSY VFO A to that frequency** — and any of the memory's saved advanced settings (mode, AGC, NB, NR, power, IF Width) are sent to the radio at the same time. Fields that aren't set in the memory are left as-is on the radio.
+The **Mem** button in the toolbar (bold black text) opens a floating memory panel showing all your saved memory channels as clickable tiles. Each tile shows the label, frequency, and mode. **Click a tile to QSY VFO A to that frequency** and mode. An FM memory's tone and repeater shift are sent too, if it has them ([Tones and repeater shift](#tones-and-repeater-shift)). Everything else on the radio is left as it is.
 
 *On the IC-7100, IWC can read the radio's own memory channels (495 channels in 5 banks, though not its scan edges or call channels) but can't write them yet ([I have an IC-7100: what works, and what should I avoid?](../reference/radios.md#i-have-an-ic-7100-what-works-and-what-should-i-avoid)).*
 
@@ -106,11 +107,41 @@ The editor shows all your saved memories in a table. For each memory you can edi
 | NR | Noise reduction (Off / NR1 / NR2) |
 | AGC | AGC mode (Off / Fast / Mid / Slow / Auto) |
 | Power | Transmit power in watts |
+| Tone TX (Hz) | The CTCSS tone to send, 67.0 to 254.1. Put 0 for none *(new in the next pre-release)* |
+| Tone RX (Hz) | The CTCSS tone to listen for. The receiver stays quiet until it hears it. Put 0 for none *(new in the next pre-release)* |
+| Shift | Simplex, minus or plus *(new in the next pre-release)* |
+| Offset (MHz) | How far the transmit frequency is from the receive one, e.g. 0.6 *(new in the next pre-release)* |
 | Notes | Free-text notes, up to 100 characters |
 
-**Each advanced field is applied on recall only if you have set a value.** Leave any field blank and the radio's current value for that setting is left alone. This means you can save a memory that only changes frequency and mode (the simple use case), or one that fully configures the radio (e.g. "20m FT8" with IF Width 2.4 kHz, NR2, 50 W, AGC Auto).
+**Only the tones, shift and offset are sent to the radio when you click the memory**, and only the ones you have filled in. IF Width, NB, NR, AGC and Power are kept with the memory, but IWC doesn't send them to the radio yet.
 
-> **Important:** Advanced fields are **app-side only**. They are stored in `memories.json` on your PC. The radio's own memory channels (used by the Import/Export buttons) have no room for them, so **Export to Radio** writes just the label, frequency and mode of each memory; the advanced fields stay in the app. See [What the radio keeps, and what IWC keeps](#what-the-radio-keeps-and-what-iwc-keeps).
+> **Important:** Advanced fields are kept **in IWC only**. They are stored in `memories.json` on your PC. The radio's own memory channels (used by the Import/Export buttons) have no room for them, so **Export to Radio** writes just the label, frequency and mode of each memory; the advanced fields stay in the app. See [What the radio keeps, and what IWC keeps](#what-the-radio-keeps-and-what-iwc-keeps).
+
+### Tones and repeater shift
+
+*New in the next pre-release.* Tick **Show advanced fields** to see these boxes. They are for FM and DATA-FM memories; in any other mode they are ignored.
+
+- **Tone to open a repeater:** fill in **Tone TX** only. The receiver stays open.
+- **Tone both ways:** put the same tone in **Tone TX** and **Tone RX**. The receiver opens only when it hears that tone.
+- **Two different tones:** an Icom can't send one CTCSS tone and listen for another, so IWC sends the **Tone TX** one and leaves the receiver open.
+- **Empty boxes** leave the radio's tone or shift as it is. Put **0** in a tone box, or choose **Simplex**, if the memory should switch it off.
+- **A shift needs an offset.** With a shift and no offset, IWC leaves the shift alone.
+
+IWC reads the tone back from the radio before switching it on. If the radio didn't take it, the tone is left off.
+
+**What each radio does with the shift:**
+
+| Radio | Shift |
+|---|---|
+| IC-7100 | Uses the radio's own duplex, DUP− or DUP+, with the offset |
+| IC-7300, IC-7300MK2 | These have no repeater shift, so IWC uses split. **It overwrites the other VFO** with the transmit frequency, then switches split on. If the radio was showing one of its own memory channels, it goes to the VFO first. A **Simplex** memory switches split off |
+| IC-9700 | Not sent yet, neither tone nor shift |
+
+After a memory with a shift, the split or duplex stays on until you switch it off or click a **Simplex** memory. Check it before you transmit somewhere else.
+
+- **Import** fills these boxes from the radio's FM channels. DTCS codes aren't read.
+- **Save to Mem** doesn't fill them, and **Export to Radio** doesn't send them.
+- **Scanning your memory list** sets only the frequency and mode, so tones and shift aren't changed as it goes round.
 
 Click **Save** to save all changes. Click **Add Memory** to append a blank row. Click the **trash** icon on any row to delete that memory.
 
@@ -160,7 +191,7 @@ If a record has no frequency it's skipped silently — most loggers always inclu
 
 **Duplicates are skipped.** Each new memory gets a label like `14.074 DATA-U` (frequency in MHz to three decimal places, then the mode). Before saving, IWC checks the existing memory list — if a memory with the same label already exists, the import skips it. This means **re-importing the same ADIF file is safe**: nothing is duplicated.
 
-**Advanced fields are not imported.** ADIF doesn't carry IF Width, AGC, NB level, power, antenna selection, etc. Imported memories leave those fields empty, so recalling one of them tunes the radio and sets the mode but otherwise leaves the radio's current settings untouched. You can edit imported memories afterwards to add advanced fields if you want.
+**Advanced fields are not imported.** ADIF doesn't carry IF Width, AGC, NB level, power, antenna selection, etc. Imported memories leave those fields empty, so clicking one of them tunes the radio and sets the mode but otherwise leaves the radio's current settings untouched. You can edit imported memories afterwards to add advanced fields if you want.
 
 **Typical use case:** export your last six months of QSOs from Log4OM as ADIF, import here, get a memory bank of every frequency you've actually used recently — great as a starting point for a new contest list or as a personal "watering holes I care about" set.
 
@@ -295,9 +326,9 @@ IWC ships with a built-in **starter bank** of common watering-hole memories — 
 - The NCDXF/IBP beacon sub-band on 10m
 - 10m FM (29.600) and 6m SSB
 
-Each entry has sensible defaults for AGC, NB, NR, and power — for example, FT8 entries set AGC to **Slow**, NB **off**, NR **off**, Power **25 W**. SSB entries use AGC **Mid** and 100 W; CW uses AGC **Fast**. The IF Width field is deliberately left blank so your own filter preference takes effect.
+Each entry has suggested values, kept with the memory but not sent to the radio, for AGC, NB, NR, and power — for example, FT8 entries set AGC to **Slow**, NB **off**, NR **off**, Power **25 W**. SSB entries use AGC **Mid** and 100 W; CW uses AGC **Fast**. The IF Width field is deliberately left blank so your own filter preference takes effect.
 
-**Loading the starter bank.** The starter bank appears as a permanent entry at the top of the **Banks** dropdown — labelled **📥 IWC Starter Bank (built-in)** — both on the main page (in the floating Mem panel) and on the full Memories editor page. Loading it works exactly like any other Memory Bank ([Exporting to the Radio](#exporting-to-the-radio)): selecting it loads the bank's contents into your working memory list, replacing whatever is there. The new entries then appear in the Mem panel as clickable tiles — click any tile to QSY VFO A to that frequency with all its saved settings, or use the Memories editor to change labels, edit fields, delete entries you don't want, etc.
+**Loading the starter bank.** The starter bank appears as a permanent entry at the top of the **Banks** dropdown — labelled **📥 IWC Starter Bank (built-in)** — both on the main page (in the floating Mem panel) and on the full Memories editor page. Loading it works exactly like any other Memory Bank ([Exporting to the Radio](#exporting-to-the-radio)): selecting it loads the bank's contents into your working memory list, replacing whatever is there. The new entries then appear in the Mem panel as clickable tiles — click any tile to QSY VFO A to that frequency and mode, or use the Memories editor to change labels, edit fields, delete entries you don't want, etc.
 
 On the **Memories editor page** a confirmation dialog appears before the load (same as for other banks). On the **floating Mem panel** the load happens immediately on dropdown change (also the same as for other banks).
 
@@ -330,12 +361,12 @@ Once created, these banks appear in the **Banks** dropdown just like any user-sa
 
 The IC-7300 has its own **Preset** function — on the radio, **MENU → SET → Preset** (second page of the Set menu) opens a list of five preset memories. Two come pre-programmed from the factory (**Normal** and **FT8**); memories 3, 4 and 5 are blank for you to fill. Loading a preset re-applies a saved bundle of connector and mode-related settings on the radio itself — for example, the **FT8** preset sets the radio up for data operation in one step. Those presets live in the radio and are managed from the radio's front panel; IWC doesn't drive them over CI-V.
 
-IWC's own approach is the app's **memory channels**, which give you the same "one click and I'm configured" result from the browser without touching the radio's Preset slots. The two are complementary — use the radio's Preset for its connector/audio bundles, and IWC memories for per-frequency "take me back to exactly here" recall.
+IWC's own **memory channels** take you to a frequency and mode from the browser with one click. The two work together: use the radio's Preset for its connector and audio settings, and an IWC memory for the frequency and mode.
 
 If you want a browser-side "one click for FT8" (or SSB, CW, RTTY…) workflow:
 
-1. Tune to your favourite frequency on the radio and set everything the way you like it — mode, IF width, NR, NB, AGC, power.
+1. Tune to your favourite frequency on the radio and set the mode.
 2. Click **Save to Mem** on the VFO panel.
 3. Optionally edit the label and notes from the Memories page (e.g. "20m FT8").
 
-Next time, click that memory tile in the floating Mem panel and you're back exactly where you left off — the saved advanced fields are re-applied to the radio, and nothing is locked out. Memories store per-frequency-and-mode-and-everything-else, so you can have as many one-click profiles as you like.
+Next time, click that memory tile in the floating Mem panel and you're back on that frequency and mode. The IF width, NR, NB, AGC and power are saved with the memory too, but IWC doesn't send them to the radio yet.
