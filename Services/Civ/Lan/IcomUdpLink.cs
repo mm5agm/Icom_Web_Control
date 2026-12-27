@@ -261,8 +261,8 @@ internal abstract class IcomUdpLink : IDisposable
     }
 }
 
-/// <summary>Port 50001: login, token and the request for the CI-V stream. Asks for no transmit audio.</summary>
-internal sealed class IcomControlLink(IPEndPoint radio, string user, string password, bool rxAudio) : IcomUdpLink(radio)
+/// <summary>Port 50001: login, token and the request for the CI-V stream, and for sound each way when wanted.</summary>
+internal sealed class IcomControlLink(IPEndPoint radio, string user, string password, bool rxAudio, bool txAudio = false) : IcomUdpLink(radio)
 {
     private readonly ushort _tokRequest = (ushort)Random.Shared.Next(1, 0xFFFF);
     private readonly TaskCompletionSource<string?> _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -364,6 +364,9 @@ internal sealed class IcomControlLink(IPEndPoint radio, string user, string pass
         }
     }
 
+    /// <summary>How much transmit sound the radio keeps waiting, so a late packet leaves no gap.</summary>
+    internal const uint TransmitBufferMs = 150;
+
     private void RequestStream()
     {
         _requested = true;
@@ -378,13 +381,14 @@ internal sealed class IcomControlLink(IPEndPoint radio, string user, string pass
         cap.AsSpan(0x10, 32).CopyTo(p.AsSpan(0x40));
         Scramble(user).CopyTo(p, 0x60);
         p[0x70] = (byte)(rxAudio ? 1 : 0);   // receive audio
-        p[0x71] = 0;                         // transmit audio: never
+        p[0x71] = (byte)(txAudio ? 1 : 0);   // transmit audio, only when the operator has switched it on
         p[0x72] = 0x04;                      // 16-bit PCM
-        p[0x73] = 0;
+        p[0x73] = (byte)(txAudio ? 0x04 : 0);
         BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x74), 48000);
-        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x78), 0);
+        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x78), txAudio ? 48000u : 0);
         BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x7C), (uint)CivLocalPort);
         BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x80), (uint)AudioLocalPort);
+        BinaryPrimitives.WriteUInt32BigEndian(p.AsSpan(0x84), txAudio ? TransmitBufferMs : 0u);
         p[0x88] = 1;
         SendTracked(p);
     }
@@ -462,8 +466,9 @@ internal sealed class IcomCivLink : IcomUdpLink
 }
 
 /// <summary>
-/// Port 50003: the radio's receive audio, 48 kHz 16-bit mono. Listens only: nothing here
-/// can send sound to the radio, and the sign-in asks for no transmit audio.
+/// Port 50003: the radio's receive audio, 48 kHz 16-bit mono, and transmit audio the same
+/// way when the sign-in asked for it. Whether it may be sent is
+/// <see cref="CivNetworkBusService.SendSound"/>'s business.
 /// </summary>
 internal sealed class IcomAudioLink : IcomUdpLink
 {
@@ -480,6 +485,28 @@ internal sealed class IcomAudioLink : IcomUdpLink
     public long? NoAudioMs => Volatile.Read(ref _lastAudioAt) is var at and not 0 ? Environment.TickCount64 - at : null;
 
     public Task OpenAsync() { Start(); return _ready.Task; }
+
+    /// <summary>The most sound the radio takes in one packet.</summary>
+    internal const int MostData = 1364;
+    private ushort _soundSeq;
+
+    /// <summary>Sends 48 kHz 16-bit mono sound, in as many packets as it needs. False before the stream is open. Used by one thread.</summary>
+    public bool Send(ReadOnlySpan<byte> pcm)
+    {
+        if (!_ready.Task.IsCompletedSuccessfully || Ended) return false;
+        while (pcm.Length > 0)
+        {
+            var part = pcm[..Math.Min(pcm.Length, MostData)];
+            pcm = pcm[part.Length..];
+            var p = NewPacket(AudioHeader + part.Length);
+            BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(0x10), (ushort)(part.Length == 0xA0 ? 0x9781 : 0x0080));
+            BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x12), _soundSeq++);
+            BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x16), (ushort)part.Length);
+            part.CopyTo(p.AsSpan(AudioHeader));
+            SendTracked(p);
+        }
+        return true;
+    }
 
     protected override void OnReady() => _ready.TrySetResult();
     protected override void OnEmpty(ushort seq) => _order.Add(seq, default, Environment.TickCount64);

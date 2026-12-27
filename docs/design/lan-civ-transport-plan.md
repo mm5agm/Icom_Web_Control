@@ -482,7 +482,7 @@ Decisions changed since August:
 - `RadioProfile.CivTimeOutTimerItem` says which models may transmit over LAN: only those where the timer has been seen to stop a real radio. Today that is the IC-7300MK2.
 - Letting go is never refused. IWC lets go before it signs out, when the link is thrown away, and as soon as it is back after a lost link.
 - A keying packet that was lost is not sent again late, or after letting go.
-- The Morse paddle's key port and voice messages from the computer stay refused with full network operation. Sound to the radio is stage 5.
+- The Morse paddle's key port stays refused with full network operation. Sound to the radio is stage 5, below.
 
 ### Losing the network while transmitting (IC-7300MK2, 2026-12-27, dummy load, a bench program, not IWC)
 
@@ -492,7 +492,16 @@ Decisions changed since August:
 | OFF | program signed off, was killed, or network lead pulled | still transmitting after 120 s; stopped over USB |
 | 3 min | program killed, or network lead pulled | stopped by itself 179.9 s after transmit began |
 
-The keying was a CI-V command with no sound. The timer probably ends a normal over longer than its time too; that wasn't tried.
+### Stage 5 as built (simulated radio only)
+
+- Transmit sound is asked for at sign-in only with full network operation and network transmit both on: 48 kHz, 16-bit, mono, with a 150 ms buffer in the radio.
+- `NetworkTransmitSound` is the only sender. It sends 20 ms at a time on the PC's clock, 40 ms ahead, while the link holds PTT (`1C 00 01`). `CivNetworkBusService.SendSound` checks PTT and both switches again.
+- One source at a time: a recorded message, else the operator's microphone while IWC's own keying holds transmit, else WSJT-X's cable while a rigctld client holds it, else silence. Nothing from before the radio was keyed is sent.
+- `ProgramTransmitSoundService` records a second virtual cable, and refuses the one that carries receive sound.
+- Sound that stops never unkeys the radio by itself. The transmit watchdog and the radio's own timer still do.
+- To find out on a real radio: whether it accepts this stream, whether receive sound stops while it transmits, and the delay.
+
+The keying in the table was a CI-V command with no sound. The timer probably ends a normal over longer than its time too; that wasn't tried.
 
 ### Measured on an IC-7300MK2, receive only
 

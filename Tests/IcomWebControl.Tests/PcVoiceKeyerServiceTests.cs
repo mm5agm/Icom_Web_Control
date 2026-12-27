@@ -75,8 +75,32 @@ public class PcVoiceKeyerServiceTests : IDisposable
         _settings.Settings.FullNetwork = true;
         var (ok, _, error) = await _keyer.PlayAsync(id, default);
         Assert.False(ok);
-        Assert.Equal(PcVoiceKeyerService.NoNetworkSound, error);
+        Assert.Contains("over the network", error);
         Assert.Empty(_radio.Transmits);
+    }
+
+    [Fact]
+    public async Task WithTransmittingOverTheNetworkAMessageGoesThereAndLetsGoAtTheEnd()
+    {
+        var id = await RecordOne();
+        await File.WriteAllBytesAsync(_store.PathFor(id), NetworkTransmitSoundTests.Wav(new short[4800]));
+        _settings.Settings.FullNetwork = true;
+        string? problem = "The network is down.";
+        var network = new Icom_Web_Control.Services.Audio.NetworkTransmitSound(() => problem, () => _radio.Transmits.LastOrDefault(),
+            () => false, () => false, _ => true, NullLogger.Instance);
+        var keyer = new PcVoiceKeyerService(_radioProxy, _state, _settings, _store, _audio, NullLogger<PcVoiceKeyerService>.Instance, () => _inTheIcom, network);
+
+        Assert.Equal(problem, (await keyer.PlayAsync(id, default)).Error);
+        Assert.Empty(_radio.Transmits);
+
+        problem = null;
+        var (ok, _, error) = await keyer.PlayAsync(id, default);
+        Assert.True(ok, error);
+        Assert.Null(_audio.PlayedTo);
+        Assert.Equal(new[] { true }, _radio.Transmits);
+        for (long t = 0; t <= 500; t += 20) network.Step(t);
+        await WaitFor(() => _radio.Transmits.Count == 2);
+        Assert.Equal(new[] { true, false }, _radio.Transmits);
     }
 
     [Fact]

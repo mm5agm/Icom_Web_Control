@@ -408,6 +408,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<StarvationMonitor>
 // Programs on the rigctld port (WSJT-X, loggers): while any is connected,
 // closing the last browser tab doesn't close IWC.
 builder.Services.AddSingleton<CatClientPresence>();
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.ProgramKeying>();
 builder.Services.AddHostedService<RigctldServer>();
 
 // HRD Logbook: IWC answers as HRD Rig Control's IP server (port 7809), and
@@ -703,11 +704,18 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IRemoteAudioOutput
 // The radio's network sound into a virtual cable, for WSJT-X and other programs.
 #if WINDOWS
 builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IProgramSoundOutput, Icom_Web_Control.Services.Voice.NAudioProgramSoundOutput>();
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IProgramSoundInput, Icom_Web_Control.Services.Voice.NAudioProgramSoundInput>();
 #else
 builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IProgramSoundOutput, Icom_Web_Control.Services.Audio.UnavailableProgramSoundOutput>();
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.IProgramSoundInput, Icom_Web_Control.Services.Audio.UnavailableProgramSoundInput>();
 #endif
 builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.ProgramSoundService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.Audio.ProgramSoundService>());
+// Sound to the radio over the network: the one sender, and WSJT-X's sound for it.
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.NetworkTransmitSound>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.Audio.NetworkTransmitSound>());
+builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.ProgramTransmitSoundService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Icom_Web_Control.Services.Audio.ProgramTransmitSoundService>());
 builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.RemoteAudioService>(sp =>
     ActivatorUtilities.CreateInstance<Icom_Web_Control.Services.Audio.RemoteAudioService>(sp));
 

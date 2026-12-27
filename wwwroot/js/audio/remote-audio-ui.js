@@ -29,7 +29,7 @@ export function startRemoteAudioPage() {
   let starting = false;
   let enabled = false;
   let transmitDevice = null;
-  let fullNetwork = false;  // IWC doesn't send sound over the network, so no microphone
+  let listenLocked = false; // full network operation with transmitting over the network off, so no microphone
   let noMic = false;        // this session is listening only
   let transmitting = false;
   let holding = false;      // this page turned transmit on
@@ -44,9 +44,9 @@ export function startRemoteAudioPage() {
     ui.stop.disabled = !starting && !live();
     ui.rxMute.disabled = !live();
     ui.micMute.disabled = !live() || noMic;
-    ui.listen.disabled = fullNetwork || starting || live();
+    ui.listen.disabled = listenLocked || starting || live();
     ui.mic.disabled = ui.txGain.disabled = ui.listen.checked;
-    $('raListenNote').hidden = !fullNetwork;
+    $('raListenNote').hidden = !listenLocked;
     // Off is always allowed; on needs a microphone path to the radio.
     ui.tx.disabled = txBusy || !(transmitting || (live() && transmitDevice && !noMic));
     ui.tx.setAttribute('aria-pressed', String(transmitting));
@@ -206,11 +206,11 @@ export function startRemoteAudioPage() {
     const s = await json('/api/audio/status');
     enabled = s.enabled;
     transmitDevice = s.transmitDevice;
-    fullNetwork = s.fullNetwork;
-    ui.listen.checked = fullNetwork || load(LISTEN_KEY) === '1';
+    listenLocked = s.fullNetwork && !s.networkTransmit;
+    ui.listen.checked = listenLocked || load(LISTEN_KEY) === '1';
     $('raDisabled').hidden = enabled;
     $('raRxDevice').textContent = s.receiveDevice || 'Windows default input (choose the radio under CW Reader in Settings)';
-    $('raTxDevice').textContent = s.transmitDevice || (s.fullNetwork ? 'nowhere: IWC does not send sound to the radio over the network yet' : 'no USB sound device found for the radio (choose it on the Voice Keyer page)');
+    $('raTxDevice').textContent = s.transmitDevice || (s.fullNetwork ? 'nowhere: transmitting over the network is switched off' : 'no USB sound device found for the radio (choose it on the Voice Keyer page)');
     return s;
   }
 

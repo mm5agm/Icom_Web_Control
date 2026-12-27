@@ -31,10 +31,13 @@ internal sealed class FakeLanRadio : IDisposable
     public volatile bool Mute;
     /// <summary>Offers its audio port, but never sends any sound.</summary>
     public volatile bool Silent;
-    /// <summary>What was last asked for: receive audio, and transmit audio (which IWC never asks for).</summary>
+    /// <summary>What was last asked for: receive audio, and transmit audio (asked for only with transmitting over the network on).</summary>
     public volatile byte AskedReceiveAudio, AskedTransmitAudio;
-    /// <summary>Packets with something in them sent to the audio port. There should never be any.</summary>
+    /// <summary>Packets with something in them sent to the audio port.</summary>
     public int AudioSentToRadio;
+    /// <summary>Those packets, and the whole of the last request for the streams.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentQueue<byte[]> SoundPackets = new();
+    public volatile byte[] StreamRequest = [];
     /// <summary>
     /// Still holds a CI-V stream from a program that stopped suddenly: its packet
     /// numbers carry on, and commands are ignored until that stream gets a goodbye.
@@ -79,7 +82,7 @@ internal sealed class FakeLanRadio : IDisposable
         }
         _ = Task.Run(() => Serve(_control, 0x1111, OnControl));
         _ = Task.Run(() => Serve(_civ, 0x2222, OnCiv));
-        _ = Task.Run(() => Serve(_audio, 0x3333, (_, _) => Interlocked.Increment(ref AudioSentToRadio)));
+        _ = Task.Run(() => Serve(_audio, 0x3333, (_, p) => { SoundPackets.Enqueue(p); Interlocked.Increment(ref AudioSentToRadio); }));
         _ = Task.Run(SendSound);
     }
 
@@ -174,6 +177,7 @@ internal sealed class FakeLanRadio : IDisposable
         else if (r.Length == 0x40 && r[0x15] == 0x01) Logouts++;
         else if (r.Length == 0x90)
         {
+            StreamRequest = r;
             AskedReceiveAudio = r[0x70];
             AskedTransmitAudio = r[0x71];
             var p = Next(0x50);

@@ -9,8 +9,8 @@ namespace Icom_Web_Control.Services.Audio
 {
     /// <summary>
     /// Remote Audio: the radio's receive audio to one browser, and that
-    /// browser's microphone to the radio's USB sound device, over the /audio
-    /// WebSocket. The wire format and the browser side (core/js/audio) are
+    /// browser's microphone to the radio's USB sound device, or to the radio over
+    /// the network with full network operation, over the /audio WebSocket. The wire format and the browser side (core/js/audio) are
     /// YWC's, by Fabio Valente CS7CDC.
     ///
     /// It never keys the radio: the page's TX button does, through
@@ -26,6 +26,7 @@ namespace Icom_Web_Control.Services.Audio
         private readonly ISettingsService _settings;
         private readonly IRemoteAudioInput _input;
         private readonly IRemoteAudioOutput _output;
+        private readonly NetworkTransmitSound? _network;
         private readonly Func<Task<string?>> _outputDevice;
         private readonly Func<bool> _micMayPass;
         private readonly ILogger<RemoteAudioService> _logger;
@@ -33,18 +34,19 @@ namespace Icom_Web_Control.Services.Audio
         private int _busy;
 
         public RemoteAudioService(ISettingsService settings, IRemoteAudioInput input, IRemoteAudioOutput output,
-            PcVoiceKeyerService keyer, TxWatchdog watchdog, RadioStateService state,
+            PcVoiceKeyerService keyer, TxWatchdog watchdog, RadioStateService state, NetworkTransmitSound network,
             IHostApplicationLifetime lifetime, ILogger<RemoteAudioService> logger)
             : this(settings, input, output, keyer.OutputDeviceAsync,
                 () => MicMayPass(watchdog.Armed, state.IsTransmitting, keyer.PlayingId is not null),
-                logger, lifetime.ApplicationStopping)
+                logger, lifetime.ApplicationStopping, network)
         {
         }
 
         internal RemoteAudioService(ISettingsService settings, IRemoteAudioInput input, IRemoteAudioOutput output,
             Func<Task<string?>> outputDevice, Func<bool> micMayPass, ILogger<RemoteAudioService> logger,
-            CancellationToken appStopping = default)
+            CancellationToken appStopping = default, NetworkTransmitSound? network = null)
         {
+            _network = network;
             _settings = settings;
             _input = input;
             _output = output;
@@ -54,8 +56,7 @@ namespace Icom_Web_Control.Services.Audio
             _appStopping = appStopping;
         }
 
-        internal const string NoNetworkMicrophone =
-            "You can listen, but your microphone can't reach the radio: IWC doesn't send sound to the radio over the network yet, and Full network operation is on.";
+        internal const string NoMicrophone = "You can listen, but your microphone can't reach the radio.";
 
         public bool Streaming => Volatile.Read(ref _busy) != 0;
 
@@ -129,6 +130,7 @@ namespace Icom_Web_Control.Services.Audio
                 // In this order, and each whatever the other did: the next
                 // browser must find the devices closed.
                 try { _output.Close(); } catch (Exception ex) { _logger.LogWarning(ex, "Remote audio: closing the radio's sound device"); }
+                _network?.Close();
                 try { await _input.StopAsync(); } catch (Exception ex) { _logger.LogWarning(ex, "Remote audio: releasing receive audio"); }
                 Volatile.Write(ref _busy, 0);
             }
@@ -167,6 +169,8 @@ namespace Icom_Web_Control.Services.Audio
             private float _rxPeak, _txPeak;
             private uint _rxSeq;
             private volatile bool _listenOnly;
+            /// <summary>Where the microphone goes in this session: the USB sound device, or the network.</summary>
+            private volatile IRemoteAudioOutput _out = owner._output;
 
             public async Task RunAsync(CancellationToken outer)
             {
@@ -192,10 +196,14 @@ namespace Icom_Web_Control.Services.Audio
 
                 // No device for the microphone isn't fatal: listening still works.
                 var device = s.FullNetwork || _listenOnly ? null : await owner._outputDevice();
-                var micProblem = _listenOnly ? null : s.FullNetwork ? NoNetworkMicrophone : device is null
+                bool network = s.FullNetwork && !_listenOnly;
+                if (network && owner._network is { } radio) _out = radio;
+                var micProblem = _listenOnly ? null
+                    : network ? owner._network is null ? NoMicrophone : owner._network.Open() is { } why ? $"{NoMicrophone} {why}" : null
+                    : device is null
                     ? "IWC can't find the radio's USB sound device, so your microphone can't reach the radio. Choose it on the Voice Keyer page, under Setup."
                     : owner._output.Open(device);
-                owner._logger.LogInformation("Remote audio started ({Codec}; microphone to {Device})", codec, micProblem is null && device is not null ? device : "nothing");
+                owner._logger.LogInformation("Remote audio started ({Codec}; microphone to {Device})", codec, micProblem is not null ? "nothing" : network ? "the radio, over the network" : device ?? "nothing");
 
                 Control(new
                 {
@@ -307,7 +315,7 @@ namespace Icom_Web_Control.Services.Audio
             {
                 Gain(samples, _txGain, ref _txPeak);
                 // The meter works with TX off, so the level can be set first.
-                if (!_listenOnly && owner._micMayPass()) owner._output.Write(samples);
+                if (!_listenOnly && owner._micMayPass()) _out.Write(samples);
             }
 
             // On the capture's own pump thread.
@@ -368,7 +376,7 @@ namespace Icom_Web_Control.Services.Audio
                     while (await timer.WaitForNextTickAsync(ct))
                     {
                         Control(new { cmd = "levels", rx = Interlocked.Exchange(ref _rxPeak, 0), tx = Interlocked.Exchange(ref _txPeak, 0) });
-                        var error = owner._input.Error ?? owner._output.Error;
+                        var error = owner._input.Error ?? _out.Error;
                         if (error is not null && error != told) Control(new { cmd = "error", message = error });
                         told = error;
                     }

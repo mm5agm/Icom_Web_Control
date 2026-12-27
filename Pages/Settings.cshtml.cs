@@ -26,6 +26,7 @@ namespace Icom_Web_Control.Pages
         private readonly RadioNetworkLoginStore _networkLogin;
         private readonly ICivClient _link;
         private readonly Services.Audio.IProgramSoundOutput _programSound;
+        private readonly Services.Audio.IProgramSoundInput _programInput;
 
         /// <summary>
         /// The port IWC is actually listening on right now. This is the port
@@ -119,6 +120,10 @@ namespace Icom_Web_Control.Pages
             .Append(Settings.ProgramSoundDevice ?? "").Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(Services.Audio.ProgramSoundService.IsTheOneToChoose).ToList();
 
+        /// <summary>The virtual cables WSJT-X's transmit sound could come from, and the saved one even if it has gone.</summary>
+        public List<string> ProgramTransmitSoundDevices => _programInput.Devices().Where(Services.Audio.ProgramTransmitSoundService.IsCable)
+            .Append(Settings.ProgramTransmitSoundDevice ?? "").Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
         public SettingsModel(
             ISettingsService settingsService,
             ILogger<SettingsModel> logger,
@@ -129,7 +134,8 @@ namespace Icom_Web_Control.Pages
             DxClusterCredentialsStore dxClusterCredentials,
             RadioNetworkLoginStore networkLogin,
             ICivClient link,
-            Services.Audio.IProgramSoundOutput programSound)
+            Services.Audio.IProgramSoundOutput programSound,
+            Services.Audio.IProgramSoundInput programInput)
         {
             _settingsService = settingsService;
             _logger = logger;
@@ -141,6 +147,7 @@ namespace Icom_Web_Control.Pages
             _networkLogin = networkLogin;
             _link = link;
             _programSound = programSound;
+            _programInput = programInput;
         }
 
         public async Task<IActionResult> OnGetAsync()
@@ -164,6 +171,7 @@ namespace Icom_Web_Control.Pages
             ModelState.Remove("Settings.ConnectionMode");
             ModelState.Remove("Settings.NetworkHost");
             ModelState.Remove("Settings.ProgramSoundDevice");
+            ModelState.Remove("Settings.ProgramTransmitSoundDevice");
             ModelState.Remove(nameof(NetworkUserInput));
             ModelState.Remove(nameof(NetworkPasswordInput));
             var saved = await _settingsService.GetSettingsAsync();
@@ -319,7 +327,11 @@ namespace Icom_Web_Control.Pages
                 // filter ladder has no rung anywhere near; the controller
                 // snaps within that range anyway.
                 // Hidden with Full network operation off; what was saved stays.
-                if (network.Full) current.ProgramSoundDevice = (Settings.ProgramSoundDevice ?? "").Trim();
+                if (network.Full)
+                {
+                    current.ProgramSoundDevice = (Settings.ProgramSoundDevice ?? "").Trim();
+                    current.ProgramTransmitSoundDevice = (Settings.ProgramTransmitSoundDevice ?? "").Trim();
+                }
                 current.CwAudioDeviceName = (Settings.CwAudioDeviceName ?? "").Trim();
                 current.CwReaderFilterHz  = Math.Clamp(Settings.CwReaderFilterHz, 50, 1000);
                 current.CwReaderUseApf    = Settings.CwReaderUseApf;

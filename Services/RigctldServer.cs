@@ -50,7 +50,9 @@ namespace Icom_Web_Control.Services
         // TxSafetyTimeoutSeconds, or if the client that keyed it disconnects.
         private const int TxSafetyTimeoutSeconds = 180;
         private readonly object _pttLock = new();
-        private bool _rigctldPttActive = false;
+        /// <summary>A rigctld client holds transmit. Kept in ProgramKeying, because its network sound may go out only then.</summary>
+        private bool _rigctldPttActive { get => _keying.Keyed; set => _keying.Keyed = value; }
+        private readonly Audio.ProgramKeying _keying;
         private string? _pttClientId = null;
         private CancellationTokenSource? _pttWatchdogCts;
 
@@ -117,8 +119,10 @@ namespace Icom_Web_Control.Services
         private bool _warnedRemote;
 
         public RigctldServer(IRadioController radio, RadioStateService radioStateService, ILogger<RigctldServer> logger,
-            CatClientPresence? presence = null, ISettingsService? settings = null)
+            CatClientPresence? presence = null, ISettingsService? settings = null,
+            Audio.ProgramKeying? keying = null)
         {
+            _keying = keying ?? new();
             _presence = presence;
             _settings = settings;
             _radio = radio;

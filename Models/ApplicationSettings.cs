@@ -38,6 +38,13 @@
         /// for WSJT-X and other programs. Windows' name for the playback device; empty = off.
         /// </summary>
         public string? ProgramSoundDevice { get; set; } = "";
+
+        /// <summary>
+        /// With FullNetwork and NetworkTransmit on, the virtual audio cable WSJT-X plays its
+        /// transmit sound into. Windows' name for the recording device; empty = off. Never the
+        /// same cable as <see cref="ProgramSoundDevice"/>.
+        /// </summary>
+        public string? ProgramTransmitSoundDevice { get; set; } = "";
         public string WebAddress { get; set; } = "0.0.0.0"; // Bind to all interfaces
 
         /// <summary>

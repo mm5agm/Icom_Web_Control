@@ -23,7 +23,10 @@ public sealed class LanLink
     /// <summary>Full network operation: ask for the radio's receive audio as well.</summary>
     public bool ReceiveAudio { get; init; }
 
-    /// <summary>The operator has switched on transmitting over the network. Off, nothing that keys the radio is sent.</summary>
+    /// <summary>
+    /// The operator has switched on transmitting over the network. Off, nothing that keys the
+    /// radio is sent. On with <see cref="ReceiveAudio"/>, transmit sound is asked for as well.
+    /// </summary>
     public bool Transmit { get; init; }
 }
 
@@ -36,7 +39,8 @@ public sealed class LanLink
 /// is on, and VOX is refused always. <see cref="NetworkTransmitGuard"/>, above this, checks
 /// the radio's own time-out timer first. A radio this link has keyed is let go before the
 /// session is closed. The radio's receive audio comes on a third stream when Settings asks
-/// for full network operation; no audio is ever sent to the radio.</para>
+/// for full network operation. Sound goes the other way only with both switched on, and
+/// only while this link holds the radio in transmit (<see cref="SendSound"/>).</para>
 /// </summary>
 public sealed class CivNetworkBusService : ICivClient, IDisposable
 {
@@ -87,6 +91,31 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         : Volatile.Read(ref _session) is not { Alive: true } s
             ? $"No sound: IWC isn't connected to the radio over the network. {LastOpenProblem}".TrimEnd()
         : s.AudioProblem;
+
+    // Set once 1C 00 01 has gone, cleared before 1C 00 00 goes.
+    private volatile bool _pttHeld;
+
+    /// <summary>This link has keyed the radio with PTT and not let it go.</summary>
+    public bool PttHeld => _pttHeld && IsOpen;
+
+    /// <summary>
+    /// Why transmit sound can't be sent, or null when it can. Unlike <see cref="AudioProblem"/>
+    /// it doesn't mind the receive sound stopping, which a radio might do while transmitting.
+    /// </summary>
+    public string? TransmitSoundProblem =>
+        !_link.ReceiveAudio ? AudioProblem
+        : !_link.Transmit ? "Transmitting over the network is switched off. Switch it on in Settings → Network → Radio Connection."
+        : Volatile.Read(ref _session) is { Alive: true } s ? s.StartProblem : AudioProblem;
+
+    /// <summary>
+    /// Sends 48 kHz 16-bit mono sound to the radio. False, and nothing sent, unless transmitting
+    /// over the network is on and this link holds the radio in transmit.
+    /// </summary>
+    public bool SendSound(ReadOnlySpan<byte> pcm) =>
+        _link.Transmit && PttHeld && Volatile.Read(ref _session)?.Audio is { } audio && audio.Send(pcm);
+
+    private static bool IsPtt(byte[] frame, byte on) =>
+        frame.Length == 8 && frame[4] == CivProtocol.CmdTransmit && frame[5] == CivProtocol.SubTxStatus && frame[6] == on;
 
     public bool IsOpen => Volatile.Read(ref _session)?.Alive ?? false;
 
@@ -180,6 +209,7 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
 
     private async Task CloseSessionAsync()
     {
+        _pttHeld = false;
         var session = Interlocked.Exchange(ref _session, null);
         if (session is null) return;
         _pending?.Reply.TrySetResult(null);
@@ -273,10 +303,13 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
             if (keys) NoteKeying(frame, false);
             var pending = new Pending(expectedCmd);
             _pending = pending;
+            if (IsPtt(frame, 0)) _pttHeld = false;
             session.Civ.Send(frame);
+            if (IsPtt(frame, 1)) _pttHeld = true;
             var reply = await pending.Reply.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs), cancellationToken);
             if (reply != null) _gate.Answered();
             if (reply?.Cmd == CivProtocol.AckOk) NoteKeying(frame, true);
+            if (reply?.Cmd == CivProtocol.AckNg && IsPtt(frame, 1)) _pttHeld = false;
             return reply;
         }
         catch (TimeoutException)
@@ -300,7 +333,11 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
             if (!await _gate.EnterAsync(mayBeSkipped: false, cancellationToken)) return;
         }
         catch (OperationCanceledException) { return; }
-        try { Volatile.Read(ref _session)?.Civ.Send(bytes); }
+        try
+        {
+            if (IsPtt(bytes, 0)) _pttHeld = false;
+            Volatile.Read(ref _session)?.Civ.Send(bytes);
+        }
         finally { _gate.Release(); }
     }
 
@@ -322,6 +359,7 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         // The semaphores are left alone: a caller may still be waiting on one when the
         // settings change, and they hold nothing that needs releasing.
         _disposed = true;
+        _pttHeld = false;
         if (Interlocked.Exchange(ref _session, null) is not { } session) return;
         LetGo(session);
         session.Dispose();
@@ -349,7 +387,7 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
             _civPort = link.ControlPort + 1;
             _log = log;
             _address = address;
-            Control = new IcomControlLink(new IPEndPoint(address, link.ControlPort), link.User, link.Password, link.ReceiveAudio) { Log = log };
+            Control = new IcomControlLink(new IPEndPoint(address, link.ControlPort), link.User, link.Password, link.ReceiveAudio, link.ReceiveAudio && link.Transmit) { Log = log };
             // Made before the sign-in, because the radio is told its port when the stream is asked for.
             Civ = new IcomCivLink(new IPEndPoint(address, _civPort)) { Log = log };
             Control.CivLocalPort = Civ.LocalPort;
@@ -362,6 +400,7 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         private volatile string? _audioProblem = "Waiting for the radio's sound over the network.";
 
         /// <summary>Sound that stops doesn't end the session: control of the radio matters more.</summary>
+        public string? StartProblem => _audioProblem;
         public string? AudioProblem => _audioProblem
             ?? (Audio!.NoAudioMs is null or > 2000 ? "The radio has stopped sending its sound over the network. IWC can still control it." : null);
 

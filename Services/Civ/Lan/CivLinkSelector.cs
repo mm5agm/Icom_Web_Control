@@ -75,6 +75,15 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
     /// <summary>Why there is no sound over the network, or null while it is coming.</summary>
     public string? AudioProblem => _missing ?? (_lan is { } lan ? lan.AudioProblem : "IWC isn't connected to the radio over the network yet.");
 
+    /// <summary>Why sound can't be sent to the radio over the network, or null when it can.</summary>
+    public string? TransmitSoundProblem => _missing ?? (_lan is { } lan ? lan.TransmitSoundProblem : "IWC isn't connected to the radio over the network yet.");
+
+    /// <summary>IWC holds the radio in transmit over the network now.</summary>
+    public bool PttHeld => _lan is { PttHeld: true };
+
+    /// <summary>Sound for the radio to transmit: see <see cref="CivNetworkBusService.SendSound"/>.</summary>
+    public bool SendSound(ReadOnlySpan<byte> pcm) => _lan is { } lan && lan.SendSound(pcm);
+
     public bool IsOpen => _current.IsOpen;
     public string? PortName => _current.PortName;
     public string RecentReceivedHex() => _current.RecentReceivedHex();

@@ -80,7 +80,7 @@ On the **Network** tab, under **Radio Connection**. *Before the next pre-release
 | **DATA OFF MOD** | IC-7300, IC-7300 MkII, IC-9700 | Optional. The Voice Keyer and Remote Audio need USB in it. IWC sets **MIC,USB**, so the microphone still works |
 | **Network Control** | IC-7300 MkII | Optional, for connecting by network. Afterwards, switch the radio off and on again, and type a network user ID and password on the radio: IWC can't set those |
 
-With **Full network operation** on, the two MOD settings are left out, because the USB sound isn't used. On the IC-7100, IWC can only check the filter.
+With **Full network operation** on, the two MOD settings are left out, because the USB sound isn't used. If **Transmit over the network** is on as well, they are checked for **LAN** instead. On the IC-7100, IWC can only check the filter.
 
 IWC never sets **USB SEND**, **USB Keying** or the CI-V settings here: a wrong one can make the radio transmit, or cut IWC off from it. Nothing is set while the radio is transmitting.
 

@@ -2071,6 +2071,18 @@ test('Settings: the network details are on the Network tab, and full network ope
         const offered = await page.eval(`[...document.querySelectorAll('#Settings_ProgramSoundDevice option')].map(o => o.value)`);
         expect(offered[0] === '' && !offered.some(o => /usb audio|codec|icom/i.test(o)), `a device that is not a cable is offered: ${offered.join(', ')}`);
 
+        // WSJT-X's transmit sound, only with transmitting over the network switched on.
+        if (await page.eval(`!!document.getElementById('programTransmitGroup')`)) {
+            await set('Settings_NetworkTransmit', 'checked', false);
+            expect(!(await shown('programTransmitGroup')), 'the transmit cable is offered with transmitting off');
+            await page.eval(`__rwcTest.getOverrides['/api/audio/programs/transmit'] = { device: 'CABLE-A Output (VB-Audio Cable A)', listening: true, problem: null }`);
+            await set('Settings_NetworkTransmit', 'checked', true);
+            expect(await shown('programTransmitGroup'), 'the transmit cable is not offered');
+            await page.waitFor(`document.getElementById('programTransmitNow').textContent.includes('CABLE-A Output')`, { what: 'the line about the transmit cable' });
+            const from = await page.eval(`[...document.querySelectorAll('#Settings_ProgramTransmitSoundDevice option')].map(o => o.value)`);
+            expect(from[0] === '' && !from.some(o => /usb audio|codec|icom|microphone/i.test(o)), `a device that is not a cable is offered: ${from.join(', ')}`);
+        }
+
         await set('Settings_RadioModel', 'value', 'IC-7300');
         expect(!(await shown('fullNetworkGroup')) && !(await shown('programSoundGroup')), 'offered for a radio with no network socket');
         expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
@@ -2129,9 +2141,9 @@ test('A refused VOX or TUNE says why and does not light the key', async () => {
 
 // Remote Audio without a microphone. The sound server is a fake inside the page, and
 // asking for the microphone is counted and refused. TX is only looked at, never pressed.
-const listenPage = (fullNetwork, ticked) => open('/remote-audio', { settleMs: 1200, before: `
+const listenPage = (fullNetwork, ticked, networkTransmit = false) => open('/remote-audio', { settleMs: 1200, before: `
     localStorage.setItem('iwc.remoteAudio.listenOnly', '${ticked ? '1' : ''}');
-    __rwcTest.getOverrides['/api/audio/status'] = { enabled: true, streaming: false, receiveDevice: 'x', transmitDevice: ${fullNetwork ? 'null' : `'Speakers (USB Audio CODEC)'`}, fullNetwork: ${fullNetwork}, rxGain: 1, txGain: 1 };
+    __rwcTest.getOverrides['/api/audio/status'] = { enabled: true, streaming: false, receiveDevice: 'x', transmitDevice: ${networkTransmit ? `'the radio, over the network'` : fullNetwork ? 'null' : `'Speakers (USB Audio CODEC)'`}, fullNetwork: ${fullNetwork}, networkTransmit: ${networkTransmit}, rxGain: 1, txGain: 1 };
     window.__mic = 0;
     navigator.mediaDevices.getUserMedia = async () => { window.__mic++; throw new DOMException('no', 'NotAllowedError'); };
     const Real = window.WebSocket;
@@ -2170,9 +2182,10 @@ for (const fullNetwork of [false, true]) {
         } finally { await page.close(); }
     });
 }
-test('Remote Audio still asks for the microphone when Listen only is not ticked', async () => {
-    const page = await listenPage(false, false);
+for (const network of [false, true]) test(`Remote Audio still asks for the microphone when Listen only is not ticked${network ? ', also when transmitting over the network' : ''}`, async () => {
+    const page = await listenPage(network, false, network);
     try {
+        expect(!(await page.eval(`document.getElementById('raListenOnly').checked || document.getElementById('raListenOnly').disabled`)), 'Listen only is ticked or locked');
         await page.eval(`document.getElementById('raStart').click()`);
         await page.waitFor(`!document.getElementById('raProblem').hidden`, { what: 'the message that the microphone was refused' });
         expect(await page.eval('__mic') === 1 && !(await page.eval('__hello.listenOnly')), 'it did not ask for the microphone');

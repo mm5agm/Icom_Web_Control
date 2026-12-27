@@ -183,10 +183,38 @@ public class RemoteAudioServiceTests
         _settings.Settings.FullNetwork = true;
         _keyed = true;
         var (socket, run) = await Connect();
-        Assert.Contains("doesn't send sound to the radio over the network", (await socket.NextControl("error")).GetProperty("message").GetString());
+        Assert.Contains("microphone can't reach the radio", (await socket.NextControl("error")).GetProperty("message").GetString());
         socket.FromBrowser(AudioWireProtocol.Frame(AudioConstants.MsgPcmTx, 1, Pcm(1000)));
         _input.Give(new float[AudioConstants.FrameSamples]);
         await socket.Next(AudioConstants.MsgPcmRx);
+        Assert.Null(_output.OpenedOn);
+        socket.BrowserCloses();
+        await run;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WithTransmittingOverTheNetworkTheMicrophoneGoesThere(bool listenOnly)
+    {
+        _settings.Settings.FullNetwork = true;
+        bool held = true;
+        int loud = 0, blocks = 0;
+        var network = new NetworkTransmitSound(() => null, () => held, () => true, () => false,
+            pcm => { blocks++; if (pcm.IndexOfAnyExcept((byte)0) >= 0) loud++; return true; }, NullLogger.Instance);
+        var audio = new RemoteAudioService(_settings, _input, _output, () => Task.FromResult(_device), () => held,
+            NullLogger<RemoteAudioService>.Instance, network: network);
+        var socket = new FakeSocket();
+        socket.FromBrowser(AudioWireProtocol.FrameControl(0, new { cmd = "hello", codecs = new[] { "pcm16" }, listenOnly }));
+        var run = audio.RunAsync(socket, default);
+        Assert.Equal("ready", (await socket.NextControl()).GetProperty("cmd").GetString());
+        network.Step(0);
+        for (uint i = 0; i < 20; i++) socket.FromBrowser(AudioWireProtocol.Frame(AudioConstants.MsgPcmTx, i, Pcm(1000)));
+        while ((await socket.NextControl("levels")).GetProperty("tx").GetDouble() == 0) { }
+        await Task.Delay(100);
+        for (long t = 20; t <= 400; t += 20) network.Step(t);
+        Assert.Equal(!listenOnly, loud > 0);
+        Assert.True(blocks > 15);
         Assert.Null(_output.OpenedOn);
         socket.BrowserCloses();
         await run;
