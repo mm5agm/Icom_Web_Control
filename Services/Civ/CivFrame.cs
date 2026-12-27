@@ -416,7 +416,8 @@ namespace Icom_Web_Control.Services.Civ
         public const byte ScopeMain        = 0x00;  // 27 14 <this> XX — Main scope selector
         public const byte ScopeModeCenter  = 0x00;  // 27 14 00 00
         public const byte ScopeModeFixed   = 0x01;  // 27 14 00 01
-        // 27 15 — span (Center / SCROLL-C mode), sent as a 5-byte BCD frequency.
+        // 27 15 — span (Center / SCROLL-C mode): the scope selector (00 Main) as for
+        // 27 14, then a 5-byte BCD frequency.
         // The value is the ± half-width in Hz: 2500, 5000, 10000, 25000, 50000,
         // 100000, 250000 or 500000 (radio SPAN ±2.5k … ±500k). The reported
         // waveform-info span field reads back the same value.

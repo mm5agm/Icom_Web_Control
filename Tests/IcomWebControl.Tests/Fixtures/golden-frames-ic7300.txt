@@ -304,7 +304,7 @@ SetScopeModeAsync(False)
   FE FE 94 E0 27 14 00 01 FD
   FE FE 94 E0 27 14 00 01 FD
 SetScopeSpanAsync(2500)
-  FE FE 94 E0 27 15 00 00 25 00 00 FD
+  FE FE 94 E0 27 15 00 00 25 00 00 00 FD
 SetScopeSpeedAsync(1)
   FE FE 94 E0 27 1A 00 01 FD
 SetSelectedFilterAsync(A, 1)

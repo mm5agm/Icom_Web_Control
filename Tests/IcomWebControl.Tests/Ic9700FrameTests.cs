@@ -85,6 +85,21 @@ public class Ic9700FrameTests
         Assert.Equal("FE FE A2 E0 11 10 FD", Assert.Single(bus.SentHex));
     }
 
+    // Manual: 27 15, the scope (00 Main), then the span in five BCD bytes.
+    [Theory]
+    [InlineData(2500, "00 25 00 00 00")]
+    [InlineData(50000, "00 00 05 00 00")]
+    [InlineData(500000, "00 00 50 00 00")]
+    public async Task TheScopeSpanIsAWholeFrame(int hz, string bcd)
+    {
+        var bus = new SimulatedRadioClient(Address);
+        var (controller, _) = TestHost.NewController(bus);
+        await controller.ConnectAsync();
+        bus.Sent.Clear();
+        await controller.SetScopeSpanAsync(hz);
+        Assert.Equal($"FE FE A2 E0 27 15 00 {bcd} FD", Assert.Single(bus.SentHex));
+    }
+
     [Theory]
     [InlineData("FE FE A2 E0 1A 05 01 20 FD", true)]    // USB SEND
     [InlineData("FE FE A2 E0 1A 05 01 22 FD", true)]    // USB Keying (RTTY)
@@ -93,7 +108,7 @@ public class Ic9700FrameTests
     [InlineData("FE FE A2 E0 1A 05 00 96 FD", false)]   // the MkII's USB SEND: something else here
     [InlineData("FE FE A2 E0 1A 05 01 FD", false)]      // item cut short
     [InlineData("FE FE A2 E0 1A 00 01 00 01 FD", false)] // memory read: not yet
-    [InlineData("FE FE A2 E0 27 15 00 00 25 00 00 FD", true)] // scope span
+    [InlineData("FE FE A2 E0 27 15 00 00 25 00 00 00 FD", true)] // scope span
     [InlineData("FE FE A2 E0 27 1A 00 FD", true)]       // scope speed read
     [InlineData("FE FE A2 E0 27 1A 00 02 FD", true)]    // scope speed SLOW
     [InlineData("FE FE A2 E0 27 19 00 00 00 FD", false)] // scope reference level: not used yet
