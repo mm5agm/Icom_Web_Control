@@ -1018,7 +1018,7 @@ namespace Icom_Web_Control.Services
 
         /// <summary>
         /// Set the scope span (Center mode). <paramref name="spanHz"/> is the radio
-        /// SPAN ± half-width in Hz (2500 … 500000) sent as 27 15 &lt;5-byte BCD&gt;.
+        /// SPAN ± half-width in Hz (2500 … 500000) sent as 27 15 00 &lt;5-byte BCD&gt;.
         /// The waveform-info span field reads back the same value, which the
         /// assembler doubles for the displayed full width.
         /// </summary>
@@ -1026,16 +1026,15 @@ namespace Icom_Web_Control.Services
         {
             if (!HasScope)
                 return;
-            // The radio stores the span field as the sent value ÷ 100 (verified
-            // on the IC-7300 MkII: sending 250000 yields span field 2500). So to
-            // set span field F (the ± half-width in Hz the waveform reports), send
-            // F × 100 as the 5-byte BCD payload. Values that don't map to a valid
-            // span field are NG-rejected by the radio.
-            var body = new byte[2 + 5];
+            // The scope selector (00 Main) comes first, as for 27 14, then the span
+            // as 5-byte BCD in Hz. Until v1.7.2-pre22 the last byte was missing: the
+            // IC-7300 MkII took the short frame, an IC-9700 user's span didn't change.
+            var body = new byte[3 + 5];
             body[0] = CivProtocol.CmdScope;
             body[1] = CivProtocol.SubScopeSpan;
-            var bcd = CivProtocol.EncodeBcd((long)spanHz * 100, 5);
-            Array.Copy(bcd, 0, body, 2, 5);
+            body[2] = CivProtocol.ScopeMain;
+            var bcd = CivProtocol.EncodeBcd(spanHz, 5);
+            Array.Copy(bcd, 0, body, 3, 5);
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress, body);
             var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
             if (reply == null || reply.Cmd != CivProtocol.AckOk)
