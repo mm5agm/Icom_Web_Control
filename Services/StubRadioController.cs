@@ -156,13 +156,13 @@ namespace Icom_Web_Control.Services
             return Task.CompletedTask;
         }
 
-        public Task EqualizeVfosAsync(CancellationToken cancellationToken = default)
+        public Task<bool> EqualizeVfosAsync(CancellationToken cancellationToken = default)
         {
             if (_state.ActiveVfo == 1) { _freqA = _freqB; _modeA = _modeB; }
             else                       { _freqB = _freqA; _modeB = _modeA; }
             _state.FrequencyA = _freqA; _state.FrequencyB = _freqB;
             _state.ModeA = _modeA; _state.ModeB = _modeB;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<bool> GetSplitAsync(CancellationToken cancellationToken = default)
@@ -174,6 +174,9 @@ namespace Icom_Web_Control.Services
             _state.SplitMode = on ? 1 : 0;
             return Task.CompletedTask;
         }
+
+        public Task<bool> SetDuplexAsync(int signedOffsetHz, CancellationToken cancellationToken = default)
+            => Task.FromResult(Icom_Web_Control.Services.Civ.RadioProfile.OrDefault(ModelId).HasDuplex);
 
         // -- AF (volume) level (CI-V 14 01, canned) ----------------------------
 
@@ -530,7 +533,8 @@ namespace Icom_Web_Control.Services
                 1 => new() { Channel = 1, FrequencyHz = 14_074_000, Mode = "USB", Name = "20m FT8" },
                 2 => new() { Channel = 2, FrequencyHz =  7_074_000, Mode = "USB", Name = "40m FT8" },
                 3 => new() { Channel = 3, FrequencyHz =  3_573_000, Mode = "USB", Name = "80m FT8" },
-                100 => new() { Channel = 100, FrequencyHz = 145_500_000, Mode = "FM", Name = "2m call" },   // IC-7100, bank B
+                100 => new() { Channel = 100, FrequencyHz = 145_500_000, Mode = "FM", Name = "2m call", ToneTxTenths = 0, ToneRxTenths = 0, DuplexOffsetHz = 0 },   // IC-7100, bank B
+                101 => new() { Channel = 101, FrequencyHz = 145_600_000, Mode = "FM", Name = "GB3XX", ToneTxTenths = 885, ToneRxTenths = 0, DuplexOffsetHz = -600_000 },
                 _ => new() { Channel = channel, IsEmpty = true },
             };
             return Task.FromResult<RadioMemoryChannel?>(ch);

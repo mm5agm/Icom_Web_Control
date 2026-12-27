@@ -365,6 +365,10 @@ namespace Icom_Web_Control.Services.Civ
         //   0F        (no data) → reply 0F <00=OFF | 01=ON>   (read)
         //   0F 00 / 0F 01                                     (set OFF / ON)
         public const byte CmdSplit = 0x0F;
+        public const byte DuplexSimplex = 0x10;   // with 0F, on a radio with duplex (IC-7100)
+        public const byte DuplexMinus = 0x11;
+        public const byte DuplexPlus = 0x12;
+        public const byte CmdSetDuplexOffset = 0x0D;
         public const byte SplitOff = 0x00;
         public const byte SplitOn = 0x01;
 

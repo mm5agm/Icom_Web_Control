@@ -179,6 +179,15 @@ namespace Icom_Web_Control.Services.Civ
         /// <summary>True when IWC can start the radio's own memory and select-memory scans (0E 22, 0E 23).</summary>
         public bool HasRadioScan => AllowsCommand(0x0E, 0x22) && AllowsCommand(0x0E, 0x23) && AllowsCommand(0x0E, 0xD3);
 
+        /// <summary>True when IWC can set the CTCSS tone frequencies (1B).</summary>
+        public bool HasToneFrequency => AllowsCommand(0x1B, 0x00);
+
+        /// <summary>
+        /// True for a radio with its own repeater duplex, DUP− and DUP+ (0F 11, 12) and
+        /// an offset of its own (0D). A 7300 has none: a repeater shift is split.
+        /// </summary>
+        public bool HasDuplex => Model == "IC-7100";
+
         /// <summary>True when the radio can offset its transmit frequency (21 02).</summary>
         public bool HasDeltaTx => AllowsCommand(0x21, 0x02);
 
@@ -314,7 +323,8 @@ namespace Icom_Web_Control.Services.Civ
                 [0x08] = CommandRule.Any,                                   // memory mode, channel, bank (A0 01-05)
                 [0x0E] = CommandRule.Subs(0x00, 0x02, 0x03, 0x12, 0x13, 0x22, 0x23, 0x24,
                                           0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xD0, 0xD3),  // scan: stop, programmed, ΔF, fine, memory, select, mode select, ΔF spans, resume off/on
-                [0x0F] = CommandRule.ReadOrSubs(0x00, 0x01),                // split
+                [0x0D] = CommandRule.Any,                                   // set duplex offset
+                [0x0F] = CommandRule.ReadOrSubs(0x00, 0x01, 0x10, 0x11, 0x12),  // split; simplex, DUP−, DUP+
                 [0x11] = CommandRule.ReadOrSubs(0x00, 0x12),                // attenuator: off, 12 dB
                 [0x14] = CommandRule.Subs(0x01, 0x02, 0x03, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C,
                                           0x0D, 0x0E, 0x0F, 0x12, 0x15, 0x16, 0x17),   // levels

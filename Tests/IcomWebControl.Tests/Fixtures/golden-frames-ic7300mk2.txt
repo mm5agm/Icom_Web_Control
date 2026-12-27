@@ -197,6 +197,7 @@ SetDeltaTxEnabledAsync(True)
   FE FE B6 E0 21 02 01 FD
 SetDeltaTxEnabledAsync(False)
   FE FE B6 E0 21 02 00 FD
+SetDuplexAsync(1)
 SetFmSplitOffsetHzAsync(500)
   FE FE B6 E0 03 FD
   FE FE B6 E0 1A 05 00 34 00 00 00 00 FD
