@@ -58,7 +58,7 @@ function findSections() {
         // The row straight after the connection banner. In the markup it
         // also encloses the meters, the spectrum and #vfoRow, so it is
         // wrapped last, once they have been taken out of it.
-        toolbar: document.getElementById('connectionProblemBanner')?.nextElementSibling || null,
+        toolbar: document.getElementById('mainToolbarRow'),
     };
 }
 

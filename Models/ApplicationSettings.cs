@@ -316,6 +316,15 @@
         // poll. Default 3 (weight 0.5) measured best on the IC-7300 on 20m FT8.
         public int ScopeRefineLevel { get; set; } = Services.Civ.ScopeRefine.DefaultLevel;
 
+        // IC-7100: the memory bank IWC last put the radio in (1 = A, 0 = none
+        // yet). The radio doesn't report its bank, so this is all the BANK key
+        // has to show after a restart.
+        public int RadioMemoryBank { get; set; }
+
+        // True: the M.CH keys step through every bank. False: they stay in
+        // RadioMemoryBank. Set by the BANK key's list.
+        public bool RadioMemoryAllBanks { get; set; } = true;
+
         // How the watch panel's (VFO B) span buttons behave. The radio has ONE
         // scope with ONE span (CI-V 27 15), and the watch panel is a crop of that
         // single sweep — so B can never be WIDER than A. Three modes:

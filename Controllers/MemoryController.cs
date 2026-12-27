@@ -130,26 +130,52 @@ namespace Icom_Web_Control.Controllers
         }
 
         [HttpPost("radio-select/{ch:int}")]
-        public Task<IActionResult> RadioSelectChannel(int ch)
+        public async Task<IActionResult> RadioSelectChannel(int ch)
         {
-            if (!RadioProfile.OrDefault(_radio.ModelId).HasMemoryMode)
-                return Task.FromResult<IActionResult>(Conflict(new { error = "IWC can't switch this radio to memory mode." }));
+            var profile = RadioProfile.OrDefault(_radio.ModelId);
+            if (!profile.HasMemoryMode)
+                return Conflict(new { error = "IWC can't switch this radio to memory mode." });
             if (ch < 1 || ch > RadioChannelCount)
-                return Task.FromResult<IActionResult>(BadRequest(new { error = "No such channel." }));
+                return BadRequest(new { error = "No such channel." });
             _radioScan.MarkStopped();
-            return RadioAck(() => _radio.SelectMemoryChannelAsync(ch, CancellationToken.None), $"channel {ch}");
+            var result = await RadioAck(() => _radio.SelectMemoryChannelAsync(ch, CancellationToken.None), $"channel {ch}");
+            if (result is OkObjectResult && profile.MemoryBanks > 0)
+                await RememberBankAsync((ch - 1) / Ic7100MemoryCodec.ChannelsPerBank + 1);
+            return result;
+        }
+
+        // Saved only when it changes: M.CH steps come here one after another.
+        private async Task RememberBankAsync(int? bank = null, bool? all = null)
+        {
+            var s = await _settingsService.GetSettingsAsync();
+            if (s.RadioMemoryBank == (bank ?? s.RadioMemoryBank) && s.RadioMemoryAllBanks == (all ?? s.RadioMemoryAllBanks)) return;
+            s.RadioMemoryBank = bank ?? s.RadioMemoryBank;
+            s.RadioMemoryAllBanks = all ?? s.RadioMemoryAllBanks;
+            await _settingsService.SaveSettingsAsync(s);
+        }
+
+        // The M.CH keys go through every bank. Nothing is sent to the radio.
+        [HttpPost("radio-bank/all")]
+        public async Task<IActionResult> RadioAllBanks()
+        {
+            if (RadioProfile.OrDefault(_radio.ModelId).MemoryBanks == 0)
+                return Conflict(new { error = "This radio has no memory banks IWC can select." });
+            await RememberBankAsync(all: true);
+            return Ok(new { ok = true });
         }
 
         [HttpPost("radio-bank/{bank:int}")]
-        public Task<IActionResult> RadioSelectBank(int bank)
+        public async Task<IActionResult> RadioSelectBank(int bank)
         {
             var profile = RadioProfile.OrDefault(_radio.ModelId);
             if (!profile.HasMemoryMode || profile.MemoryBanks == 0)
-                return Task.FromResult<IActionResult>(Conflict(new { error = "This radio has no memory banks IWC can select." }));
+                return Conflict(new { error = "This radio has no memory banks IWC can select." });
             if (bank < 1 || bank > profile.MemoryBanks)
-                return Task.FromResult<IActionResult>(BadRequest(new { error = "No such bank." }));
+                return BadRequest(new { error = "No such bank." });
             _radioScan.MarkStopped();
-            return RadioAck(() => _radio.SelectMemoryBankAsync(bank, CancellationToken.None), $"bank {bank}");
+            var result = await RadioAck(() => _radio.SelectMemoryBankAsync(bank, CancellationToken.None), $"bank {bank}");
+            if (result is OkObjectResult) await RememberBankAsync(bank, all: false);
+            return result;
         }
 
         // Not {action}: that name is reserved for MVC's own route token.
