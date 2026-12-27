@@ -38,6 +38,7 @@ import { PopoutHost } from '/js/popout/popout.js';
 import { reportSpectrumPanes } from '/js/ui/spectrum-panes-report.js';
 import { MODES, spectrumTarget as clickTarget } from '/js/ui/spectrum-tune-icom.js';
 import { SpectrumSpotList } from '/js/dx/rbn-spots.js';
+import { CHANNELS_PER_BANK, bankOf, nextChannel } from '/js/ui/channel-step.js';
 
 const BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m'];
 // The IC-7300's modes as IWC shows them (CW-L is CW-R, RTTY-U is RTTY-R,
@@ -208,7 +209,7 @@ export function startIcomRadioPanel(root, cfg) {
                 { id: 'memomode', label: 'MEMO', title: "Put the radio in memory mode, on its own memory channels. The M.CH keys then step the radio's channels" },
             ] : []),
             ...(cfg.hasMemoryMode && cfg.memoryBanks ? [
-                { id: 'bank', label: 'BANK', title: 'Pick memory bank A to E. The radio goes to memory mode' },
+                { id: 'bank', label: 'BANK', title: 'Pick memory bank A to E: the radio goes to memory mode, and the M.CH keys stay in that bank. ALL BANKS lets them go through all five. The letter is the bank IWC last used' },
             ] : []),
             // M▸SCAN scans IWC's memories or a bank, RADIO SCAN lists the radio's
             // own scans (core scan-keys.js, as YWC). S.SCAN is a one-press select memory scan.
@@ -510,7 +511,7 @@ export function startIcomRadioPanel(root, cfg) {
     }
     // With banks, channel 100 is the first of bank B: B-01.
     const chName = ch => (cfg.memoryBanks
-        ? 'ABCDE'[Math.floor((ch - 1) / 99)] + '-' + String((ch - 1) % 99 + 1).padStart(2, '0')
+        ? 'ABCDE'[bankOf(ch) - 1] + '-' + String((ch - 1) % 99 + 1).padStart(2, '0')
         : 'M' + String(ch).padStart(2, '0'));
     const chLine = c => (c.isEmpty ? `${chName(c.channel)}  (empty)`
         : `${chName(c.channel)}  ${(c.frequencyHz / 1e6).toFixed(3)} ${c.mode}${c.name ? '  ' + c.name : ''}`);
@@ -624,7 +625,17 @@ export function startIcomRadioPanel(root, cfg) {
     function showMemMode() {
         panel.setKey('vfomode', { on: memMode === false }, 'mem');
         panel.setKey('memomode', { on: memMode === true }, 'mem');
+        showBank();
     }
+    // The radio doesn't say which bank it is in, so this is the one IWC last
+    // used, kept on the server. allBanks: M.CH goes through every bank.
+    let bank = num(cfg.memoryBank), allBanks = cfg.memoryAllBanks !== false;
+    function showBank() {
+        if (!cfg.hasMemoryMode || !cfg.memoryBanks) return;
+        const letter = 'ABCDE'[bank - 1] ?? '';
+        memKeySays('bank', allBanks && letter ? letter + ' · ALL' : letter, memMode === true && !!letter, 0);
+    }
+    showBank();
     async function setMemMode(memory) {
         const res = await post(`/api/memory/radio-mode/${memory ? 'memory' : 'vfo'}`);
         if (res?.ok) { memMode = memory; scanStopped(); showMemMode(); }
@@ -649,18 +660,34 @@ export function startIcomRadioPanel(root, cfg) {
         panel.setKey(scan.running, { on: false, sub: '' }, 'mem');
         panel.setKey('rscan', { on: false, sub: '' }, 'mem');
     }
+    function bankFailed() {
+        memKeySays('bank', 'FAILED', false, 0);
+        memSays.bank = setTimeout(showBank, 4000);
+    }
     function bankList() {
         if (closeIfListed('bank')) return;
         const items = [{ group: 'MEMORY BANK' }];
         [...'ABCDE'].forEach((b, i) => items.push({
-            label: 'Bank ' + b, title: `Memory mode, bank ${b}`,
+            label: 'Bank ' + b, on: !allBanks && bank === i + 1, title: `Memory mode, bank ${b}. The M.CH keys stay in it`,
             run: async () => {
                 if (!await setMemMode(true)) return;
                 const res = await post(`/api/memory/radio-bank/${i + 1}`);
-                memKeySays('bank', res?.ok ? b : 'FAILED', !!res?.ok, 0);
-                if (res?.ok) { chAt = i * 99; memKeySays('mchup', ''); memKeySays('mchdn', ''); }
+                if (!res?.ok) return bankFailed();
+                bank = i + 1;
+                allBanks = false;
+                showBank();
+                chAt = i * CHANNELS_PER_BANK;
+                memKeySays('mchup', ''); memKeySays('mchdn', '');
             },
         }));
+        items.push({ group: 'M.CH KEYS' }, {
+            label: 'ALL BANKS', on: allBanks, title: 'The M.CH keys go through all five banks. The radio stays where it is',
+            run: async () => {
+                if (!(await post('/api/memory/radio-bank/all'))?.ok) return bankFailed();
+                allBanks = true;
+                showBank();
+            },
+        });
         panel.openKeyList('bank', items, 'mem');
     }
 
@@ -674,16 +701,14 @@ export function startIcomRadioPanel(root, cfg) {
                 if (!list) return;
                 chCache = list.filter(c => !c.isEmpty);
             }
-            if (!chCache.length) return memKeySays(id, 'NONE');
-            const c = dir > 0
-                ? (chCache.find(x => x.channel > chAt) ?? chCache[0])
-                : ([...chCache].reverse().find(x => x.channel < chAt) ?? chCache[chCache.length - 1]);
+            const c = nextChannel(chCache, chAt, dir, cfg.memoryBanks && !allBanks ? bank : 0);
+            if (!c) return memKeySays(id, 'NONE');
             // In memory mode the radio itself moves to the channel; a scan stops there.
             const onRadio = memMode === true && cfg.hasMemoryMode;
             const res = await post(onRadio ? `/api/memory/radio-select/${c.channel}`
                 : `/api/memory/radio-channel/${c.channel}/to-vfo/${rx}`);
             if (onRadio && res?.ok) scanStopped();
-            if (onRadio && res?.ok && cfg.memoryBanks) memKeySays('bank', 'ABCDE'[Math.floor((c.channel - 1) / 99)], true, 0);
+            if (onRadio && res?.ok && cfg.memoryBanks) { bank = bankOf(c.channel); showBank(); }
             memKeySays(other, '');
             if (res?.ok) { chAt = c.channel; return memKeySays(id, chName(c.channel), true, 0); }
             if (res?.status === 409) chCache = null;   // emptied on the radio since the list was read

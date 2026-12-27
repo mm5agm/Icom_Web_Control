@@ -126,6 +126,10 @@ namespace Icom_Web_Control.Pages
         /// read only by <c>autoModeForHz</c> in band-plan.js.
         /// </summary>
         public bool AutoModeChangeOnTune { get; set; } = true;
+
+        /// <summary>IC-7100: what the Radio page's BANK key shows, and whether M.CH leaves that bank.</summary>
+        public int RadioMemoryBank { get; private set; }
+        public bool RadioMemoryAllBanks { get; private set; } = true;
         public string RadioModel { get; set; } = "IC-7300MK2";
         public List<string> InstalledRoofingFilters { get; set; } = new() { "6", "7", "8", "9", "A" };
 
@@ -231,6 +235,8 @@ namespace Icom_Web_Control.Pages
             PseudoDualWatchSpanMode = settings.PseudoDualWatchSpanMode;
             BandPlan = settings.BandPlan switch { "UK" => "Region1", "USA" => "Region2", var v => v };
             AutoModeChangeOnTune = settings.AutoModeChangeOnTune;
+            RadioMemoryBank = settings.RadioMemoryBank;
+            RadioMemoryAllBanks = settings.RadioMemoryAllBanks;
             RttyMode = Services.Rtty.RttyTunerModeService.TargetMode(settings);
             RadioModel = settings.RadioModel;
             InstalledRoofingFilters = settings.InstalledRoofingFilters;

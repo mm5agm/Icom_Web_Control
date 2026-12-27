@@ -1040,6 +1040,43 @@ test('/radio: after MEMO the M.CH keys select the radio channel, and VFO puts th
     } finally { await page.close(); }
 });
 
+// Only a radio with banks has the BANK key: run IWC with IWC_STUB_MODEL=IC-7100.
+test('/radio: M.CH stays in the bank picked under BANK, and ALL BANKS lets it out (IC-7100)', async () => {
+    const page = await radioPage([1, 5, 100, 105, 199].map(channel => (
+        { channel, isEmpty: false, frequencyHz: 7_000_000 + channel * 1000, mode: 'USB', name: '' })));
+    const memSub = label => page.eval(`[...document.querySelectorAll('.rp-mem-keys button')]
+        .find(b => b.children[1]?.textContent === ${JSON.stringify(label)})?.querySelector('.rp-sub').textContent ?? null`);
+    const step = async (key, want) => {
+        await clickButton(page, '.rp-mem-keys', key);
+        for (let i = 0; i < 40 && await memSub(key) !== want; i++) await sleep(50);
+        expect(await memSub(key) === want, `${key} shows "${await memSub(key)}", not ${want}`);
+    };
+    const pick = async (label, want) => {
+        await clickButton(page, '.rp-mem-keys', 'BANK');
+        await page.waitFor(`${LIST_ITEMS}.length === 6`, { what: 'five banks and ALL BANKS' });
+        await clickButton(page, '.rp-keylist', label);
+        for (let i = 0; i < 40 && await memSub('BANK') !== want; i++) await sleep(50);
+        expect(await memSub('BANK') === want, `BANK shows "${await memSub('BANK')}", not ${want}`);
+    };
+    const up = 'M.CH\u25B8', down = '\u25C2M.CH';
+    try {
+        if (await memSub('BANK') === null) { console.log('      (no banks on this radio: nothing to test)'); return; }
+        await pick('Bank B', 'B');
+        await step(up, 'B-01');
+        await step(up, 'B-06');
+        await step(up, 'B-01');
+        await step(down, 'B-06');
+        await pick('ALL BANKS', 'B \u00B7 ALL');
+        await step(up, 'C-01');
+        expect(await memSub('BANK') === 'C \u00B7 ALL', `after C-01 BANK shows "${await memSub('BANK')}"`);
+        await step(up, 'A-01');
+        await pick('Bank D', 'D');
+        await step(up, 'NONE');
+        const w = (await page.writes()).map(x => x.path).filter(x => /radio-bank/.test(x)).join(' ');
+        expect(w === '/api/memory/radio-bank/2 /api/memory/radio-bank/all /api/memory/radio-bank/4', `bank requests ${w}`);
+    } finally { await page.close(); }
+});
+
 const scanWrites = async page => (await page.writes())
     .filter(w => /\/api\/memory\/(scan|scan-resume)$/.test(w.path))
     .map(w => w.path.replace('/api/memory/', '') + ' ' + JSON.stringify(typeof w.body === 'string' ? JSON.parse(w.body) : w.body));

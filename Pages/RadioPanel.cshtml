@@ -72,6 +72,8 @@
             onePreampFromHz: @Model.Profile.Frequencies.OnePreampFromHz,
             attDb: @Model.Profile.AttenuatorDb,
             memoryBanks: @Model.Profile.MemoryBanks,
+            memoryBank: @Model.RadioMemoryBank,
+            memoryAllBanks: @(Model.RadioMemoryAllBanks ? "true" : "false"),
             canWriteMemories: @(Model.Profile.CanWriteMemories ? "true" : "false"),
             hasMemoryMode: @(Model.Profile.HasMemoryMode ? "true" : "false"),
             hasRadioScan: @(Model.Profile.HasRadioScan ? "true" : "false"),
