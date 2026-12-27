@@ -57,6 +57,21 @@ test('build serves the core modules and not the deleted local copies', async () 
     }
 });
 
+test('/CwSend: the Break-in list sets the radio, follows it, and never sends', async () => {
+    const page = await open('/CwSend');
+    try {
+        const value = () => page.eval(`document.getElementById('cwSendBreakInSelect').value`);
+        await page.state('CwBreakIn', '0');
+        expect(await value() === '0', 'does not follow the radio');
+        await page.clearWrites();
+        await page.eval(`(() => { const s = document.getElementById('cwSendBreakInSelect'); s.value = '1'; s.dispatchEvent(new Event('change')); })()`);
+        await page.waitFor(`document.getElementById('cwSendBanner').hidden`, { what: 'the break-in-off banner going' });
+        const ws = await page.writes();
+        expect(ws.length === 1 && ws[0].path === '/api/cat/cw/breakin' && ws[0].body.mode === '1', `wrote ${JSON.stringify(ws)}`);
+        expect(await value() === '1', 'the list went back');
+    } finally { await page.close(); }
+});
+
 // ---------------------------------------------------------------- every page
 
 for (const path of PAGES) {
@@ -1404,6 +1419,24 @@ test('/radio: the CW keyer sets speed and pitch, never sends', async () => {
         expect(sp.length === 1 && sp[0].body.speed === 21, `speed wrote ${JSON.stringify(sp)}`);
         expect(pi.length === 1 && pi[0].body.hz === 610, `pitch wrote ${JSON.stringify(pi)}`);
         expect(!ws.some(w => FORBIDDEN.test(w.path)), `transmit writes: ${JSON.stringify(ws)}`);
+    } finally { await page.close(); }
+});
+
+test('/radio: the CW keyer sets break-in, never sends', async () => {
+    const page = await radioPage();
+    try {
+        await page.state('CwSpeed', 20);
+        await page.state('CwBreakIn', '0');
+        await openKeyer(page);
+        await page.clearWrites();
+        for (const [label, mode] of [['SEMI', '1'], ['FULL', '2'], ['OFF', '0']]) {
+            await page.eval(`[...document.querySelectorAll('[data-panel="keyer"] button')].find(b => b.textContent.trim() === '${label}').click()`);
+            const last = writesTo(await page.writes(), '/api/cat/cw/breakin').at(-1);
+            expect(last?.body?.mode === mode, `${label} wrote ${JSON.stringify(last)}`);
+        }
+        await page.state('CwBreakIn', '1');
+        expect((await text(page, '[data-panel="keyer"]')).includes('BREAK-INSEMI'), 'the row does not follow the radio');
+        expect(!(await page.writes()).some(w => FORBIDDEN.test(w.path)), 'a transmit write');
     } finally { await page.close(); }
 });
 
