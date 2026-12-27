@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using System.Text;
+using Icom_Web_Control.Services;
 
 namespace Icom_Web_Control.Controllers
 {
@@ -39,8 +40,7 @@ namespace Icom_Web_Control.Controllers
 
         private static string? TodayLogPath()
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var logDir = Path.Combine(appData, "MM5AGM", "Icom Web Control", "logs");
+            var logDir = Path.Combine(AppFolder.Dir, "logs");
             if (!Directory.Exists(logDir)) return null;
 
             // Today's file, falling back to the newest one if the app started on

@@ -23,9 +23,7 @@ namespace Icom_Web_Control.Services
         public SettingsService(IWebHostEnvironment environment, ILogger<SettingsService> logger)
         {
             _logger = logger;
-            var appData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "MM5AGM", "Icom Web Control");
+            var appData = AppFolder.Dir;
             Directory.CreateDirectory(appData);
             _settingsFilePath = Path.Combine(appData, "appsettings.user.json");
             // Read before the YWC migration below writes the file: settings
@@ -246,8 +244,7 @@ namespace Icom_Web_Control.Services
             {
                 if (File.Exists(_settingsFilePath)) return;   // IWC already has settings — nothing to do
 
-                var appDataRoot = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM");
+                var appDataRoot = RadioWebControl.Core.Services.DataFolders.Shared;
 
                 // Newest lineage first; both are Yaesu-flavoured YWC configs.
                 string[] legacyFolders = { "Yaesu Web Control", "FTdx101 WebApp" };

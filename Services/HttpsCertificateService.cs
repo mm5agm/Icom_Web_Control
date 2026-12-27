@@ -14,9 +14,7 @@ namespace Icom_Web_Control.Services
         public const string CertFileName = "https.pfx";
         public const string PfxPassword = "iwc-https"; // local-only; enables cross-platform Kestrel load
 
-        public static string AppDataDirectory => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Icom Web Control");
+        public static string AppDataDirectory => AppFolder.Dir;
 
         public static string CertificatePath => Path.Combine(AppDataDirectory, CertFileName);
 
