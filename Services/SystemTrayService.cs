@@ -106,19 +106,19 @@ namespace Icom_Web_Control.Services
                 Icon icon = LoadTrayIcon();
 
                 var menu = new ContextMenuStrip();
-                menu.Items.Add(new ToolStripMenuItem("Open Icom Web Control", null, OnOpenBrowser));
+                menu.Items.Add(new ToolStripMenuItem("Open " + AppFolder.Title, null, OnOpenBrowser));
                 menu.Items.Add(new ToolStripMenuItem("Setup wizard", null, OnOpenSetupWizard));
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add(new ToolStripMenuItem("About — version " + AppVersion.Display, null, OnAbout));
                 menu.Items.Add(new ToolStripMenuItem("Open user data folder", null, OnOpenAppDataFolder));
                 menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add(new ToolStripMenuItem("Exit Icom Web Control", null, OnExit));
+                menu.Items.Add(new ToolStripMenuItem("Exit " + AppFolder.Title, null, OnExit));
 
                 _notifyIcon = new NotifyIcon
                 {
                     Icon = icon,
                     Visible = true,
-                    Text = $"Icom Web Control v{AppVersion.Display} — running on {_portInfo.RootUrl}",
+                    Text = TrayText($"{AppFolder.Title} v{AppVersion.Display} — running on {_portInfo.RootUrl}"),
                     ContextMenuStrip = menu,
                 };
                 // Double-click the tray icon -> open the browser. Most
@@ -139,6 +139,9 @@ namespace Icom_Web_Control.Services
                 _notifyIcon = null;
             }
         }
+
+        /// <summary>Windows refuses a tooltip over 127 characters.</summary>
+        private static string TrayText(string text) => text.Length <= 127 ? text : text[..127];
 
         private Icon LoadTrayIcon()
         {
@@ -271,7 +274,7 @@ namespace Icom_Web_Control.Services
         /// </summary>
         private bool ConfirmExit()
         {
-            const string title = "Exit Icom Web Control";
+            string title = "Exit " + AppFolder.Title;
             const string lose = "WSJT-X / Log4OM / JTAlert / GridTracker / Fldigi / JS8Call " +
                 "will lose their CAT connection until IWC is restarted.";
 

@@ -78,7 +78,7 @@ The dial and the decoded text share that place, one at a time: **DECODE** on the
 
     "C:\Program Files\MM5AGM\Icom Web Control\Icom_Web_Control.exe" rtty-contest
 
-`radio`, `classic`, `experimental` and `settings` work the same way. With no name, IWC opens the view you used last, as before. If IWC is already running, choosing **Yes** in the *Already Running* box opens the named page.
+`radio`, `classic`, `experimental` and `settings` work the same way. With no name, IWC opens the view you used last, as before. If IWC is already running, choosing **Keep** in the red window opens the named page.
 
 **The Mark and Shift** are kept by IWC itself, not just by the browser, and every window's tuner starts from the last ones used. Each browser, and each address (localhost or the PC's name), keeps its own, so before this a window that had never had its Mark set could start the tuner on 2125. If the Mark ever changes when you didn't change it, IWC's log has a line starting *RTTY tuner tones now mark* that names the page that changed it.
 

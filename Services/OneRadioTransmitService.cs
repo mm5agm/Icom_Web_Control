@@ -5,6 +5,7 @@ using Icom_Web_Control.Services.VoiceKeyer;
 namespace Icom_Web_Control.Services
 {
     /// <summary>
+    /// The second line of defence: <see cref="OneCopy"/> lets only one copy run at all.
     /// Any number of radios may listen, but none may transmit while more than one
     /// is connected (Colin, 2026-12-27). This tells the other copies of YWC and IWC
     /// on this PC when our radio is connected (<see cref="ConnectedRadios"/>), and
@@ -76,6 +77,18 @@ namespace Icom_Web_Control.Services
             }
             catch (OperationCanceledException) { }
             finally { _radios.SetConnected(false); }
+        }
+
+        /// <summary>
+        /// Transmit off if the radio is transmitting, before this copy closes for
+        /// another one. Waits up to two seconds for the radio to say it has stopped.
+        /// </summary>
+        public async Task StopTransmitAsync(CancellationToken ct)
+        {
+            if (!_transmitting()) return;
+            _logger.LogWarning("[OneRadio] Transmitting while closing for another copy: transmit off");
+            await _stopTransmit(ct);
+            for (int i = 0; i < 20 && _transmitting(); i++) await Task.Delay(100, ct);
         }
 
         /// <summary>One look. True if transmit off was sent.</summary>

@@ -10,7 +10,7 @@
        Control and so cannot know either app's repo or name. *@
     <meta name="x-app-repo" content="mm5agm/Icom_Web_Control">
     <meta name="x-app-name" content="Icom Web Control">
-    <title>@(ViewData["Title"]?.ToString() == "Icom Web Control" ? "Icom Web Control" : ViewData["Title"] + " - Icom Web Control")</title>
+    <title>@(ViewData["Title"]?.ToString() == "Icom Web Control" ? Icom_Web_Control.Services.AppFolder.Title : ViewData["Title"] + " - " + Icom_Web_Control.Services.AppFolder.Title)</title>
     <script type="importmap">{}</script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/gauge-debug.css" />

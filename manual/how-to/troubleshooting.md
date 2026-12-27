@@ -58,7 +58,7 @@ A **Feature request** template is also available for ideas / improvements rather
 
 **"Not transmitting: another radio is connected"**
 
-- No radio can transmit while both Yaesu Web Control and Icom Web Control have one connected. Disconnect the other one. See [Use more than one radio](more-than-one-radio.md).
+- Another copy of Yaesu Web Control or Icom Web Control has a radio connected. Close one of them. See [Use more than one radio](more-than-one-radio.md).
 
 **Start-up panel stays on "Initializing radio, please wait…"**
 
@@ -195,15 +195,13 @@ Up to and including v1.0.5, each needle was animated: told to sweep to its new p
 
 - The meters use a default calibration that may not exactly match every individual radio. See [Calibrate the meters](calibrate-meters.md) to adjust the calibration.
 
-**App will not start — "Icom Web Control is already running"**
+**A red window says "DANGER: YOU COULD DESTROY YOUR RADIO"**
 
-Only one instance can run at a time, so a copy that is still running — even one you cannot see, because it never opened a window or is sitting in the system tray — blocks the next start. The dialog names the process ID and gives you three choices:
-
-- **Yes** — open the running copy in your browser. Use this when you simply lost the tab.
-- **No** — close the running copy and start a fresh one. Use this when the running copy is stuck.
-- **Cancel** — do nothing.
-
-If **No** cannot shift it, the app says so and asks you to end `Icom_Web_Control.exe` in Task Manager (Ctrl+Shift+Esc).
+- Another copy of Yaesu Web Control or Icom Web Control is already running, perhaps with no window open: look for its icon by the clock. Only one may run, because two could put two transmitters on at once.
+- **Keep ...** leaves the running copy alone and opens its page. Use it when you only lost the tab.
+- **Close it and start ...** closes the running copy, then starts the new one. Use it to change radio, or when the running copy is stuck.
+- If it could not be closed, end **Yaesu_Web_Control.exe** or **Icom_Web_Control.exe** in Task Manager (**Ctrl+Shift+Esc**), check that its radio isn't transmitting, then press **OK**.
+- More in [Use more than one radio](more-than-one-radio.md). *Changed in v1.7.2-pre24.*
 
 **App shuts down unexpectedly after closing the browser**
 

@@ -33,6 +33,7 @@
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <Compile Remove="Services\SystemTrayService.cs" />
+    <Compile Remove="Services\OneCopyWindow.cs" />
     <Compile Remove="Controllers\VoiceController.cs" />
     <Compile Remove="Services\Voice\**" />
     <Compile Remove="Services\Cw\WaveInCwAudioSource.cs" />

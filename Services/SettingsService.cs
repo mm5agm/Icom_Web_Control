@@ -243,6 +243,7 @@ namespace Icom_Web_Control.Services
             try
             {
                 if (File.Exists(_settingsFilePath)) return;   // IWC already has settings — nothing to do
+                if (RadioWebControl.Core.Services.RigName.Current is not null) return;   // a new radio profile starts fresh
 
                 var appDataRoot = RadioWebControl.Core.Services.DataFolders.Shared;
 
