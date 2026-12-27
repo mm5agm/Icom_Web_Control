@@ -6,7 +6,7 @@
 
 **What doesn't work over the network yet:**
 
-- **Transmitting, on an IC-9700.** On the IC-7300 MkII it works if you switch it on: see [Transmitting over the network](#transmitting-over-the-network). *New in the next pre-release;* up to v1.7.2-pre21 IWC doesn't transmit over the network at all.
+- **Transmitting, on an IC-9700.** On the IC-7300 MkII it works if you switch it on: see [Transmitting over the network](#transmitting-over-the-network). *New in v1.7.2-pre22;* up to v1.7.2-pre21 IWC doesn't transmit over the network at all.
 - **Sound to the radio, unless you switch on both** [Full network operation](#full-network-operation-no-usb-lead) **and** [Transmit over the network](#transmitting-over-the-network). Otherwise your microphone, recorded messages and WSJT-X's tones go through the USB lead.
 - **The CW paddle.** It keys the radio through the USB lead, and needs **USB only**.
 - **WSJT-X's sound, unless you add a virtual audio cable.** WSJT-X listens to a sound device, and the radio's own one comes with the USB lead. Without the lead, see [WSJT-X and other programs](#wsjt-x-and-other-programs).
@@ -21,7 +21,7 @@ I have tried this on an IC-7300 MkII only. If you try it on an IC-9700, please t
 
 1. Run a network lead from the radio to your router, or to a network switch or mesh unit.
 2. On the IC-7300 MkII press **MENU**, then **SET → Network → Remote Settings**. On the IC-9700 the same items are in **SET → Network**.
-3. Set **Network Control** to **ON**. *New in the next pre-release:* on the IC-7300 MkII, with the USB lead in, IWC can do this step for you: **Settings → Radio → Radio Setup Check** ([Radio setup check](../reference/settings.md#radio-setup-check)). Step 4 can only be done on the radio.
+3. Set **Network Control** to **ON**. *New in v1.7.2-pre22:* on the IC-7300 MkII, with the USB lead in, IWC can do this step for you: **Settings → Radio → Radio Setup Check** ([Radio setup check](../reference/settings.md#radio-setup-check)). Step 4 can only be done on the radio.
 4. Open **Network User1** and give it an **ID** and a **Password**. The password must be 8 to 16 characters, and not all the same one.
 5. **Switch the radio off and on again.** Until you do, Network Control stays off, whatever the menu says.
 
@@ -36,13 +36,13 @@ Leave the three port numbers as they are: 50001, 50002 and 50003.
 1. On the computer that runs IWC, open **Settings**, **Network** tab, **Radio Connection**.
 2. Leave **Connect to the radio by** on **Network if available, otherwise USB**, or choose **Network only**.
 3. Press **Find it on my network**. If your radio is found, its address is filled in. If not, type the address the radio shows in **SET → Network → IP Address**.
-4. Type the **Network user ID** and **Network password** you gave the radio. Press **Show** beside the password to see what you type (*new in the next pre-release*).
+4. Type the **Network user ID** and **Network password** you gave the radio. Press **Show** beside the password to see what you type (*new in v1.7.2-pre22*).
 5. Press **Test network connection**. IWC signs in, reads the frequency and signs out. It transmits nothing.
 6. Press **Save Settings**. There is no need to restart IWC.
 
 ## Full network operation (no USB lead)
 
-*New in the next pre-release.* This switch is at the top of **Settings → Network → Radio Connection**, for the IC-7300 MkII and IC-9700. It is **off** unless you turn it on, and with it off nothing changes.
+*New in v1.7.2-pre22.* This switch is at the top of **Settings → Network → Radio Connection**, for the IC-7300 MkII and IC-9700. It is **off** unless you turn it on, and with it off nothing changes.
 
 **With it on**, IWC does everything it can over the network and never uses USB:
 
@@ -65,7 +65,7 @@ I ran it for over an hour on my IC-7300 MkII with the USB lead out, and no sound
 
 ## WSJT-X and other programs
 
-*New in the next pre-release.* Windows only.
+*New in v1.7.2-pre22.* Windows only.
 
 WSJT-X can only listen to a sound device, and with no USB lead there isn't one. A **virtual audio cable** is a small program that adds one: what IWC plays into one end, WSJT-X hears at the other.
 
@@ -91,7 +91,7 @@ If the level in WSJT-X is too high or low, change it with WSJT-X's own slider or
 
 ## Transmitting over the network
 
-*New in the next pre-release.* For the IC-7300 MkII only. It is **off** unless you switch it on.
+*New in v1.7.2-pre22.* For the IC-7300 MkII only. It is **off** unless you switch it on.
 
 !!! warning "If the network fails while you are transmitting"
     The radio doesn't notice that it has lost IWC. **It could go on transmitting for up to 3 minutes**, and nothing in IWC can stop it. The same is true if the computer stops. Only switch this on if you can accept that at your station.

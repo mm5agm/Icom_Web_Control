@@ -31,7 +31,7 @@ The app maintains its own list of memory channels, independent of the radio's bu
 | Noise reduction | Off, NR1 or NR2 |
 | AGC | Off, Fast, Mid, Slow or Auto |
 | Transmit power | In watts |
-| CTCSS tones, repeater shift and offset | For FM *(new in the next pre-release)* |
+| CTCSS tones, repeater shift and offset | For FM *(new in v1.7.2-pre22)* |
 | Notes | Free text, up to 100 characters |
 | Its place in the list | The order of the tiles, and the order Export uses |
 
@@ -40,7 +40,7 @@ Clicking an IWC memory sets the radio's frequency and mode and, on an FM memory,
 So:
 
 - **Export to Radio** sends only the label, frequency and mode. The clarifier, IF width, NB, NR, AGC, power, tones, shift and notes stay in IWC.
-- **Import from the radio** brings in the name, frequency and mode and, for FM channels, the tones, shift and offset *(new in the next pre-release)*. The other fields of an imported memory are empty until you fill them in, or until you save the same frequency again with **Save to Mem**.
+- **Import from the radio** brings in the name, frequency and mode and, for FM channels, the tones, shift and offset *(new in v1.7.2-pre22)*. The other fields of an imported memory are empty until you fill them in, or until you save the same frequency again with **Save to Mem**.
 - To keep a note of a full setup - "20 m FT8, 2.4 kHz filter, NR2, AGC Slow, 25 W" - save it in IWC, not in the radio.
 
 ## Memory Panel
@@ -91,7 +91,7 @@ The editor shows all your saved memories in a table. For each memory you can edi
 | Field | Description |
 |-------|-------------|
 | Label | Name shown on the memory tile (up to 12 characters) |
-| Frequency (MHz) | Frequency in MHz, e.g. 14.074 or 145.2125. VHF and UHF work here too, up to 1300 MHz *(new in the next pre-release; before that, one memory above 75 MHz stopped **Add Memory**, **Save** and the trash icon from working)* |
+| Frequency (MHz) | Frequency in MHz, e.g. 14.074 or 145.2125. VHF and UHF work here too, up to 1300 MHz *(new in v1.7.2-pre22; before that, one memory above 75 MHz stopped **Add Memory**, **Save** and the trash icon from working)* |
 | Mode | Operating mode (LSB, USB, CW-U, DATA-U, FM, etc.) |
 | Clarifier (Hz) | Clarifier offset in Hz |
 | RX Clar | Whether the RX clarifier is enabled |
@@ -107,10 +107,10 @@ The editor shows all your saved memories in a table. For each memory you can edi
 | NR | Noise reduction (Off / NR1 / NR2) |
 | AGC | AGC mode (Off / Fast / Mid / Slow / Auto) |
 | Power | Transmit power in watts |
-| Tone TX (Hz) | The CTCSS tone to send, 67.0 to 254.1. Put 0 for none *(new in the next pre-release)* |
-| Tone RX (Hz) | The CTCSS tone to listen for. The receiver stays quiet until it hears it. Put 0 for none *(new in the next pre-release)* |
-| Shift | Simplex, minus or plus *(new in the next pre-release)* |
-| Offset (MHz) | How far the transmit frequency is from the receive one, e.g. 0.6 *(new in the next pre-release)* |
+| Tone TX (Hz) | The CTCSS tone to send, 67.0 to 254.1. Put 0 for none *(new in v1.7.2-pre22)* |
+| Tone RX (Hz) | The CTCSS tone to listen for. The receiver stays quiet until it hears it. Put 0 for none *(new in v1.7.2-pre22)* |
+| Shift | Simplex, minus or plus *(new in v1.7.2-pre22)* |
+| Offset (MHz) | How far the transmit frequency is from the receive one, e.g. 0.6 *(new in v1.7.2-pre22)* |
 | Notes | Free-text notes, up to 100 characters |
 
 **Only the tones, shift and offset are sent to the radio when you click the memory**, and only the ones you have filled in. IF Width, NB, NR, AGC and Power are kept with the memory, but IWC doesn't send them to the radio yet.
@@ -119,7 +119,7 @@ The editor shows all your saved memories in a table. For each memory you can edi
 
 ### Tones and repeater shift
 
-*New in the next pre-release.* Tick **Show advanced fields** to see these boxes. They are for FM and DATA-FM memories; in any other mode they are ignored.
+*New in v1.7.2-pre22.* Tick **Show advanced fields** to see these boxes. They are for FM and DATA-FM memories; in any other mode they are ignored.
 
 - **Tone to open a repeater:** fill in **Tone TX** only. The receiver stays open.
 - **Tone both ways:** put the same tone in **Tone TX** and **Tone RX**. The receiver opens only when it hears that tone.
@@ -210,12 +210,12 @@ The radio has only 99 channels and the app can hold more, so if your list is lon
 
 **Scan** (on the Memory Panel toolbar, on the Classic page) and **M▸SCAN** (on the new radio panel) scan your memory list in IWC. IWC tunes the radio to each memory in turn, listens for a second (or the time you choose), and stops on the first memory with a signal. Press the button again (**Stop scan**, or **M▸SCAN**) to stop. Scanning only receives; it never transmits.
 
-On the new radio panel the settings are in the **MEMORIES** window, in a part of its own called **M▸SCAN**: **WHAT TO SCAN**, **WHEN TO STOP**, **LISTEN FOR** and **ON A SIGNAL**, with **START SCAN** above them. The **M▸SCAN** key on the main display starts and stops the same scan with the same settings, so once they are set you don't need the window open. The lists described below are the same ones *(new in the next pre-release; before that they were under the **SCAN** and **RESUME** keys)*.
+On the new radio panel the settings are in the **MEMORIES** window, in a part of its own called **M▸SCAN**: **WHAT TO SCAN**, **WHEN TO STOP**, **LISTEN FOR** and **ON A SIGNAL**, with **START SCAN** above them. The **M▸SCAN** key on the main display starts and stops the same scan with the same settings, so once they are set you don't need the window open. The lists described below are the same ones *(new in v1.7.2-pre22; before that they were under the **SCAN** and **RESUME** keys)*.
 
 - **The stop level.** The list beside the button sets how strong a signal must be to stop the scan, from **S1** to **S9+20**. IWC reads the S-meter, so the radio's squelch doesn't matter for these. Set it above the band noise: if the scan stops on noise, choose a higher level. Your [S-meter calibration](calibrate-meters.md#calibrating-the-s-meter-receive) is used, so the level matches the meter you see.
 - **Stop when the squelch opens.** The last choice in that list uses the radio's squelch instead of the S-meter, which suits FM repeaters and simplex channels *(new in v1.7.2-pre18)*. Set the squelch on the radio so that it is closed when there is no signal: if it is open all the time, the scan stops on the first memory. It follows the noise or S-meter squelch, not the tone squelch, so a signal without the right tone stops the scan too. If the radio doesn't answer when IWC asks about its squelch, the scan stops and says something went wrong.
 - **One reading isn't enough.** The signal has to reach the level, or the squelch has to be open, on two readings in a row, so a burst of static doesn't stop the scan.
-- **How long it listens.** The next list sets how long IWC listens on each memory: **half a second**, or **1, 2, 3** or **5** seconds *(new in v1.7.2-pre21; half a second is new in the next pre-release)*. It starts at 1 second. Half a second gets round a long list sooner, but may miss a signal. Choose a longer time if the scan goes past signals because the radio's squelch is slow to open. The scan then takes longer to go round: 20 memories at 3 seconds take over a minute. You can change it while a scan is running. On the radio panel it is **LISTEN FOR**. It doesn't affect the radio's own scans.
+- **How long it listens.** The next list sets how long IWC listens on each memory: **half a second**, or **1, 2, 3** or **5** seconds *(new in v1.7.2-pre21; half a second is new in v1.7.2-pre22)*. It starts at 1 second. Half a second gets round a long list sooner, but may miss a signal. Choose a longer time if the scan goes past signals because the radio's squelch is slow to open. The scan then takes longer to go round: 20 memories at 3 seconds take over a minute. You can change it while a scan is running. On the radio panel it is **LISTEN FOR**. It doesn't affect the radio's own scans.
 - **Frequency and mode only.** Each step sets the frequency and the mode on the VFO you're using, as clicking a memory does.
 - **What happens on a signal.** The next list chooses it, for your list and for a bank *(new in v1.7.2-pre18)*. **Stop on a signal** ends the scan there, as before. **Go on after 5 s** stays five seconds, then moves on. **Go on when the signal has gone** stays until there has been no signal for about 3 seconds, so gaps in speech don't move it on. You can change it while a scan is running. On the radio panel it is **ON A SIGNAL**. It is separate from the radio's own **Scan resume** below.
 - **To carry on**, press **Scan** again. The scan starts from the memory after the one where it stopped.

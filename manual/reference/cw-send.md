@@ -20,7 +20,7 @@ The keyer takes **A–Z, 0–9, space, and `/ ? . - , : ' ( ) = + " @ ^`**. Anyt
 
 **Break-in decides whether it goes out**, exactly as it does for M1–M5 ([CW Keyer Panel](receive-transmit.md#cw-keyer-panel)). With Break-in **Semi** or **Full** the line is transmitted. With Break-in **Off** the radio plays it to the sidetone and no RF leaves the set — a yellow banner across the top of the panel says so while that is the case, and each line is tagged **sidetone only** rather than **sent**.
 
-Set it with the **Break-in** list in the panel. It is the radio's own setting, the same one as on the CW Keyer panel, and changing it sends nothing. *New in the next pre-release.*
+Set it with the **Break-in** list in the panel. It is the radio's own setting, the same one as on the CW Keyer panel, and changing it sends nothing. *New in v1.7.2-pre22.*
 
 ## Practising without transmitting
 
