@@ -2075,7 +2075,7 @@ test('Settings: the network details are on the Network tab, and full network ope
         if (await page.eval(`!!document.getElementById('programTransmitGroup')`)) {
             await set('Settings_NetworkTransmit', 'checked', false);
             expect(!(await shown('programTransmitGroup')), 'the transmit cable is offered with transmitting off');
-            await page.eval(`__rwcTest.getOverrides['/api/audio/programs/transmit'] = { device: 'CABLE-A Output (VB-Audio Cable A)', listening: true, problem: null }`);
+            await page.eval(`__rwcTest.getOverrides = { '/api/audio/programs/transmit': { device: 'CABLE-A Output (VB-Audio Cable A)', listening: true, problem: null }, ...__rwcTest.getOverrides }`);
             await set('Settings_NetworkTransmit', 'checked', true);
             expect(await shown('programTransmitGroup'), 'the transmit cable is not offered');
             await page.waitFor(`document.getElementById('programTransmitNow').textContent.includes('CABLE-A Output')`, { what: 'the line about the transmit cable' });
