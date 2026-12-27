@@ -598,7 +598,7 @@ namespace Icom_Web_Control.Services
             await IdentifyAsync(cancellationToken); // learn address/model if it answers; best-effort
             bool firstOpen = !_startPowerOnTried;
             _startPowerOnTried = true;
-            if (await ReadOperatingFrequencyAsync(cancellationToken) <= 0
+            if (await ReadOperatingFrequencyAsync(cancellationToken) < 0
                 // Not off Windows: the radio would come up with the lines already raised,
                 // and a container restarting on its own could be doing it with nobody there.
                 && !(firstOpen && settings.PowerOnAtStart && !checkUsbLines && await PowerOnAtStartAsync(cancellationToken)))
@@ -1740,20 +1740,33 @@ namespace Icom_Web_Control.Services
         // (unselected). If 25 is unsupported, only the watch VFO goes blank; the
         // link and the operating VFO are unaffected.
 
-        public Task<long> GetFrequencyHzAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
-            => vfo == ActiveVfo
-                ? ReadOperatingFrequencyAsync(cancellationToken)                       // command 03
-                : ReadFrequencyBySelectorAsync(CivProtocol.VfoUnselected, cancellationToken); // 25 01
+        public async Task<long> GetFrequencyHzAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
+        {
+            if (vfo != ActiveVfo)
+                return await ReadFrequencyBySelectorAsync(CivProtocol.VfoUnselected, cancellationToken); // 25 01
+            long hz = await ReadOperatingFrequencyAsync(cancellationToken); // command 03
+            return hz > 0 ? hz : -1; // an empty memory channel has no frequency to give
+        }
 
-        /// <summary>Read the operating VFO frequency (command 03). -1 on any miss.</summary>
+        /// <summary>
+        /// Read the operating VFO frequency (command 03). -1 on any miss, and
+        /// <see cref="EmptyChannelHz"/> when the radio is on an empty memory channel.
+        /// It then answers <c>03 FF</c> (measured on an IC-7300MK2, 2026-12-27) and
+        /// everything else as usual, so the link is up. Counted as a miss, it dropped
+        /// the link and kept it down until someone changed channel on the radio.
+        /// </summary>
         private async Task<long> ReadOperatingFrequencyAsync(CancellationToken cancellationToken)
         {
             var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress, CivProtocol.CmdReadFrequency);
             var reply = await TransactAsync(frame, CivProtocol.CmdReadFrequency, cancellationToken: cancellationToken);
+            if (reply != null && CivProtocol.IsEmptyChannelReply(reply))
+                return EmptyChannelHz;
             if (reply == null || reply.Cmd != CivProtocol.CmdReadFrequency || reply.Data.Length < 5)
                 return -1;
             return CivProtocol.DecodeBcd(reply.Data.AsSpan(0, 5));
         }
+
+        private const long EmptyChannelHz = 0;
 
         /// <summary>
         /// Read a VFO frequency by selected/unselected selector (command 25).
@@ -3444,7 +3457,7 @@ namespace Icom_Web_Control.Services
             while (DateTime.UtcNow < until)
             {
                 await Task.Delay(500, ct);
-                if (await ReadOperatingFrequencyAsync(ct) > 0)
+                if (await ReadOperatingFrequencyAsync(ct) >= 0)
                 {
                     _logger.LogInformation("[CivRadioController] Radio came up after power ON");
                     await IdentifyAsync(ct);
@@ -4012,7 +4025,7 @@ namespace Icom_Web_Control.Services
                     // the only read that counts misses and can drop the link.
                     Beat("polling");
                     long hz = await ReadOperatingFrequencyAsync(stoppingToken);
-                    if (hz > 0)
+                    if (hz >= 0) // 0: there, but on an empty memory channel
                     {
                         misses = 0;
                         // The operating-freq read is the liveness signal, so a good
@@ -4024,7 +4037,8 @@ namespace Icom_Web_Control.Services
                         // would spin forever even though control works.
                         if (!_state.IsConnected && !_keptOff)
                             await SetConnectedAsync(true);
-                        SetVfoFrequency(active, hz); // broadcasts on change
+                        _state.EmptyMemoryChannel = hz == EmptyChannelHz && _state.IsConnected;
+                        if (hz > 0) SetVfoFrequency(active, hz); // broadcasts on change
                     }
                     else if (++misses >= MaxConsecutiveReadMisses)
                     {
@@ -4263,6 +4277,7 @@ namespace Icom_Web_Control.Services
         {
             _state.IsConnected = connected;
             _state.RadioPowerOn = connected;
+            if (!connected) _state.EmptyMemoryChannel = false;
             // The first reads after connecting aren't changes.
             if (connected) ChangeWatch.Arm(); else ChangeWatch.Disarm();
 

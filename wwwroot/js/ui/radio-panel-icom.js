@@ -1237,6 +1237,15 @@ export function startIcomRadioPanel(root, cfg) {
     const spots = new SpectrumSpotList(list => panel.setSpots(list), { maxAgeMs: SPOT_MAX_AGE_MS, keep: SPOTS_KEPT });
     setInterval(() => spots.publish(), 60_000);
 
+    // Amber, not the panel's own banner, which is transmit red. Clicks go through it.
+    const emptyChannelNote = document.createElement('div');
+    emptyChannelNote.id = 'emptyChannelNote';
+    emptyChannelNote.setAttribute('role', 'alert');
+    emptyChannelNote.style.cssText = 'display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;' +
+        'padding:8px 16px;border-radius:8px;background:#ffc107;color:#000;font:600 18px system-ui,sans-serif;' +
+        'box-shadow:0 6px 24px rgba(0,0,0,.6);pointer-events:none';
+    document.body.append(emptyChannelNote);
+
     // ---- one hub, one router ---------------------------------------------
     // The receiver-wide settings arrive as A and B with the same value (the
     // server mirrors them), so the A copy is the one read.
@@ -1255,6 +1264,12 @@ export function startIcomRadioPanel(root, cfg) {
             panel.setLamp('cat', r.catOn ? 'on' : 'bad');
             linkSays('connect', null);
             if (r.catOn) { linkSays('power', null); readPbt(); readModIn(); }
+        },
+        // Connected, but with no frequency to give: the one shown is the last it had.
+        EmptyMemoryChannel: v => {
+            emptyChannelNote.textContent = on(v)
+                ? 'The radio is on an empty memory channel. Choose another channel, or put the radio in VFO mode.' : '';
+            emptyChannelNote.style.display = on(v) ? '' : 'none';
         },
         RadioPowerOn: v => {
             r.powerOn = on(v);

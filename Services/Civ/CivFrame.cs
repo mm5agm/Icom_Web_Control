@@ -474,6 +474,13 @@ namespace Icom_Web_Control.Services.Civ
         }
 
         /// <summary>
+        /// True for <c>03 FF</c>: a radio on an empty memory channel answers a
+        /// frequency read with one FF in place of the frequency.
+        /// </summary>
+        public static bool IsEmptyChannelReply(CivFrame reply) =>
+            reply.Cmd == CmdReadFrequency && reply.Data is [0xFF];
+
+        /// <summary>
         /// Decode Icom little-endian packed BCD (2 decimal digits per byte, low
         /// nibble = lower order, byte 0 = least significant) into Hz. For the
         /// 5-byte frequency payload this covers 1 Hz … 9,999,999,999 Hz.

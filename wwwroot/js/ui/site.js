@@ -1138,6 +1138,11 @@ connection.on("RadioStateUpdate", function (update) {
         }
     }
 
+    if (update.property === "EmptyMemoryChannel") {
+        const banner = document.getElementById('emptyChannelBanner');
+        if (banner) banner.style.display = (update.value === true || update.value === 'true') ? '' : 'none';
+    }
+
     // --- MODE CHANGE (THE BUG FIX) ---
     if (update.property === "ModeA") {
         updateModeSelect('A', update.value);
