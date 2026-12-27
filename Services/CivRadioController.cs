@@ -11,6 +11,7 @@ using Icom_Web_Control.Models;
 using Icom_Web_Control.Services.Civ;
 using Icom_Web_Control.Services.Civ.Lan;
 using RadioWebControl.Core.Services.Spectrum;
+using RadioWebControl.Core.Services.TxSafety;
 
 namespace Icom_Web_Control.Services
 {
@@ -402,14 +403,17 @@ namespace Icom_Web_Control.Services
             RadioFinder finder,
             ILogger<CivRadioController> logger,
             IHostApplicationLifetime? lifetime = null,
-            StarvationMonitor? load = null)
+            StarvationMonitor? load = null,
+            ConnectedRadios? connected = null)
         {
+            _connected = connected;
             _load = load;
             _state = state;
             ChangeWatch = new RadioChangeWatch(logger);
             _netTransmit = new NetworkTransmitGuard(bus, () => ModelId, async () => (await settings.GetSettingsAsync()).NetworkTransmit, logger,
                 () => _state.VoxOn = false);
-            _bus = new CivFrameGuard(_netTransmit, () => ModelId, logger, () => _chosenModel, ChangeWatch.NoteSent);
+            _bus = new CivFrameGuard(_netTransmit, () => ModelId, logger, () => _chosenModel, ChangeWatch.NoteSent,
+                () => _connected?.Refusal());
             _settings = settings;
             _hubContext = hubContext;
             _finder = finder;
@@ -2056,8 +2060,11 @@ namespace Icom_Web_Control.Services
         /// <summary>Whether IWC is still trying to get the radio back to receive.</summary>
         internal bool RxReleasePending => _rxReleasePending;
 
-        public string? TransmitRefusal => _netTransmit.Refusal;
-        public string? VoxRefusal => _bus.NetworkAddress == null ? null : NetworkTransmitGuard.VoxRefused;
+        // Null in tests. Says no while another radio is connected.
+        private readonly ConnectedRadios? _connected;
+
+        public string? TransmitRefusal => _connected?.Refusal() ?? _netTransmit.Refusal;
+        public string? VoxRefusal => _bus.NetworkAddress == null ? _connected?.Refusal() : NetworkTransmitGuard.VoxRefused;
 
         /// <summary>See <see cref="IRadioController.GetNetworkTransmitAsync"/>.</summary>
         public async Task<NetworkTransmitStatus> GetNetworkTransmitAsync(bool setTimer, CancellationToken cancellationToken = default)
@@ -2099,7 +2106,7 @@ namespace Icom_Web_Control.Services
                 _logger.LogWarning("[CivRadioController] Set PTT TX was not acknowledged");
                 // Over the network it may have arrived and only the answer been lost. Nobody
                 // has been told the radio is transmitting, so make sure that it isn't.
-                if (_bus.NetworkAddress != null && TransmitRefusal == null) _rxReleasePending = true;
+                if (_bus.NetworkAddress != null && _netTransmit.Refusal == null) _rxReleasePending = true;
             }
             else
             {

@@ -375,6 +375,17 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.RadioFinder>();
 var useStubRadio = string.Equals(
     Environment.GetEnvironmentVariable("IWC_USE_STUB_RADIO"), "1", StringComparison.Ordinal);
 
+// No radio transmits while more than one is connected, in any copy of YWC or IWC on this PC.
+builder.Services.AddSingleton(sp =>
+{
+    var state = sp.GetRequiredService<RadioStateService>();
+    return new RadioWebControl.Core.Services.TxSafety.ConnectedRadios(
+        RadioWebControl.Core.Services.TxSafety.ConnectedRadios.FolderFor(useStubRadio),
+        () => RadioWebControl.Core.Services.TxSafety.ConnectedRadios.Label(state.RadioModel, "Icom Web Control"));
+});
+builder.Services.AddSingleton<OneRadioTransmitService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<OneRadioTransmitService>());
+
 builder.Services.AddSingleton<CivRadioController>();
 if (useStubRadio)
 {
@@ -883,6 +894,9 @@ try
     // cause instead of an indefinite "Initializing…" spinner. Empty when OK.
     app.MapGet("/api/status/init", (Icom_Web_Control.Services.RadioStateService state) =>
         new { status = Icom_Web_Control.Services.AppStatus.InitializationStatus, detail = state.ConnectionStatusText ?? "" });
+
+    // For the receive-only warning (core/js/ui/other-radios.js).
+    app.MapGet("/api/other-radios", (Icom_Web_Control.Services.OneRadioTransmitService one) => new { others = one.Others() });
 
     app.MapGet("/api/ports", async (Icom_Web_Control.Services.ISettingsService settingsService, Icom_Web_Control.Services.Civ.ICivClient civ, Icom_Web_Control.Services.IRadioController radio) =>
     {

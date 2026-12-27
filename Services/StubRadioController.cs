@@ -35,12 +35,18 @@ namespace Icom_Web_Control.Services
         private string _modeA = "USB";
         private string _modeB = "LSB";
         private bool _transmit;
+        private readonly RadioWebControl.Core.Services.TxSafety.ConnectedRadios? _connected;
+
+        public string? TransmitRefusal => _connected?.Refusal();
+        public string? VoxRefusal => TransmitRefusal;
 
         public StubRadioController(
             RadioStateService state,
             IHubContext<RadioHub> hubContext,
-            ILogger<StubRadioController> logger)
+            ILogger<StubRadioController> logger,
+            RadioWebControl.Core.Services.TxSafety.ConnectedRadios? connected = null)
         {
+            _connected = connected;
             _state = state;
             _hubContext = hubContext;
             _logger = logger;
@@ -102,6 +108,8 @@ namespace Icom_Web_Control.Services
         public Task SetTransmitAsync(bool transmit, CancellationToken cancellationToken = default)
         {
             if (!transmit && Environment.GetEnvironmentVariable("IWC_STUB_TX") == "held") return Task.CompletedTask;
+            // As the real radio's frame guard.
+            if (transmit && TransmitRefusal != null) return Task.CompletedTask;
             _transmit = transmit;
             _state.IsTransmitting = transmit;
             return Task.CompletedTask;
