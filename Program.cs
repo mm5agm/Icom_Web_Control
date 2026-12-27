@@ -2,6 +2,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using RadioWebControl.Core.Services;
+using RadioWebControl.Core.Services.TxSafety;
 using Serilog;
 using Icom_Web_Control.Services;
 using System.Diagnostics;
@@ -13,94 +15,35 @@ using System.Text.Json;
 using System.Windows.Forms;
 #endif
 
+// No-hardware preview mode (see the radio services below).
+var useStubRadio = string.Equals(
+    Environment.GetEnvironmentVariable("IWC_USE_STUB_RADIO"), "1", StringComparison.Ordinal);
+
+#if WINDOWS
+#pragma warning disable CA1416
+IOneCopyPrompt oneCopyPrompt = new OneCopyWindow();
+#pragma warning restore CA1416
+#else
+IOneCopyPrompt oneCopyPrompt = new OneCopyConsolePrompt();
+#endif
+
+// The radio profile (--rig-name=IC-7100) decides the data folder, so it is read
+// before anything asks for that.
+try { args = RigName.ReadFrom(args); }
+catch (ArgumentException ex)
+{
+    oneCopyPrompt.Tell("That radio name can't be used", ex.Message);
+    return;
+}
+
 // A page named on the command line (Icom_Web_Control.exe rtty-contest) is
 // opened in place of /start, here or by the copy already running.
 Icom_Web_Control.Services.LaunchPage.ReadFrom(args);
 
-// ── Single-instance guard ────────────────────────────────────────────────────
-const string MutexName = "Global\\Icom_Web_Control_SingleInstance";
-var mutex = new Mutex(initiallyOwned: true, name: MutexName, out bool createdNew);
-
-if (!createdNew)
-{
-#if WINDOWS
-    // This used to be an OK-only "already running" box, which is a dead end when
-    // the running copy is a stuck one: the operator sees no window, closes
-    // nothing, and every relaunch hits this same box. That is exactly what
-    // GitHub #2 reported — the only way out was Task Manager. Offer the two
-    // useful actions instead: go to the running copy, or end it and start fresh.
-#pragma warning disable CA1416
-    var me = Process.GetCurrentProcess();
-    Process[] others;
-    try   { others = Process.GetProcessesByName(me.ProcessName).Where(p => p.Id != me.Id).ToArray(); }
-    catch { others = Array.Empty<Process>(); }
-
-    int existingPort = LoadConfiguredHttpPort();
-    string url = $"http://{LoadConfiguredUrlHost()}:{existingPort}";
-    string who = others.Length > 0
-        ? $"(process ID {string.Join(", ", others.Select(p => p.Id))})"
-        : "(its window may be minimised to the system tray)";
-
-    var choice = MessageBox.Show(
-        $"Icom Web Control is already running {who}.\n\n" +
-        $"Yes\t— open the running copy at {url}\n" +
-        "No\t— close the running copy and start a new one\n" +
-        "Cancel\t— do nothing",
-        "Already Running",
-        MessageBoxButtons.YesNoCancel,
-        MessageBoxIcon.Information);
-
-    if (choice == DialogResult.Yes)
-    {
-        try { Process.Start(new ProcessStartInfo(Icom_Web_Control.Services.LaunchPage.At(url)) { UseShellExecute = true }); } catch { }
-        mutex.Dispose();
-        return;
-    }
-
-    if (choice != DialogResult.No)
-    {
-        mutex.Dispose();
-        return;
-    }
-
-    // Asked to end the running copy: request a clean close first, then force it.
-    foreach (var p in others)
-    {
-        try
-        {
-            if (!p.CloseMainWindow() || !p.WaitForExit(4000))
-                p.Kill(entireProcessTree: true);
-            p.WaitForExit(4000);
-        }
-        catch { /* already gone, or access denied — the mutex retry below decides */ }
-    }
-
-    // The old process holds the mutex until it actually exits; give the handle a
-    // moment to be released, then try to claim it ourselves.
-    mutex.Dispose();
-    Thread.Sleep(500);
-    mutex = new Mutex(initiallyOwned: true, name: MutexName, out createdNew);
-    if (!createdNew)
-    {
-        MessageBox.Show(
-            "The running copy of Icom Web Control could not be closed.\n\n" +
-            "End \"Icom_Web_Control.exe\" in Task Manager (Ctrl+Shift+Esc), then start it again.",
-            "Still Running",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Warning);
-        mutex.Dispose();
-        return;
-    }
-#pragma warning restore CA1416
-#else
-    Console.Error.WriteLine("Icom Web Control is already running.");
-    mutex.Dispose();
-    return;
-#endif
-}
-
-// Keep the mutex alive for the lifetime of the process
-AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { mutex.ReleaseMutex(); } catch { } mutex.Dispose(); };
+// Only one copy of YWC or IWC may run: two could put two transmitters on at once.
+var oneCopy = OneCopyStart.Take(AppFolder.AppName, simulated: useStubRadio, oneCopyPrompt);
+if (oneCopy is null) return;
+AppDomain.CurrentDomain.ProcessExit += (_, _) => oneCopy.Dispose();
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 #if WINDOWS
@@ -176,17 +119,6 @@ static bool IsPortFree(int port)
     }
     return true;
 }
-
-#if WINDOWS
-// Host to put in the URL of the running copy: its bound address when it is a specific IP
-// (a server bound to 192.168.x.x does not answer on localhost). Only the Windows
-// "already running" box uses it.
-static string LoadConfiguredUrlHost()
-{
-    var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
-    return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost";
-}
-#endif
 
 // Pre-startup helper: read the user's configured HTTP port from
 // appsettings.user.json (if it exists) without spinning up the full DI
@@ -372,8 +304,6 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Civ.RadioFinder>();
 // in. The real CivRadioController is still registered as a plain singleton so
 // anything resolving it directly keeps working; it just isn't hosted (won't open
 // the serial port) in stub mode.
-var useStubRadio = string.Equals(
-    Environment.GetEnvironmentVariable("IWC_USE_STUB_RADIO"), "1", StringComparison.Ordinal);
 
 // No radio transmits while more than one is connected, in any copy of YWC or IWC on this PC.
 builder.Services.AddSingleton(sp =>
@@ -385,6 +315,8 @@ builder.Services.AddSingleton(sp =>
 });
 builder.Services.AddSingleton<OneRadioTransmitService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<OneRadioTransmitService>());
+builder.Services.AddSingleton(oneCopy);
+builder.Services.AddHostedService<CloseForAnotherCopyService>();
 
 builder.Services.AddSingleton<CivRadioController>();
 if (useStubRadio)
@@ -934,7 +866,7 @@ try
     // when each shutdown phase fires. Helps diagnose "what's the framework
     // doing for 30 s between ApplicationStopping and the first hosted-service
     // StopAsync" — see project todo memory.
-    lifetime.ApplicationStarted.Register(() => appStarted = true);
+    lifetime.ApplicationStarted.Register(() => { appStarted = true; oneCopy.SetUrl(portInfo.RootUrl); });
     lifetime.ApplicationStopping.Register(() => { appStarted = true; Log.Information("[Lifecycle] ApplicationStopping fired"); });
     lifetime.ApplicationStopped.Register(()  => Log.Information("[Lifecycle] ApplicationStopped fired"));
 

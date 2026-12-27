@@ -18,7 +18,7 @@
     <meta name="x-app-version" content="@Icom_Web_Control.AppVersion.Display">
     <meta name="x-app-repo" content="mm5agm/Icom_Web_Control">
     <meta name="x-app-name" content="Icom Web Control">
-    <title>@(ViewData["Title"]?.ToString() == "Experimental UI" ? "Experimental UI - Icom Web Control" : ViewData["Title"] + " - Icom Web Control")</title>
+    <title>@(ViewData["Title"]?.ToString() == "Experimental UI" ? "Experimental UI - " + Icom_Web_Control.Services.AppFolder.Title : ViewData["Title"] + " - " + Icom_Web_Control.Services.AppFolder.Title)</title>
     <script type="importmap">{}</script>
     @* First script on the page: it has to see every listener the others add,
        so a popped-out panel gets them too. See the file's header. *@

@@ -110,7 +110,7 @@ namespace Icom_Web_Control.Controllers
             }
 
             var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-            var fileName = $"iwc-backup-{stamp}.zip";
+            var fileName = $"iwc-backup-{(RadioWebControl.Core.Services.RigName.Current is { } rig ? rig + "-" : "")}{stamp}.zip";
             var target = Path.Combine(BackupsFolder, fileName);
             try
             {

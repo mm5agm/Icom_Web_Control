@@ -11,6 +11,9 @@ namespace Icom_Web_Control.Services
     {
         public const string AppName = "Icom Web Control";
 
+        /// <summary>The name shown to the user: "Icom Web Control (IC-7100)" when a radio profile is named.</summary>
+        public static string Title => RadioWebControl.Core.Services.RigName.Title(AppName);
+
         /// <summary>%APPDATA%\MM5AGM\Icom Web Control on Windows.</summary>
         public static string Dir => DataFolders.ForApp(AppName);
 
