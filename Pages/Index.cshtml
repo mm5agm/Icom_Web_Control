@@ -334,6 +334,14 @@
     <a asp-page="/Settings" asp-fragment="radio-cat" class="alert-link ms-1">Open Settings to choose the port or find the radio</a>
 </div>
 
+<!-- Driven by EmptyMemoryChannel (site.js): the link is up, but the radio has no
+     frequency to give, so the one shown is the last it had. -->
+<div id="emptyChannelBanner" class="alert alert-warning mb-1 py-1 px-3" role="alert"
+     aria-live="polite" style="display:none; font-size:0.85rem;">
+    <strong>The radio is on an empty memory channel.</strong>
+    It has no frequency to show. Choose another channel, or put the radio in VFO mode.
+</div>
+
 <div class="row mb-1" style="padding-top: 2px; padding-bottom: 2px;">
         @if (Model.ShowApp1Button)
         {

@@ -196,9 +196,12 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
             if (!await bus.OpenAsync("", 0)) return new(false, bus.LastOpenProblem ?? "IWC couldn't connect.");
             var reply = await bus.TransactAsync(
                 CivProtocol.BuildFrame(bus.RadioAddress, CivProtocol.ControllerAddress, CivProtocol.CmdReadFrequency), CivProtocol.CmdReadFrequency, 1500);
-            long hz = reply?.Cmd == CivProtocol.CmdReadFrequency ? CivProtocol.DecodeBcd(reply.Data) : 0;
+            bool emptyChannel = reply != null && CivProtocol.IsEmptyChannelReply(reply);
+            long hz = reply?.Cmd == CivProtocol.CmdReadFrequency && !emptyChannel ? CivProtocol.DecodeBcd(reply.Data) : 0;
             var name = bus.RadioName is { Length: > 0 } n ? $"the radio, which calls itself {n}" : "the radio";
             await bus.CloseAsync();
+            if (emptyChannel)
+                return new(true, $"Connected to {name}. It is on an empty memory channel. Press Save Settings to use it.");
             return hz > 0
                 ? new(true, $"Connected to {name}. It is on {(hz / 1e6).ToString("0.000###", System.Globalization.CultureInfo.InvariantCulture)} MHz. Press Save Settings to use it.")
                 : new(false, $"IWC signed in to {name}, but it didn't answer when asked its frequency. Is it switched on, not in standby?");

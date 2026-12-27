@@ -345,6 +345,11 @@ namespace Icom_Web_Control.Services
         private string _connectionStatusText = "";
         public string ConnectionStatusText { get => _connectionStatusText; set => SetField(ref _connectionStatusText, value ?? ""); }
 
+        // The radio is connected but on a memory channel with nothing in it, so
+        // it has no frequency to give. The pages say so.
+        private bool _emptyMemoryChannel = false;
+        public bool EmptyMemoryChannel { get => _emptyMemoryChannel; set => SetField(ref _emptyMemoryChannel, value); }
+
         private string _bandA = "20m";
         public string BandA { get => _bandA; set => SetField(ref _bandA, value); }
 
@@ -624,6 +629,7 @@ namespace Icom_Web_Control.Services
             {
                 new("IsConnected", IsConnected),
                 new("ConnectionStatusText", ConnectionStatusText ?? ""),
+                new("EmptyMemoryChannel", EmptyMemoryChannel),
                 new("RadioPowerOn", RadioPowerOn),
                 new("FrequencyA", FrequencyA),
                 new("FrequencyB", FrequencyB),
