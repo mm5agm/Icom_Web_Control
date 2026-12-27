@@ -22,19 +22,24 @@ public class CivBusStuckDriverTests
     public async Task AStuckCall_IsGivenUpOn_AndPinsNoPoolThread()
     {
         using var release = new ManualResetEventSlim(false);
-        ThreadPool.GetAvailableThreads(out var before, out _);
+        var onPoolThread = true;
 
         var sw = Stopwatch.StartNew();
-        var stuck = CivBusService.RunOnOwnThread(() => release.Wait());
+        var stuck = CivBusService.RunOnOwnThread(() =>
+        {
+            onPoolThread = Thread.CurrentThread.IsThreadPoolThread;
+            release.Wait();
+        });
         Assert.False(await CivBusService.FinishesWithinAsync(stuck, 200));
         Assert.InRange(sw.ElapsedMilliseconds, 150, 2000);
 
-        // The stuck call holds its own thread, not one of the pool's.
-        ThreadPool.GetAvailableThreads(out var during, out _);
-        Assert.True(during >= before - 2, $"pool threads available {before} -> {during}");
-
         release.Set();
         await stuck;
+
+        // The stuck call held its own thread, not one of the pool's. Asked of the
+        // thread itself: counting the pool's free threads also counts whatever
+        // other tests are doing, and failed on GitHub's Mac on 2026-12-27.
+        Assert.False(onPoolThread);
     }
 
     [Fact]

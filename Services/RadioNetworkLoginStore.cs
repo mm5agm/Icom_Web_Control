@@ -51,8 +51,7 @@ namespace Icom_Web_Control.Services
             });
         }
 
-        public static string DefaultFolder() => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Icom Web Control");
+        public static string DefaultFolder() => AppFolder.Dir;
 
         /// <summary>Goes up at every change, so the network link knows to sign in afresh.</summary>
         public int Version { get; private set; }

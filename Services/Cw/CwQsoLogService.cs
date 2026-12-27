@@ -39,9 +39,7 @@ namespace Icom_Web_Control.Services.Cw
         }
 
         /// <summary>The log file, whether or not it exists yet.</summary>
-        public static string LogPath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Icom Web Control", "iwc-log.adi");
+        public static string LogPath => Path.Combine(AppFolder.Dir, "iwc-log.adi");
 
         /// <summary>
         /// A draft QSO built from the recent copy and the radio's current

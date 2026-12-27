@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using IOFile = System.IO.File;
+using Icom_Web_Control.Services;
 
 namespace Icom_Web_Control.Pages
 {
@@ -16,9 +17,7 @@ namespace Icom_Web_Control.Pages
         [TempData]
         public string? StatusMessage { get; set; }
 
-        private static readonly string UserLabelsPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Icom Web Control", "labels.json");
+        private static readonly string UserLabelsPath = Path.Combine(AppFolder.Dir, "labels.json");
 
         public LabelsModel(IWebHostEnvironment env)
         {

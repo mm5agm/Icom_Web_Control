@@ -183,9 +183,7 @@ static bool IsPortFree(int port)
 // "already running" box uses it.
 static string LoadConfiguredUrlHost()
 {
-    var path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "MM5AGM", "Icom Web Control", "appsettings.user.json");
+    var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
     return WebBindAddress.TryLoadFromFile(path, out var bind, out _) && bind is not null ? bind.ResolveForStartup(out _).UrlHost : "localhost";
 }
 #endif
@@ -199,9 +197,7 @@ static int LoadConfiguredHttpPort()
 {
     try
     {
-        var path = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Icom Web Control", "appsettings.user.json");
+        var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
         if (!File.Exists(path)) return 8080;
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         if (doc.RootElement.TryGetProperty("HttpPort", out var p) && p.TryGetInt32(out int port))
@@ -218,9 +214,7 @@ static (bool enabled, int port) LoadConfiguredHttps()
 {
     try
     {
-        var path = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Icom Web Control", "appsettings.user.json");
+        var path = Path.Combine(AppFolder.Dir, "appsettings.user.json");
         if (!File.Exists(path)) return (false, 8444);
         using var doc = JsonDocument.Parse(File.ReadAllText(path));
         bool enabled = doc.RootElement.TryGetProperty("HttpsEnabled", out var e) && e.ValueKind == JsonValueKind.True;
@@ -238,9 +232,7 @@ static (bool enabled, int port) LoadConfiguredHttps()
 // Wire up Serilog with a rolling-daily file sink under %APPDATA% so we have a
 // readable record of what the app did — essential for diagnosing shutdown
 // hangs, CAT timeouts, SDR init failures and anything else the user can't see.
-var logDir = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-    "MM5AGM", "Icom Web Control", "logs");
+var logDir = Path.Combine(AppFolder.Dir, "logs");
 try { Directory.CreateDirectory(logDir); } catch { /* fall through, Serilog will surface the problem */ }
 
 Log.Logger = new LoggerConfiguration()
@@ -467,9 +459,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(
 // On the first start of this version, any saved value other than 0.0.0.0 is
 // reset once so existing users keep network access; after that the setting is
 // honoured. Unparseable values log a warning and use 0.0.0.0 for that run.
-var userSettingsPath = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-    "MM5AGM", "Icom Web Control", "appsettings.user.json");
+var userSettingsPath = Path.Combine(AppFolder.Dir, "appsettings.user.json");
 var bindAddress = WebBindAddress.LoadForStartup(userSettingsPath, out var migrationNotice, out var loadWarning);
 if (migrationNotice is not null) Log.Information("{Message}", migrationNotice);
 if (loadWarning is not null) Log.Warning("{Message}", loadWarning);
@@ -572,9 +562,7 @@ builder.Services.AddSingleton<ProcessStatusCacheService>();
 // Register radio memories services. Both live in core (shared with Yaesu
 // Web Control) and know nothing about where this app keeps its files, so the
 // paths are handed in here.
-var memoriesFolder = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-    "MM5AGM", "Icom Web Control");
+var memoriesFolder = AppFolder.Dir;
 builder.Services.AddSingleton(new RadioWebControl.Core.Services.MemoryService(
     Path.Combine(memoriesFolder, "memories.json")));
 builder.Services.AddSingleton(sp => new RadioWebControl.Core.Services.MemoryBankService(
@@ -654,7 +642,7 @@ builder.Services.AddSingleton(_ =>
     var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
     http.DefaultRequestHeaders.UserAgent.ParseAdd("RadioWebControl/1.0");
     var store = new RadioWebControl.Core.Services.Callsign.CallsignLookupSettingsStore(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Icom Web Control", "callsign-lookup.json"));
+        Path.Combine(AppFolder.Dir, "callsign-lookup.json"));
     return new RadioWebControl.Core.Services.Callsign.CallsignLookupService(http, store);
 });
 
@@ -665,7 +653,7 @@ builder.Services.AddSingleton(_ =>
 builder.Services.AddSingleton(sp =>
 {
     var store = new RadioWebControl.Core.Services.Rotator.RotatorSettingsStore(
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MM5AGM", "Icom Web Control", "rotator.json"));
+        Path.Combine(AppFolder.Dir, "rotator.json"));
     var rotatorLog = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Icom_Web_Control.Rotator");
     var rotator = new RadioWebControl.Core.Services.Rotator.RotatorService(store, Icom_Web_Control.Services.Rotator.SerialRotatorPort.Open,
         log: line => rotatorLog.LogInformation("{Line}", line));
@@ -911,9 +899,7 @@ try
     // Serve accessible labels from AppData — copy default on first run so users can find and edit it.
     app.MapGet("/i18n/labels.json", (IWebHostEnvironment env) =>
     {
-        var userPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "MM5AGM", "Icom Web Control", "labels.json");
+        var userPath = Path.Combine(AppFolder.Dir, "labels.json");
 
         if (!File.Exists(userPath))
         {
