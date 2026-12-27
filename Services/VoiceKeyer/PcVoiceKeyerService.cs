@@ -78,6 +78,12 @@ namespace Icom_Web_Control.Services.VoiceKeyer
             return (vfo, mode, null);
         }
 
+        internal const string NoNetworkSound = "IWC can't send sound to the radio over the network yet, and Full network operation is on. These messages need the radio's USB lead and Full network operation off. The radio's own voice memories work.";
+
+        /// <summary>With full network operation the USB sound device isn't used, so a message would key the radio and send nothing.</summary>
+        public async Task<string?> NetworkSoundRefusalAsync() =>
+            (await _settings.GetSettingsAsync()).FullNetwork ? NoNetworkSound : null;
+
         /// <summary>The name every Icom and Yaesu USB sound device carries. As an input it is the receiver, not a microphone.</summary>
         public const string RadioCodec = "USB Audio CODEC";
 
@@ -156,6 +162,7 @@ namespace Icom_Web_Control.Services.VoiceKeyer
                 var (vfo, mode, refusal) = Check();
                 if (refusal is not null) return Refuse(message, refusal);
                 if (_state.IsTransmitting) return Refuse(message, "The radio is already transmitting.");
+                if (await NetworkSoundRefusalAsync() is { } noSound) return Refuse(message, noSound);
                 var device = await OutputDeviceAsync();
                 if (device is null) return Refuse(message, "Choose the radio's USB sound device under Sound devices first.");
                 if (await ModInputRefusalAsync(ct) is { } mod) return Refuse(message, mod);
@@ -166,6 +173,12 @@ namespace Icom_Web_Control.Services.VoiceKeyer
                     message.Name, message.Seconds, device, vfo, mode);
                 _keyed = true;
                 await _radio.SetTransmitAsync(true, ct);
+                // Over the network the radio is asked again just before it is keyed.
+                if (_radio.TransmitRefusal is { } late)
+                {
+                    await UnkeyLockedAsync("not keyed");
+                    return Refuse(message, late);
+                }
                 await Task.Delay(KeyToAudioMs, ct);
 
                 var error = _audio.Play(_store.PathFor(message.Id), device, () => _ = UnkeyAsync(gen, "message ended"));

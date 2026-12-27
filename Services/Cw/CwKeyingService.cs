@@ -108,6 +108,9 @@ namespace Icom_Web_Control.Services.Cw
             return RadioProfile.TransmitBlockedFor(model) ? model : null;
         }
 
+        internal const string NoNetworkPaddle = "The paddle keys the radio through its USB lead, so it can't be used while IWC reaches the radio over the network. " +
+            "To use it, connect the USB lead, then in Settings → Network → Radio Connection switch Full network operation off and choose USB only.";
+
         private string Mode => _serial is null ? "dry run" : $"{CwKeySignals.Name(_serial.Signal)} on {_serial.PortName}";
 
         /// <summary>The player's line: whichever is chosen. Called under _lock.</summary>
@@ -123,7 +126,7 @@ namespace Icom_Web_Control.Services.Cw
                 if (down && s._civ.NetworkAddress != null)
                 {
                     // The key port is the radio's USB, so it would transmit although control is by network.
-                    s._lineFailed = new InvalidOperationException(Civ.Lan.CivNetworkBusService.NoTransmit);
+                    s._lineFailed = new InvalidOperationException(NoNetworkPaddle);
                     s.CloseSerial();
                     return;
                 }
@@ -209,7 +212,7 @@ namespace Icom_Web_Control.Services.Cw
                     return null;
                 }
                 if (_civ.NetworkAddress != null)
-                    return Civ.Lan.CivNetworkBusService.NoTransmit + " The dry run still works.";
+                    return NoNetworkPaddle + " The dry run still works.";
                 try { _chosenModel = _settings?.GetSettingsAsync().GetAwaiter().GetResult().RadioModel; }
                 catch (Exception ex) { _logger.LogDebug(ex, "CW keying: settings not read."); }
                 if (TransmitBlockedModel() is { } blocked)

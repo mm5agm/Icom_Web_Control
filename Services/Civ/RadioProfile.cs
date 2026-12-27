@@ -148,6 +148,15 @@ namespace Icom_Web_Control.Services.Civ
             _ => null,
         };
 
+        /// <summary>
+        /// The 1A 05 item that makes the radio stop transmitting by itself after a set
+        /// time when CI-V keyed it: 00 off, 01 to 05 for 3, 5, 10, 20 or 30 minutes. IWC
+        /// transmits over the network only where this is known to work. The IC-7300MK2's
+        /// ("Time-Out Timer (CI-V)") was proved on a dummy load, 2026-12-27. The IC-9700
+        /// has a "Time-Out Timer" at 41, but its manual describes that only for DV repeaters.
+        /// </summary>
+        public int? CivTimeOutTimerItem => Model == "IC-7300MK2" ? 32 : null;
+
         /// <summary>The attenuator's size. The CI-V value is the dB figure in BCD.</summary>
         public int AttenuatorDb => (AttenuatorOn >> 4) * 10 + (AttenuatorOn & 0x0F);
 

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Icom_Web_Control.Hubs;
 using Icom_Web_Control.Models;
 using Icom_Web_Control.Services.Civ;
+using Icom_Web_Control.Services.Civ.Lan;
 using RadioWebControl.Core.Services.Spectrum;
 
 namespace Icom_Web_Control.Services
@@ -406,7 +407,9 @@ namespace Icom_Web_Control.Services
             _load = load;
             _state = state;
             ChangeWatch = new RadioChangeWatch(logger);
-            _bus = new CivFrameGuard(bus, () => ModelId, logger, () => _chosenModel, ChangeWatch.NoteSent);
+            _netTransmit = new NetworkTransmitGuard(bus, () => ModelId, async () => (await settings.GetSettingsAsync()).NetworkTransmit, logger,
+                () => _state.VoxOn = false);
+            _bus = new CivFrameGuard(_netTransmit, () => ModelId, logger, () => _chosenModel, ChangeWatch.NoteSent);
             _settings = settings;
             _hubContext = hubContext;
             _finder = finder;
@@ -420,6 +423,8 @@ namespace Icom_Web_Control.Services
             _bus.UnsolicitedFrame += OnUnsolicitedFrame;
             _state.PropertyChanged += OnRadioStateChanged;
         }
+
+        private readonly NetworkTransmitGuard _netTransmit;
 
         /// <summary>Logs transmit, split and TX VFO changes, and whether IWC caused them (YWC #666).</summary>
         internal RadioChangeWatch ChangeWatch { get; }
@@ -630,6 +635,14 @@ namespace Icom_Web_Control.Services
                         $"IWC closed {port}: {problem} Fix that, then confirm again in Settings → Radio & CAT.";
                     return false;
                 }
+            }
+
+            if (lan != null)
+            {
+                // The link went down with the radio keyed by IWC, and an IC-7300MK2 goes on
+                // transmitting then. The poll loop's first step sends PTT off.
+                if (Volatile.Read(ref _pttCommanded) == 1) _rxReleasePending = true;
+                await _netTransmit.RefreshAsync(_radioAddress, cancellationToken);
             }
 
             // Link is genuinely up — clear any earlier problem banner.
@@ -1488,8 +1501,8 @@ namespace Icom_Web_Control.Services
         // control to OFF. The state setters broadcast only on change, so a
         // steady radio produces no SignalR traffic here.
         private int _rxPollIndex;
-        private const int RxControlCount = 20;
-        private const int RxControlsPerLoop = 2;   // ~1.5 s to sweep all 20
+        private const int RxControlCount = 21;
+        private const int RxControlsPerLoop = 2;   // ~1.5 s to sweep all 21
 
         private async Task PollNextRxControlAsync(CancellationToken ct)
         {
@@ -1530,6 +1543,8 @@ namespace Icom_Web_Control.Services
                 // follows it, so a turn of the radio's own knobs shows too.
                 case 18: { int v = await GetPbtInnerAsync(ct); if (v >= 0) _state.PbtInner = v; break; }
                 case 19: { int v = await GetPbtOuterAsync(ct); if (v >= 0) _state.PbtOuter = v; break; }
+                // Why TX is refused over the network, kept right for the buttons. Asks nothing over USB.
+                case 20: await _netTransmit.RefreshAsync(_radioAddress, ct); break;
             }
             _rxPollIndex++;
         }
@@ -2042,7 +2057,27 @@ namespace Icom_Web_Control.Services
         /// <summary>Whether IWC is still trying to get the radio back to receive.</summary>
         internal bool RxReleasePending => _rxReleasePending;
 
-        public string? TransmitRefusal => _bus.NetworkAddress == null ? null : Civ.Lan.CivNetworkBusService.NoTransmit;
+        public string? TransmitRefusal => _netTransmit.Refusal;
+        public string? VoxRefusal => _bus.NetworkAddress == null ? null : NetworkTransmitGuard.VoxRefused;
+
+        /// <summary>See <see cref="IRadioController.GetNetworkTransmitAsync"/>.</summary>
+        public async Task<NetworkTransmitStatus> GetNetworkTransmitAsync(bool setTimer, CancellationToken cancellationToken = default)
+        {
+            var item = RadioProfile.ForModel(ModelId)?.CivTimeOutTimerItem;
+            bool connected = IsConnected;
+            string? problem = null;
+            if (setTimer)
+            {
+                if (!connected) problem = "The radio isn't connected.";
+                else if (_bus.NetworkAddress == null) problem = "IWC isn't connected to the radio over the network, so there is no need.";
+                else if (item is not int number) problem = NetworkTransmitGuard.NotProved(ModelId);
+                else if (await WriteMenuItemAsync(number, [NetworkTransmitGuard.ShortestTimer], cancellationToken) != true)
+                    problem = "The radio didn't accept the change. Try again.";
+                else _logger.LogInformation("[CivRadioController] CI-V Time-Out Timer set to 3 minutes, as asked for in Settings");
+            }
+            if (connected) await _netTransmit.RefreshAsync(_radioAddress, cancellationToken);
+            return new(connected && _bus.NetworkAddress != null, item != null, _netTransmit.TimerMinutes, connected ? _netTransmit.Refusal : null, problem);
+        }
 
         public async Task SetTransmitAsync(bool transmit, CancellationToken cancellationToken = default)
         {
@@ -2063,6 +2098,9 @@ namespace Icom_Web_Control.Services
             if (transmit)
             {
                 _logger.LogWarning("[CivRadioController] Set PTT TX was not acknowledged");
+                // Over the network it may have arrived and only the answer been lost. Nobody
+                // has been told the radio is transmitting, so make sure that it isn't.
+                if (_bus.NetworkAddress != null && TransmitRefusal == null) _rxReleasePending = true;
             }
             else
             {

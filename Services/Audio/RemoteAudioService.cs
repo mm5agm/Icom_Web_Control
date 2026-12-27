@@ -55,7 +55,7 @@ namespace Icom_Web_Control.Services.Audio
         }
 
         internal const string NoNetworkMicrophone =
-            "You can listen, but your microphone can't reach the radio: IWC doesn't transmit over the network yet, and Full network operation is on.";
+            "You can listen, but your microphone can't reach the radio: IWC doesn't send sound to the radio over the network yet, and Full network operation is on.";
 
         public bool Streaming => Volatile.Read(ref _busy) != 0;
 

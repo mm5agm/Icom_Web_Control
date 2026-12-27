@@ -7,10 +7,11 @@ namespace Icom_Web_Control.Controllers
     /// <summary>
     /// The Settings page's two network buttons: find an Icom on this network, and test
     /// the sign-in. Neither changes a setting, and no answer carries the user ID or password.
+    /// Also whether transmitting over the network is ready, and the button that sets the radio's timer for it.
     /// </summary>
     [ApiController]
     [Route("api/radio-network")]
-    public class RadioNetworkController(CivLinkSelector link, RadioNetworkLoginStore login) : ControllerBase
+    public class RadioNetworkController(CivLinkSelector link, RadioNetworkLoginStore login, IRadioController radio) : ControllerBase
     {
         private static readonly SemaphoreSlim Searching = new(1, 1);
 
@@ -37,6 +38,14 @@ namespace Icom_Web_Control.Controllers
             }
             finally { Searching.Release(); }
         }
+
+        /// <summary>As saved and connected now. Reads the radio's time-out timer; changes nothing.</summary>
+        [HttpGet("transmit")]
+        public async Task<IActionResult> Transmit(CancellationToken ct) => Ok(await radio.GetNetworkTransmitAsync(setTimer: false, ct));
+
+        /// <summary>Sets the radio's CI-V Time-Out Timer to 3 minutes. Doesn't transmit.</summary>
+        [HttpPost("transmit/set-timer")]
+        public async Task<IActionResult> SetTransmitTimer() => Ok(await radio.GetNetworkTransmitAsync(setTimer: true, CancellationToken.None));
 
         [HttpPost("test")]
         public async Task<IActionResult> Test([FromBody] TestRequest request)

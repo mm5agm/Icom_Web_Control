@@ -4139,7 +4139,8 @@
 
         async function startAtuTune() {
             try {
-                await fetch('/api/cat/atu/tune', { method: 'POST' });
+                const res = await fetch('/api/cat/atu/tune', { method: 'POST' });
+                if (!res.ok) { window.showTxRefused?.(res); return; }
                 updateAtuTuningState(true);
                 clearTimeout(atuAutoclearTimer);
                 atuAutoclearTimer = setTimeout(refreshAtuAfterTune, ATU_TUNE_AUTOCLEAR_MS);
@@ -5273,11 +5274,12 @@
             const btn = document.getElementById('voxOnBtn');
             const on = btn.classList.contains('btn-warning');
             try {
-                await fetch('/api/cat/vox', {
+                const res = await fetch('/api/cat/vox', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ on: !on })
                 });
-                updateVoxButton(!on);
+                if (res.ok) updateVoxButton(!on);
+                else window.showTxRefused?.(res);
             } catch (e) { console.error('toggleVox error:', e); }
         }
         function updateVoxButton(on) {
@@ -5357,7 +5359,7 @@
         async function sendCwMessage(index) {
             const input = document.getElementById(`cwMsg${index}`);
             if (!input || !input.value.trim()) return;
-            try { await fetch('/api/cat/cw/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: input.value }) }); }
+            try { window.showTxRefused?.(await fetch('/api/cat/cw/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: input.value }) })); }
             catch (e) { console.error('sendCwMessage error:', e); }
         }
         async function stopCw() {

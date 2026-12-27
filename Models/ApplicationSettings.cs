@@ -27,6 +27,13 @@
         public bool FullNetwork { get; set; }
 
         /// <summary>
+        /// Let IWC key the radio over the network. Off by default: if the network fails while
+        /// it transmits, only the radio's own time-out timer stops it, minutes later. IWC still
+        /// refuses unless that timer is on (<see cref="Services.Civ.Lan.NetworkTransmitGuard"/>).
+        /// </summary>
+        public bool NetworkTransmit { get; set; }
+
+        /// <summary>
         /// With FullNetwork on, the virtual audio cable the radio's receive sound is played into,
         /// for WSJT-X and other programs. Windows' name for the playback device; empty = off.
         /// </summary>

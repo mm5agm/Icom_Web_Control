@@ -261,7 +261,7 @@ namespace Icom_Web_Control.Pages
                 // have nothing to do with the radio connection.
                 var oldSerialPort = current.SerialPort;
                 var oldBaudRate   = current.BaudRate;
-                var oldNetwork    = (current.ConnectionMode, current.FullNetwork, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
+                var oldNetwork    = (current.ConnectionMode, current.FullNetwork, current.NetworkTransmit, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
 
                 current.RadioModel        = Settings.RadioModel;
                 // HttpPort is bound from a number input; clamp to a sane range.
@@ -279,6 +279,7 @@ namespace Icom_Web_Control.Pages
                 current.BaudRate          = Settings.BaudRate;
                 current.ConnectionMode    = network.Mode;
                 current.FullNetwork       = network.Full;
+                current.NetworkTransmit   = Settings.NetworkTransmit && RadioProfile.ForModel(Settings.RadioModel)?.CivTimeOutTimerItem != null;
                 current.NetworkHost       = network.Host;
                 current.NetworkControlPort = network.Port;
                 // The login is kept in its own file, never in settings.
@@ -406,7 +407,7 @@ namespace Icom_Web_Control.Pages
                        !string.Equals(oldRadioModel, current.RadioModel, StringComparison.Ordinal)
                     || !string.Equals(oldSerialPort, current.SerialPort, StringComparison.OrdinalIgnoreCase)
                     || oldBaudRate != current.BaudRate
-                    || oldNetwork != (current.ConnectionMode, current.FullNetwork, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
+                    || oldNetwork != (current.ConnectionMode, current.FullNetwork, current.NetworkTransmit, current.NetworkHost, current.NetworkControlPort, _networkLogin.Version);
 
                 if (catConnectionChanged)
                 {

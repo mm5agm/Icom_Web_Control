@@ -480,6 +480,7 @@ namespace Icom_Web_Control.Services.Voice
 
         private async Task<DispatchResult> TxOnAsync(CancellationToken ct)
         {
+            if (!_dryRun.Value && _radio.TransmitRefusal is { } refused) return new DispatchResult(false, refused);
             await SetRadioTransmit(true, ct);
             if (!_dryRun.Value)
                 _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.Voice, DateTimeOffset.UtcNow);
@@ -528,6 +529,7 @@ namespace Icom_Web_Control.Services.Voice
         private async Task<DispatchResult> AtuTuneAsync(CancellationToken ct)
         {
             bool tuning = _state.AtuTuning;
+            if (!tuning && !_dryRun.Value && _radio.TransmitRefusal is { } refused) return new DispatchResult(false, refused);
             await SetRadioTuner(tuning ? 1 : 2, ct);
             _logger.LogInformation("[Voice] ATU auto-tune {Action}", tuning ? "stopped" : "started");
             return new DispatchResult(true, tuning ? "Stopping antenna tuner" : "Tuning antenna");

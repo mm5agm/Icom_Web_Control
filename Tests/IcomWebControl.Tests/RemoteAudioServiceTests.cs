@@ -183,7 +183,7 @@ public class RemoteAudioServiceTests
         _settings.Settings.FullNetwork = true;
         _keyed = true;
         var (socket, run) = await Connect();
-        Assert.Contains("doesn't transmit over the network", (await socket.NextControl("error")).GetProperty("message").GetString());
+        Assert.Contains("doesn't send sound to the radio over the network", (await socket.NextControl("error")).GetProperty("message").GetString());
         socket.FromBrowser(AudioWireProtocol.Frame(AudioConstants.MsgPcmTx, 1, Pcm(1000)));
         _input.Give(new float[AudioConstants.FrameSamples]);
         await socket.Next(AudioConstants.MsgPcmRx);

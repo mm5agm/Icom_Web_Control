@@ -67,6 +67,18 @@ public class PcVoiceKeyerServiceTests : IDisposable
         Assert.Single(_store.List());
     }
 
+    // The sound would go nowhere, so the radio isn't keyed either.
+    [Fact]
+    public async Task NothingIsKeyedWithFullNetworkOperation()
+    {
+        var id = await RecordOne();
+        _settings.Settings.FullNetwork = true;
+        var (ok, _, error) = await _keyer.PlayAsync(id, default);
+        Assert.False(ok);
+        Assert.Equal(PcVoiceKeyerService.NoNetworkSound, error);
+        Assert.Empty(_radio.Transmits);
+    }
+
     [Fact]
     public async Task PlayKeysThenPlaysToTheRadioDeviceAndUnkeysWhenTheSoundEnds()
     {

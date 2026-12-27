@@ -307,6 +307,9 @@ namespace Icom_Web_Control.Controllers
                 // commits _radioStateService.IsTransmitting only on the radio's
                 // ACK, so we don't set it optimistically here.
                 await _radio.SetTransmitAsync(request.Transmit, CancellationToken.None);
+                // It was refused after all, when the radio was asked just before keying.
+                if (request.Transmit && !_radioStateService.IsTransmitting && _radio.TransmitRefusal is { } late)
+                    return StatusCode(409, new { error = late });
                 if (!request.Transmit) _txWatchdog?.Unkeyed();
                 else if (_radioStateService.IsTransmitting) _txWatchdog?.Keyed(RadioWebControl.Core.Services.TxSafety.TxKeySource.WebPage, DateTimeOffset.UtcNow);
                 _logger.LogInformation("[API] ToggleTransmit completed: transmitting={Transmit}", request.Transmit);
@@ -1485,6 +1488,8 @@ namespace Icom_Web_Control.Controllers
                     return StatusCode(503, new { error = "Radio not connected" });
                 // Toggle: if a cycle is already running, stop it (→ ON); else start one.
                 bool tuning = _radioStateService.AtuTuning;
+                if (!tuning && _radio.TransmitRefusal is { } refused)
+                    return StatusCode(409, new { error = refused });
                 await _radio.SetTunerAsync(tuning ? 1 : 2, CancellationToken.None);
                 _logger.LogInformation("ATU auto-tune {Action} (CI-V 1C 01 {Sub:X2})",
                     tuning ? "stopped" : "started", tuning ? 1 : 2);
@@ -1778,6 +1783,8 @@ namespace Icom_Web_Control.Controllers
             {
                 if (!_radio.IsConnected)
                     return StatusCode(503, new { error = "Radio not connected" });
+                if (request.On && _radio.VoxRefusal is { } refused)
+                    return StatusCode(409, new { error = refused });
                 await _radio.SetVoxAsync(request.On, CancellationToken.None);
                 _radioStateService.VoxOn = request.On;
                 return Ok();
@@ -2131,6 +2138,8 @@ namespace Icom_Web_Control.Controllers
             {
                 if (!_radio.IsConnected)
                     return StatusCode(503, new { error = "Radio not connected" });
+                if (_radio.TransmitRefusal is { } refused)
+                    return StatusCode(409, new { error = refused });
                 // The controller filters to the radio's sendable character set
                 // and caps at the 30-char limit, returning what was actually keyed.
                 var sent = await _radio.SendCwMessageAsync(request.Message, CancellationToken.None);

@@ -44,9 +44,9 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
     private Wanted? _wanted;
     private bool _saidUsb;
 
-    private sealed record Wanted(string Mode, string Host, int Port, int Login, bool Audio)
+    private sealed record Wanted(string Mode, string Host, int Port, int Login, bool Audio, bool Transmit)
     {
-        public static readonly Wanted Usb = new(ConnectionModes.Serial, "", 0, 0, false);
+        public static readonly Wanted Usb = new(ConnectionModes.Serial, "", 0, 0, false, false);
     }
 
     public CivLinkSelector(ISettingsService settings, RadioNetworkLoginStore login, ILoggerFactory loggers)
@@ -97,7 +97,7 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
             var host = (s.NetworkHost ?? "").Trim();
             // Auto with nothing filled in is USB, so nothing changes for anyone who only uses USB.
             var want = mode == ConnectionModes.Serial || mode == ConnectionModes.Auto && _login.For(host) is null
-                ? Wanted.Usb : new Wanted(mode, host, s.NetworkControlPort, _login.Version, s.FullNetwork);
+                ? Wanted.Usb : new Wanted(mode, host, s.NetworkControlPort, _login.Version, s.FullNetwork, s.NetworkTransmit);
 
             if (want != _wanted)
             {
@@ -117,7 +117,7 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
                         _missing = "IWC is set to reach the radio over the network, but has no user ID and password for it. Enter them in Settings → Network → Radio Connection, or choose USB there.";
                     else
                     {
-                        _lan = Lan(new LanLink { Host = host, User = login.User, Password = login.Password, ControlPort = want.Port, ReceiveAudio = want.Audio });
+                        _lan = Lan(new LanLink { Host = host, User = login.User, Password = login.Password, ControlPort = want.Port, ReceiveAudio = want.Audio, Transmit = want.Transmit });
                         _lan.UnsolicitedFrame += Forward;
                         _lan.AudioReceived += ForwardAudio;
                         _current = _lan;

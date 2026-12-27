@@ -29,7 +29,7 @@ export function startRemoteAudioPage() {
   let starting = false;
   let enabled = false;
   let transmitDevice = null;
-  let fullNetwork = false;  // IWC doesn't transmit over the network, so no microphone
+  let fullNetwork = false;  // IWC doesn't send sound over the network, so no microphone
   let noMic = false;        // this session is listening only
   let transmitting = false;
   let holding = false;      // this page turned transmit on
@@ -210,7 +210,7 @@ export function startRemoteAudioPage() {
     ui.listen.checked = fullNetwork || load(LISTEN_KEY) === '1';
     $('raDisabled').hidden = enabled;
     $('raRxDevice').textContent = s.receiveDevice || 'Windows default input (choose the radio under CW Reader in Settings)';
-    $('raTxDevice').textContent = s.transmitDevice || (s.fullNetwork ? 'nowhere: IWC does not transmit over the network yet' : 'no USB sound device found for the radio (choose it on the Voice Keyer page)');
+    $('raTxDevice').textContent = s.transmitDevice || (s.fullNetwork ? 'nowhere: IWC does not send sound to the radio over the network yet' : 'no USB sound device found for the radio (choose it on the Voice Keyer page)');
     return s;
   }
 

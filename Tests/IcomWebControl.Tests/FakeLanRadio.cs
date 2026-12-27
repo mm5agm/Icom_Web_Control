@@ -41,6 +41,22 @@ internal sealed class FakeLanRadio : IDisposable
     /// </summary>
     public void LeaveStreamOpen() { _civSeq = 2547; _leftover = true; }
     private volatile bool _leftover;
+    /// <summary>The CI-V Time-Out Timer's value (0 off, 1 is 3 minutes), or -1 to refuse to say.</summary>
+    public volatile int Timer = 1;
+    /// <summary>VOX, or -1 to refuse to say.</summary>
+    public volatile int Vox;
+    /// <summary>Hears commands that key it, but the answer is lost.</summary>
+    public volatile bool LosesKeyingAnswers;
+    /// <summary>What the radio is doing: keyed by 1C 00 01, let go by 1C 00 00.</summary>
+    public volatile bool Keyed;
+    /// <summary>Runs before the timer is answered.</summary>
+    public Action? OnTimerAsked;
+    /// <summary>CI-V packets by number, as first received, and those sent again.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentQueue<(ushort Seq, byte[] Civ)> Numbered = new();
+    /// <summary>What came back when a packet was asked for again: its length.</summary>
+    public readonly System.Collections.Concurrent.ConcurrentQueue<(ushort Seq, int Length)> SentAgain = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<ushort, bool> _askedAgain = new();
+    public void AskAgainFor(ushort seq) { _askedAgain[seq] = true; Send(_civ, _civClient!, Packet(16, 0x2222, 0x01, seq)); }
     public List<byte[]> CivReceived { get { lock (_lock) return _received.ToList(); } }
 
     public FakeLanRadio()
@@ -67,8 +83,8 @@ internal sealed class FakeLanRadio : IDisposable
         _ = Task.Run(SendSound);
     }
 
-    public LanLink Link(string password = Password, bool audio = false) =>
-        new() { Host = "127.0.0.1", User = User, Password = password, ControlPort = Port, ReceiveAudio = audio };
+    public LanLink Link(string password = Password, bool audio = false, bool transmit = false) =>
+        new() { Host = "127.0.0.1", User = User, Password = password, ControlPort = Port, ReceiveAudio = audio, Transmit = transmit };
 
     /// <summary>A steady level of 1000, in the real one's long and short packets, once the stream is open.</summary>
     private async Task SendSound()
@@ -94,6 +110,12 @@ internal sealed class FakeLanRadio : IDisposable
             catch (Exception) { return; }
             if (Gone) continue;
             var r = got.Buffer;
+            if (udp == _civ && BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(4)) == 0
+                && _askedAgain.TryRemove(BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(6)), out _))
+            {
+                SentAgain.Enqueue((BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(6)), r.Length));
+                continue;
+            }
             switch (BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(4)))
             {
                 case 0x05 when udp == _civ: _leftover = false; _civSeq = 1; break;
@@ -173,10 +195,34 @@ internal sealed class FakeLanRadio : IDisposable
         if (_leftover) return;
         var frame = r[0x15..];
         lock (_lock) _received.Add(frame);
+        Numbered.Enqueue((BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(6)), frame));
+        if (frame[4] == 0x1C && frame[5] == 0 && frame.Length == 8) Keyed = frame[6] == 1;
         SendCiv(frame);
         if (Mute) return;
         if (frame[4] == 0x03) SendCiv([0xFE, 0xFE, 0xE0, Address, 0x03, 0x00, 0x00, 0x10, 0x14, 0x00, 0xFD]);
-        else SendCiv([0xFE, 0xFE, 0xE0, Address, 0xFB, 0xFD]);
+        else if (frame[4] == 0x19) SendCiv([0xFE, 0xFE, 0xE0, Address, 0x19, 0x00, Address, 0xFD]);
+        else if (frame.Length == 7 && frame[4] == 0x1C) SendCiv([0xFE, 0xFE, 0xE0, Address, 0x1C, frame[5], (byte)(frame[5] == 0 && Keyed ? 1 : 0), 0xFD]);
+        else if (frame.Length == 9 && frame.AsSpan(4, 4).SequenceEqual<byte>([0x1A, 0x05, 0x00, 0x32]))
+        {
+            OnTimerAsked?.Invoke();
+            if (Timer < 0) SendCiv([0xFE, 0xFE, 0xE0, Address, 0xFA, 0xFD]);
+            else SendCiv([0xFE, 0xFE, 0xE0, Address, 0x1A, 0x05, frame[6], frame[7], (byte)Timer, 0xFD]);
+        }
+        else if (frame.Length == 7 && frame[4] == 0x16 && frame[5] == 0x46)
+        {
+            if (Vox < 0) SendCiv([0xFE, 0xFE, 0xE0, Address, 0xFA, 0xFD]);
+            else SendCiv([0xFE, 0xFE, 0xE0, Address, 0x16, 0x46, (byte)Vox, 0xFD]);
+        }
+        // The other things the poll loop reads: "can't", so that it doesn't wait for each.
+        else if (frame.Length <= 9 && frame[4] is 0x04 or 0x0F or 0x11 or 0x14 or 0x15 or 0x16 or 0x1A or 0x21 or 0x25 or 0x26 or 0x27 && !(frame[4] == 0x16 && frame[5] == 0x46))
+            SendCiv([0xFE, 0xFE, 0xE0, Address, 0xFA, 0xFD]);
+        else
+        {
+            if (frame[4] == 0x16 && frame[5] == 0x46) Vox = frame[6];
+            if (frame.Length == 10 && frame.AsSpan(4, 4).SequenceEqual<byte>([0x1A, 0x05, 0x00, 0x32])) Timer = frame[8];
+            if (LosesKeyingAnswers && Keyed && frame[4] == 0x1C) return;
+            SendCiv([0xFE, 0xFE, 0xE0, Address, 0xFB, 0xFD]);
+        }
     }
 
     public void SendCiv(byte[] civ)

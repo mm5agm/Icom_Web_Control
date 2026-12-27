@@ -76,16 +76,40 @@ internal abstract class IcomUdpLink : IDisposable
     protected void SendControl(ushort type, ushort seq = 0) => SendRaw(NewPacket(Header, type, seq));
 
     /// <summary>Numbered, and kept so the radio can ask for it again.</summary>
-    protected void SendTracked(byte[] p)
+    /// <param name="keys">It makes the radio transmit, so a late copy must never be sent: see <see cref="ForgetKeying"/>.</param>
+    protected void SendTracked(byte[] p, bool keys = false)
     {
         lock (_lock)
         {
+            if (keys) _keying.Add((_sendSeq, Environment.TickCount64));
             BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(6), _sendSeq);
             _sent[_sendSeq] = p;
             _sent.Remove((ushort)(_sendSeq - 500));
             _sendSeq++;
             _lastSentAt = Environment.TickCount64;
             SendRaw(p);
+        }
+    }
+
+    /// <summary>How long the radio may ask again for a lost packet that keys it. After that the operator has moved on.</summary>
+    internal const int KeyingResendMs = 400;
+    private readonly List<(ushort Seq, long At)> _keying = new();
+
+    /// <summary>
+    /// Drops the kept copies of packets that key the radio: all of them when it is let go,
+    /// else the ones too old to send. Asked for one of those, IWC answers with an empty packet.
+    /// </summary>
+    protected void ForgetKeying(bool all)
+    {
+        lock (_lock)
+        {
+            long now = Environment.TickCount64;
+            _keying.RemoveAll(k =>
+            {
+                if (!all && now - k.At <= KeyingResendMs) return false;
+                _sent.Remove(k.Seq);
+                return true;
+            });
         }
     }
 
@@ -179,6 +203,7 @@ internal abstract class IcomUdpLink : IDisposable
         var wanted = new List<ushort>();
         if (r.Length == Header) wanted.Add(seq);
         else for (int i = Header; i + 1 < r.Length; i += 2) wanted.Add(BinaryPrimitives.ReadUInt16LittleEndian(r.AsSpan(i)));
+        ForgetKeying(all: false);
         foreach (var s in wanted.Distinct())
         {
             byte[]? p; lock (_lock) _sent.TryGetValue(s, out p);
@@ -427,7 +452,8 @@ internal sealed class IcomCivLink : IcomUdpLink
         BinaryPrimitives.WriteUInt16LittleEndian(p.AsSpan(0x11), (ushort)civ.Length);
         BinaryPrimitives.WriteUInt16BigEndian(p.AsSpan(0x13), _civSeq++);
         civ.CopyTo(p, 0x15);
-        SendTracked(p);
+        if (NetworkTransmitGuard.IsRelease(civ)) ForgetKeying(all: true);
+        SendTracked(p, keys: RadioProfile.IsTransmitFrame(civ));
     }
 
     protected override void OnPacket(byte[] r) { if (r.Length > 0x15) Data?.Invoke(r[0x15..]); }

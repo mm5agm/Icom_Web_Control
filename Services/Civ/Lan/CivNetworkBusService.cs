@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -20,6 +22,9 @@ public sealed class LanLink
 
     /// <summary>Full network operation: ask for the radio's receive audio as well.</summary>
     public bool ReceiveAudio { get; init; }
+
+    /// <summary>The operator has switched on transmitting over the network. Off, nothing that keys the radio is sent.</summary>
+    public bool Transmit { get; init; }
 }
 
 /// <summary>
@@ -27,10 +32,11 @@ public sealed class LanLink
 /// <see cref="CivBusService"/>, which looks after USB, over two UDP streams.
 /// One stream signs in and keeps the session alive, the other carries CI-V.
 ///
-/// <para><b>Receive only for now.</b> Any frame that would transmit is refused here,
-/// because what the radio does if the network drops while it is transmitting isn't
-/// known yet. The radio's receive audio comes on a third stream when Settings asks for
-/// full network operation; no audio is ever sent to the radio.</para>
+/// <para>A frame that would transmit is refused here unless <see cref="LanLink.Transmit"/>
+/// is on, and VOX is refused always. <see cref="NetworkTransmitGuard"/>, above this, checks
+/// the radio's own time-out timer first. A radio this link has keyed is let go before the
+/// session is closed. The radio's receive audio comes on a third stream when Settings asks
+/// for full network operation; no audio is ever sent to the radio.</para>
 /// </summary>
 public sealed class CivNetworkBusService : ICivClient, IDisposable
 {
@@ -182,7 +188,53 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         if (session.Audio is { } audio)
             _logger.LogInformation("[CivLan] Sound packets asked for again: {Asked}, recovered: {Recovered}, lost: {Lost}; silence put in for lost ones: {Ms} ms",
                 audio.ResendsAsked, audio.Recovered, audio.Lost, audio.SilenceSamples / 48);
-        await Task.Run(session.Dispose);
+        await Task.Run(() => { LetGo(session); session.Dispose(); });
+    }
+
+    // What this link has keyed and not yet seen let go, as the frames that let go.
+    private readonly Dictionary<(byte, byte), (byte[] Frame, long At)> _toLetGo = new();
+    /// <summary>A tuning cycle or a piece of CW text has ended by itself by now.</summary>
+    private const int EndsByItselfMs = 30_000;
+
+    /// <summary>
+    /// Notes a frame that keys the radio, or one that lets it go. The radio doesn't stop
+    /// transmitting because a session ends (seen on an IC-7300MK2), so closing has to do it.
+    /// </summary>
+    private void NoteKeying(byte[] frame, bool answered)
+    {
+        if (frame.Length < 7) return;
+        lock (_toLetGo)
+        {
+            if (RadioProfile.IsTransmitFrame(frame))
+            {
+                byte[] body = frame[4] == CivProtocol.CmdCwSend ? [CivProtocol.CmdCwSend, CivProtocol.CwStop]
+                    : frame[5] == CivProtocol.SubTuner ? [CivProtocol.CmdTransmit, CivProtocol.SubTuner, 0x01]
+                    : [CivProtocol.CmdTransmit, CivProtocol.SubTxStatus, 0x00];
+                _toLetGo[(body[0], body[0] == CivProtocol.CmdCwSend ? (byte)0 : body[1])] =
+                    (CivProtocol.BuildFrame(frame[2], CivProtocol.ControllerAddress, body), Environment.TickCount64);
+            }
+            else if (answered && NetworkTransmitGuard.IsRelease(frame))
+                _toLetGo.Remove((frame[4], frame[4] == CivProtocol.CmdCwSend ? (byte)0 : frame[5]));
+        }
+    }
+
+    private void LetGo(Session session)
+    {
+        byte[][] frames;
+        lock (_toLetGo)
+        {
+            frames = [.. _toLetGo.Where(k => k.Key == (CivProtocol.CmdTransmit, CivProtocol.SubTxStatus)
+                                             || Environment.TickCount64 - k.Value.At < EndsByItselfMs).Select(k => k.Value.Frame)];
+            _toLetGo.Clear();
+        }
+        if (frames.Length == 0) return;
+        _logger.LogInformation("[CivLan] Letting the radio go back to receive before closing the network link");
+        // Three times, because nothing waits for the answer. The link resends lost ones meanwhile.
+        for (int i = 0; i < 3; i++)
+        {
+            foreach (var frame in frames) session.Civ.Send(frame);
+            Thread.Sleep(60);
+        }
     }
 
     private void OnFrame(CivFrame frame)
@@ -201,6 +253,8 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
     public async Task<CivFrame?> TransactAsync(byte[] frame, byte expectedCmd, int timeoutMs = 500, CancellationToken cancellationToken = default)
     {
         if (!IsOpen || TransmitRefused(frame)) return null;
+        bool keys = RadioProfile.IsTransmitFrame(frame);
+        long asked = Environment.TickCount64;
         try
         {
             if (!await _gate.EnterAsync(mayBeSkipped: true, cancellationToken)) return null;
@@ -210,11 +264,19 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         {
             var session = Volatile.Read(ref _session);
             if (session is null) return null;
+            // Held up behind a radio that wasn't answering: too late to key it now.
+            if (keys && Environment.TickCount64 - asked > StaleKeyMs)
+            {
+                _logger.LogWarning("[CivLan] Not keyed: the command waited {Ms} ms for the link", Environment.TickCount64 - asked);
+                return null;
+            }
+            if (keys) NoteKeying(frame, false);
             var pending = new Pending(expectedCmd);
             _pending = pending;
             session.Civ.Send(frame);
             var reply = await pending.Reply.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs), cancellationToken);
             if (reply != null) _gate.Answered();
+            if (reply?.Cmd == CivProtocol.AckOk) NoteKeying(frame, true);
             return reply;
         }
         catch (TimeoutException)
@@ -242,13 +304,16 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         finally { _gate.Release(); }
     }
 
-    /// <summary>What anyone who tries to transmit is told, until IWC can do it over the network.</summary>
-    public const string NoTransmit = "IWC doesn't transmit over the network yet. To transmit, connect the radio's USB lead, then in Settings → Network → Radio Connection switch Full network operation off and choose USB only.";
+    /// <summary>A command that keys the radio isn't sent if it had to wait longer than this for its turn.</summary>
+    internal const int StaleKeyMs = 1000;
 
     private bool TransmitRefused(byte[] frame)
     {
         if (!RadioProfile.IsTransmitFrame(frame)) return false;
-        _logger.LogWarning("[CivLan] Transmit refused: IWC doesn't transmit over the network yet: {Frame}", Convert.ToHexString(frame));
+        bool vox = frame.Length > 5 && frame[4] == 0x16 && frame[5] == CivProtocol.SubVox;
+        if (_link.Transmit && !vox) return false;
+        _logger.LogWarning("[CivLan] Transmit refused: {Why}: {Frame}",
+            vox ? "VOX isn't used over the network" : "transmitting over the network is switched off", Convert.ToHexString(frame));
         return true;
     }
 
@@ -257,7 +322,9 @@ public sealed class CivNetworkBusService : ICivClient, IDisposable
         // The semaphores are left alone: a caller may still be waiting on one when the
         // settings change, and they hold nothing that needs releasing.
         _disposed = true;
-        Interlocked.Exchange(ref _session, null)?.Dispose();
+        if (Interlocked.Exchange(ref _session, null) is not { } session) return;
+        LetGo(session);
+        session.Dispose();
     }
 
     private sealed class Pending(byte expectedCmd)

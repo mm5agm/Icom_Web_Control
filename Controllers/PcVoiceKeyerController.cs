@@ -37,6 +37,7 @@ namespace Icom_Web_Control.Controllers
         {
             var (vfo, mode, refusal) = _keyer.Check();
             var output = _keyer.Audio.Unavailable is null ? await _keyer.OutputDeviceAsync() : null;
+            refusal ??= await _keyer.NetworkSoundRefusalAsync();
             if (refusal is null && output is null) refusal = "Choose the radio's USB sound device under Sound devices.";
             return Ok(new
             {
