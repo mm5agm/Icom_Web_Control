@@ -2049,6 +2049,24 @@ test('Saving during a settings search shows every section again', async () => {
     }
 });
 
+// Nothing is saved.
+test('Settings: Show and Hide beside every password box', async () => {
+    const page = await open('/Settings#network-host');
+    try {
+        for (const id of ['NetworkPasswordInput', 'webAccessPassword', 'webAccessPassword2', 'DxClusterPasswordInput']) {
+            const state = () => page.eval(`(i => i.type + ' ' + i.value + ' ' + document.getElementById('${id}Show').textContent)(document.getElementById('${id}'))`);
+            await page.eval(`document.getElementById('${id}').value = 'typed-here'`);
+            expect(await state() === 'password typed-here Show', `${id} did not start hidden`);
+            await page.eval(`document.getElementById('${id}Show').click()`);
+            expect(await state() === 'text typed-here Hide', `${id} was not shown`);
+            await page.eval(`document.getElementById('${id}Show').click()`);
+            expect(await state() === 'password typed-here Show', `${id} was not hidden again`);
+        }
+    } finally {
+        await page.close();
+    }
+});
+
 // The radio's network details. Nothing is saved.
 test('Settings: the network details are on the Network tab, and full network operation offers the sound for WSJT-X', async () => {
     const page = await open('/Settings#network-host', { before: `__rwcTest.getOverrides['/api/audio/programs'] = { device: 'CABLE Input (VB-Audio Virtual C', playing: true, problem: null, gaps: 0 };` });
