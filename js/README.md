@@ -86,6 +86,12 @@ two repositories.
   `<html data-app="ywc|iwc">`, which both apps' layouts set; it picks the
   window names, the localStorage prefix and the server-rendered voice nudge
   values reconciled on load. Tested in `tests/js/tuning-step.test.mjs`.
+- `ui/other-radios.js` — a classic script: the red RECEIVE ONLY warning while
+  another copy of either app on this PC has a radio connected, asked from
+  `/api/other-radios`. Also shows why, when the server refuses to transmit with
+  a 409 carrying `X-Tx-Refused`. The rule itself is
+  `Services/TxSafety/ConnectedRadios.cs`. Tested in
+  `tests/js/other-radios.test.mjs`.
 - `ui/voice-control.js` — a classic script: the VFO mic buttons (press to
   talk to /api/voice), their nudge-step dropdowns and the right-click command
   list. Binds by scanning, so Experimental panels mounted later and the Radio
@@ -111,7 +117,8 @@ two repositories.
   passes its names: `initMemoriesPanel({ appShort, appName })`. A 409 from
   a load or save shows the server's reason (for example port busy).
 - `ui/bank-picker.js` — `pickBank({ bank })`: the tick-list that makes or
-  changes a memory bank (`POST /api/memorybank/pick`), for the Memory Panel in
+  changes a memory bank (`POST /api/memorybank/pick`), renames it, puts it in
+  frequency order or deletes it, for the Memory Panel in
   both UIs and the radio panel's MEMORIES window. Tested in
   `tests/js/bank-picker.test.mjs`.
 - `ui/memory-dialogs.js` — the prompt, choice, yes/no and menu dialogs those
