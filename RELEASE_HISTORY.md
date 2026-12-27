@@ -10,6 +10,16 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre23 (2026-12-27)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre22 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **No radio can transmit while more than one is connected.** This is a safety change for anyone who runs Icom Web Control and Yaesu Web Control on the same PC. Both can listen, but neither can transmit until the other is disconnected or its program is closed. Before, both could transmit, and power from one radio can destroy the receiver of another through their aerials. It covers TX, TUNE, switching VOX on, CW, the CW paddle, voice messages, and WSJT-X or a logger working through IWC. If one radio is already transmitting when the second connects, it is put back to receive. With one radio connected, nothing changes.
+- **A red box on every page** says **RECEIVE ONLY** and names the other radio.
+- **Update both programs.** An older version of either one isn't seen, so nothing is refused.
+- **What it can't stop:** the radio's own microphone, key, foot switch or TUNE button, VOX that is already on, a program with its own connection to the radio, or a radio on another PC or in Docker. It doesn't make a shared aerial safe either. Please read [Use more than one radio](https://mm5agm.co.uk/Icom_Web_Control/how-to/more-than-one-radio.html) in the manual.
+- **Not tried on real radios yet**, so don't rely on it to protect your radio. It was tried with both programs side by side on simulated radios, and by automatic tests.
+
 ### v1.7.2-pre22 (2026-12-27)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre21 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
