@@ -36,7 +36,7 @@ Leave the three port numbers as they are: 50001, 50002 and 50003.
 1. On the computer that runs IWC, open **Settings**, **Network** tab, **Radio Connection**.
 2. Leave **Connect to the radio by** on **Network if available, otherwise USB**, or choose **Network only**.
 3. Press **Find it on my network**. If your radio is found, its address is filled in. If not, type the address the radio shows in **SET → Network → IP Address**.
-4. Type the **Network user ID** and **Network password** you gave the radio.
+4. Type the **Network user ID** and **Network password** you gave the radio. Press **Show** beside the password to see what you type (*new in the next pre-release*).
 5. Press **Test network connection**. IWC signs in, reads the frequency and signs out. It transmits nothing.
 6. Press **Save Settings**. There is no need to restart IWC.
 
