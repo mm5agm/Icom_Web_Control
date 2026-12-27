@@ -12,6 +12,7 @@ namespace Icom_Web_Control.Services
         {
             // A container has no browser to open.
             if (HostRuntime.IsContainer) return;
+            if (NewRadioPage.BrowserIsWaiting) return;
 
             lock (_lock)
             {

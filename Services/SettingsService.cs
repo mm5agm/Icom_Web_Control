@@ -28,7 +28,8 @@ namespace Icom_Web_Control.Services
             _settingsFilePath = Path.Combine(appData, "appsettings.user.json");
             // Read before the YWC migration below writes the file: settings
             // brought over from YWC still need the Icom's own port choosing.
-            IsFirstRun = !File.Exists(_settingsFilePath);
+            // Settings copied from another radio don't count: this one isn't chosen yet.
+            IsFirstRun = RadioWebControl.Core.Services.Profiles.ProfileCopy.IsFirstRun(_settingsFilePath);
             LaunchPage.FirstRun = IsFirstRun;
             MigrateSettingsFromYwcIfNeeded();
             _logger.LogInformation("SettingsService initialized. File path: {Path}", _settingsFilePath);

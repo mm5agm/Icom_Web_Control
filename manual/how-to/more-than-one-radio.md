@@ -1,6 +1,6 @@
 # Use more than one radio
 
-*Changed in v1.7.2-pre24.*
+*Changed in v1.7.2-pre25.*
 
 You can set up Icom Web Control for as many radios as you have, but **only one copy of Icom Web Control or Yaesu Web Control can run at a time**. With two running, two transmitters could be on at once, and that can destroy a radio.
 
@@ -13,27 +13,59 @@ Each radio can have a **profile**: its own settings, memories, logs and recordin
     - Separate aerials close together can also pass enough power to do damage.
     - If you are not sure, disconnect the aerial from the radio you are not using.
 
-## Give a radio its own profile
+## Add a radio
 
-Leave your first radio as it is: with no name, everything stays where it has always been. For each other radio, make a shortcut:
+Leave your first radio as it is: with no name, everything stays where it has always been. On Windows, for each other radio:
 
-1. Copy the Icom Web Control shortcut on your desktop, and rename the copy, for example *Icom Web Control IC-7100*.
-2. Right-click the copy and choose **Properties**.
-3. At the end of **Target**, after the closing quote, add a space and `--rig-name=` with a name for the radio:
+1. Open **Settings**, on the PC that runs IWC, and find **Radios on this PC** on the **Overview** tab.
+2. Type a name for the radio, for example *IC-7100*, and click **Add radio**. A shortcut called *Icom Web Control (IC-7100)* appears on the desktop.
+3. Double-click the shortcut. IWC asks whether to close the copy that is running: see [Change to another radio](#change-to-another-radio).
+4. The first time, a page asks what to copy from a radio you have already set up. Tick what you want and click **Copy and continue**, or click **Start with nothing**.
+5. The setup wizard then asks for the radio and its port.
 
-    ```
-    "C:\Program Files\MM5AGM\Icom Web Control\Icom_Web_Control.exe" --rig-name=IC-7100
-    ```
+The name can have up to 40 letters, digits, spaces, hyphens, underscores and full stops. It is shown in the browser tab, in the icon by the clock and in the name of a backup file. **Restart** in Settings comes back to the same profile.
 
-4. Click **OK**, then start IWC with the new shortcut. The new profile starts with nothing set, so choose the radio and its COM port as you did the first time.
+**Radios on this PC** also lists the radios you have set up, and makes a shortcut again if you have lost one. A new radio joins the list once it has been set up.
 
-The name can have up to 40 letters, digits, spaces, hyphens, underscores and full stops. Put quotes round a name with a space in it: `--rig-name="IC-7300 shack"`. `-r IC-7100` works too. You can add a page name as well, for example `--rig-name=IC-7100 rtty-contest`.
+### What can be copied
 
-The name is shown in the browser tab, in the icon by the clock and in the name of a backup file. **Restart** in Settings comes back to the same profile.
+Copying doesn't change the other radio's settings. These are ticked to start with:
+
+- Callsign, locator and band plan
+- DX spots and Reverse Beacon Network
+- Loggers and other programs
+- Colours, layout and screen choices, CW messages and button labels
+- Voice control and accessibility
+- Rotator
+
+These are not, so tick them only if they suit the new radio:
+
+- **Memories and memory banks**: some channels may not suit it.
+
+These are never copied:
+
+- anything that belongs to one radio: its model, port and network address, sound devices, spectrum and meter settings, and its CW and RTTY setup;
+- passwords, access from other computers and voice keyer messages;
+- a high SWR stop that you have switched off. It is on for a new radio, at the SWR you chose for the other one.
+
+!!! tip "If you start WSJT-X from IWC"
+    Its command line is copied with **Loggers and other programs**. If it has a `--rig-name` in it, that is still the other radio's: change it in Settings.
+
+If you close the page without choosing, IWC closes and nothing is saved. The page asks again next time.
+
+### Without the shortcut button
+
+On macOS and Linux, or to make your own shortcut, start IWC with `--rig-name=` and a name:
+
+```
+"C:\Program Files\MM5AGM\Icom Web Control\Icom_Web_Control.exe" --rig-name=IC-7100
+```
+
+Put quotes round a name with a space in it: `--rig-name="IC-7300 shack"`. `-r IC-7100` works too. You can add a page name as well, for example `--rig-name=IC-7100 rtty-contest`.
+
+### Where the files are
 
 A profile's files are in a folder of their own beside the usual one: `%APPDATA%\MM5AGM\Icom Web Control - IC-7100`. Deleting a shortcut doesn't delete them.
-
-On macOS and Linux, add `--rig-name=IC-7100` to the command that starts IWC.
 
 ## Change to another radio
 
@@ -61,4 +93,4 @@ There is a second safeguard. If two copies ever do have a radio connected at the
 Some radios have a setting of their own that blocks transmitting. The manuals describe **TX Inhibit** on the IC-7300, IC-7300 MkII and IC-7610, **PTT Lock** on the IC-705, and **TX INHIBIT** on the FT-710 and FTX-1. See your radio's manual for where it is. IWC doesn't set it for you, and I haven't tried any of them.
 
 !!! note "What has been tried"
-    Changing between copies on Windows, with simulated radios. Not yet with real radios, and not on macOS or Linux.
+    Changing between copies, and copying settings to a new radio, on Windows with simulated radios. Not yet with real radios, and not on macOS or Linux.
