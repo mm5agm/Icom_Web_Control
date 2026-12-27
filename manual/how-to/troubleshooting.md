@@ -56,6 +56,10 @@ A **Feature request** template is also available for ideas / improvements rather
 
 ## Common problems
 
+**"Not transmitting: another radio is connected"**
+
+- No radio can transmit while both Yaesu Web Control and Icom Web Control have one connected. Disconnect the other one. See [Use more than one radio](more-than-one-radio.md).
+
 **Start-up panel stays on "Initializing radio, please wait…"**
 
 The radio is not answering on CI-V. IWC keeps retrying, so it clears itself the moment the link comes up.
