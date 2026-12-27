@@ -1963,6 +1963,11 @@ test('flexui: toolbar is a strip above the dock, and VFO Actions is a panel', as
         expect(t.dockBeforeConnect && t.headerEmpty, `dock controls not moved in front of Connect: ${JSON.stringify(t)}`);
         expect(!t.notInActions.length, `not in VFO Actions: ${t.notInActions.join(', ')}`);
         expect(t.vfoBHidden, 'the VFO-B show/hide key is still showing (the tab does that here)');
+        const banner = () => page.eval(`document.getElementById('emptyChannelBanner').getBoundingClientRect().height`);
+        await page.state('EmptyMemoryChannel', true);
+        expect(await banner() > 10, 'the empty memory channel warning does not show here');
+        await page.state('EmptyMemoryChannel', false);
+        expect(await banner() === 0, 'the empty memory channel warning stays up');
         expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
     } finally { await page.close(); }
 });
