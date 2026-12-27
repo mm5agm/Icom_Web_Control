@@ -49,7 +49,7 @@ To talk as well:
 2. Set **Radio volume** for comfortable listening.
 3. With TX off, speak and watch **Microphone level**. Set **Microphone gain** so your loudest words stay out of the red.
 4. Press **TX** to transmit, and press it again to stop. The label beside it shows which VFO will transmit.
-5. **Set the ALC the first time, into a dummy load.** Watch the **ALC** meter while you talk normally, and turn **Microphone gain** down until your loudest words stay inside the ALC zone on the radio's own meter. Too much sounds distorted and can splatter. On the IC-7300MK2 it was tested with, 40% was right with Windows' volume for the radio at 50% and the radio's **USB MOD Level** at 50%.
+5. **Set the ALC the first time, into a dummy load.** Watch the **ALC** meter while you talk normally, and turn **Microphone gain** down until your loudest words stay inside the ALC zone on the radio's own meter. Too much sounds distorted and can splatter. The right gain depends mostly on the microphone. On an IC-7300MK2, 40% was right in one test over USB, and a webcam microphone needed 335% over the network. **If you change to a microphone closer to your mouth, turn the gain down first** and set it again.
 6. Press **Stop audio** when you have finished.
 
 - **Your voice reaches the radio only while IWC is holding transmit.** If you key the radio with its own microphone, or WSJT-X keys it, your browser's microphone is not sent.
@@ -77,7 +77,7 @@ Opus is used if your browser has it. The choice takes effect the next time you p
 | *The browser refused the microphone* | To listen, tick **Listen only**. To talk, allow the microphone for this page in the browser's site settings, then press **Start audio** again. |
 | It connects, but **Radio level** doesn't move | Choose the other USB entry in **Audio input device**. The radio appears twice in Windows, and one of them is silent. |
 | *Windows has the volume of … at …%*, or *has … muted* | Your voice goes to the radio through a Windows sound device, and its volume is at or under 10%, or muted. Turn it up in Windows under **Settings**, **System**, **Sound**. FT8 programs use the same volume, so note the old setting first. IWC only reads it and never changes it. *New in v1.7.2-pre2.* |
-| TX works but there is no power on SSB | Check **DATA OFF MOD**, and the radio's volume in Windows' Sound settings, then look at **Microphone level** while you speak. |
+| TX works but there is no power on SSB | Look at **Microphone level** while you speak. If the bar hardly moves, turn **Microphone gain** up, past 100% if need be: a webcam's microphone is quiet. Then check **DATA OFF MOD**, and over USB the radio's volume in Windows' Sound settings. |
 | *Remote Audio is already open in another window or browser* | Press **Stop audio** there first. |
 | ALC is at full scale, or you are told you sound distorted | Turn **Microphone gain** down. If it is still too high at 20%, turn down the radio's volume in Windows' Sound settings, then check the ALC in your FT8 program, which uses the same volume. |
 | The sound breaks up | Choose **Opus**. Use a network cable in place of Wi-Fi if you can. |

@@ -124,8 +124,8 @@ So IWC won't transmit over the network unless that timer is on. It asks the radi
 
 With **Full network operation** and **Transmit over the network** both on, IWC can also send sound to an IC-7300 MkII: your voice from [Remote Audio](remote-audio.md), IWC's recorded messages, and WSJT-X's tones. It sends sound only while IWC or WSJT-X is holding the radio in transmit.
 
-!!! warning "Not tried on a real radio yet"
-    This has only been tested with a simulated radio. Try it into a dummy load first, at low power, and please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions).
+!!! warning "Not tried on the air yet"
+    On an IC-7300 MkII into a dummy load, the **TX** button, a typed CW line, a recorded message and speech from Remote Audio all worked over the network. **WSJT-X's transmit sound has only been tested with a simulated radio.** Try it into a dummy load first, at low power, and please [say how it goes](https://github.com/mm5agm/Icom_Web_Control/discussions).
 
 **First, tell the radio to take its transmit sound from the network.** Press **MOD IN** on the Radio panel:
 

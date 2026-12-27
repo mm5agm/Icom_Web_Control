@@ -119,7 +119,10 @@ export function startIcomWindows(windows, ctx) {
         keys(body, [['−', () => setSpeed(-1)], ['+', () => setSpeed(1)]]);
         const pitch = row(body, 'PITCH');
         keys(body, [['−', () => setPitch(-10)], ['+', () => setPitch(10)]]);
+        // Break-in decides whether CW Send and M1-M5 go on the air. Setting it
+        // sends nothing.
         const bk = row(body, 'BREAK-IN');
+        keys(body, [['OFF', () => setBreakIn('0')], ['SEMI', () => setBreakIn('1')], ['FULL', () => setBreakIn('2')]]);
         // The Dot/Dash Ratio (1:1:2.8 - 1:1:4.5), hidden until the radio
         // reports one: the IC-7100's item is not mapped.
         const ratio = row(body, 'RATIO');
@@ -142,6 +145,11 @@ export function startIcomWindows(windows, ctx) {
             if (!state.CwSpeed || wpm === num(state.CwSpeed)) return;
             state.CwSpeed = wpm;
             ctx.post('/api/cat/cw/speed', { speed: wpm });
+        }
+        // The value above changes when the radio's own answer comes back.
+        async function setBreakIn(mode) {
+            const res = await ctx.post('/api/cat/cw/breakin', { mode });
+            msg.textContent = res?.ok ? '' : 'Break-in was not changed.';
         }
         function setRatio(d) {
             const cur = num(state.CwWeight);

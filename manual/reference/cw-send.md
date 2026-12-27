@@ -2,7 +2,7 @@
 
 The **CW Send** button on the main control panel opens the other half of the CW Reader: a box you type into, and the radio keys what you typed. Read in one panel, answer in the other. It needs nothing beyond the CI-V connection — no key, no keyer interface, no extra audio.
 
-> **Note:** like the CW Keyer panel, this is wired to real CI-V commands and has not been used on air by a CW operator. What is said below about break-in and about the gap between pieces is what the CI-V reference and the memory keyer's behaviour lead me to expect, not something I have measured. Feedback from CW operators is especially welcome.
+> **Note:** like the CW Keyer panel, this has not been used on air by a CW operator. A typed line has been sent twice into a dummy load on an IC-7300 MkII, over the network; both times it was sent to the end and the radio went back to receive promptly. What is said below about break-in and about the gap between pieces is what the CI-V reference and the memory keyer's behaviour lead me to expect. Feedback from CW operators is especially welcome.
 
 ![The CW Send panel: Stop, Clear log and close across the top; the log showing one line tagged sent and a second line part-way through with the character under the key highlighted; the type-here box and Clear button below; the Speed slider at 23 wpm; and the status line reading Sending](../pictures/CW-Send.png)
 
@@ -20,11 +20,13 @@ The keyer takes **A–Z, 0–9, space, and `/ ? . - , : ' ( ) = + " @ ^`**. Anyt
 
 **Break-in decides whether it goes out**, exactly as it does for M1–M5 ([CW Keyer Panel](receive-transmit.md#cw-keyer-panel)). With Break-in **Semi** or **Full** the line is transmitted. With Break-in **Off** the radio plays it to the sidetone and no RF leaves the set — a yellow banner across the top of the panel says so while that is the case, and each line is tagged **sidetone only** rather than **sent**.
 
+Set it with the **Break-in** list in the panel. It is the radio's own setting, the same one as on the CW Keyer panel, and changing it sends nothing. *New in the next pre-release.*
+
 ## Practising without transmitting
 
 That last paragraph is the beginner's whole first evening, so it deserves saying plainly:
 
-**Set Break-in to Off on the CW Keyer panel, turn the radio's MONI level up, and everything you type is keyed to your own ears and nowhere else.** The yellow banner on the panel tells you that is the state you are in, and every line in the log is tagged **sidetone only** rather than **sent**, so there is no way to be transmitting and think you are not.
+**Set Break-in to Off, turn the radio's MONI level up, and everything you type is keyed to your own ears and nowhere else.** The yellow banner on the panel tells you that is the state you are in, and every line in the log is tagged **sidetone only** rather than **sent**, so there is no way to be transmitting and think you are not.
 
 That is worth an hour before you call anybody:
 
@@ -78,7 +80,7 @@ Opening the panel reads the keyer speed and break-in setting from the radio, so 
 
 | Symptom | What to try |
 |---|---|
-| Lines are tagged **sidetone only** and nothing is transmitted | Break-in is **Off**. Set it to **Semi** or **Full** on the CW Keyer panel ([CW Keyer Panel](receive-transmit.md#cw-keyer-panel)). The yellow banner on the panel says the same. If you meant to practise, that is the setting you want ([Practising without transmitting](#practising-without-transmitting)). |
+| Lines are tagged **sidetone only** and nothing is transmitted | Break-in is **Off**. Set **Break-in** to **Semi** or **Full** in the panel. The yellow banner on the panel says the same. If you meant to practise, that is the setting you want ([Practising without transmitting](#practising-without-transmitting)). |
 | I can't hear the sending | With break-in off the radio plays to the sidetone, so turn the radio's **MONI** level up. |
 | The gap between pieces is long, or the next piece starts before the last has finished | The wait between pieces is worked out from the keyer speed, so a slider that disagrees with the radio gets it wrong. The dot/dash **Ratio** counts too: a long ratio makes every dash longer. Close and reopen the panel to re-read speed and ratio from the radio, or nudge the **Speed** or **Ratio** slider and it is written to the radio. |
 | Nothing is sent, and a banner says *"VFO A is in USB, so the radio won't send CW"* (or another mode) | Press **Switch VFO A to CW** on the banner, or change the mode yourself, and press Enter again - the line is still in the box. |
