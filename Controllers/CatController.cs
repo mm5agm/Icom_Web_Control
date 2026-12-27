@@ -1746,7 +1746,7 @@ namespace Icom_Web_Control.Controllers
         }
 
         [HttpPost("disconnect")]
-        public async Task<IActionResult> Disconnect()
+        public async Task<IActionResult> Disconnect([FromServices] Icom_Web_Control.Services.Cw.CwKeyingService cwKeying)
         {
             // Closing the port while the radio is keyed would leave nothing to
             // unkey it, so a transmitting radio keeps its link. As YWC.
@@ -1755,6 +1755,9 @@ namespace Icom_Web_Control.Controllers
             try
             {
                 await _radio.DisconnectAsync();
+                // The paddle's key port can key the radio too, so it goes with it
+                // (OneRadioTransmitService counts it as a radio connected).
+                cwKeying.SetKeyPort(null);
                 AppStatus.InitializationStatus = "disconnected";
                 return Ok(new { success = true });
             }

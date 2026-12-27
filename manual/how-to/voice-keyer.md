@@ -68,6 +68,7 @@ IWC won't transmit a message when:
 
 - the transmit VFO is not in LSB, USB, AM or FM (in split, the transmit VFO is the one that counts);
 - the radio is not connected, or is already transmitting;
+- [another radio is connected](more-than-one-radio.md);
 - no radio sound device is found: IWC never plays a message to the PC's speakers;
 - DATA OFF MOD does not include USB.
 

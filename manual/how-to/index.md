@@ -16,6 +16,7 @@ Each guide does one job, step by step. They assume IWC is installed and talking 
 - [Turn a rotator](rotator.md)
 - [Use the voice keyer](voice-keyer.md)
 - [Key CW with a paddle](cw-paddle.md)
+- [Use more than one radio](more-than-one-radio.md)
 
 ## Remote and access
 

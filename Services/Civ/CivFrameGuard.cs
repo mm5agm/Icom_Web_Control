@@ -24,6 +24,7 @@ namespace Icom_Web_Control.Services.Civ
         private readonly Func<string?> _chosenModel;
         private readonly HashSet<string> _logged = new();
         private readonly Action<byte[]>? _onSend;
+        private readonly Func<string?>? _txRefusal;
 
         /// <param name="chosenModel">
         /// The model chosen in Settings. A frame that transmits is refused when
@@ -32,8 +33,11 @@ namespace Icom_Web_Control.Services.Civ
         /// address has been changed still can't be keyed.
         /// </param>
         /// <param name="onSend">Told of every frame that passes, for the radio change log.</param>
-        public CivFrameGuard(ICivClient inner, Func<string?> model, ILogger logger, Func<string?>? chosenModel = null, Action<byte[]>? onSend = null)
+        /// <param name="txRefusal">Asked before every frame that keys the radio or switches VOX on: why not, or null.</param>
+        public CivFrameGuard(ICivClient inner, Func<string?> model, ILogger logger, Func<string?>? chosenModel = null, Action<byte[]>? onSend = null,
+            Func<string?>? txRefusal = null)
         {
+            _txRefusal = txRefusal;
             _onSend = onSend;
             _inner = inner;
             _model = model;
@@ -85,6 +89,11 @@ namespace Icom_Web_Control.Services.Civ
             {
                 _logger.LogWarning("[CivFrameGuard] Transmit refused: {Model} is under test, and IWC doesn't transmit on it yet: {Frame}",
                     blockedModel, Convert.ToHexString(frame));
+                return false;
+            }
+            if (_txRefusal != null && RadioProfile.IsTransmitFrame(frame) && _txRefusal() is { } refused)
+            {
+                _logger.LogWarning("[CivFrameGuard] Not sent: {Frame}. {Reason}", Convert.ToHexString(frame), refused);
                 return false;
             }
             if (profile == null || profile.Allows(frame)) return true;
