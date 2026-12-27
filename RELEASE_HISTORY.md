@@ -10,6 +10,18 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre24 (2026-12-27)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre23 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **Only one copy of Icom Web Control or Yaesu Web Control runs at a time.** If one is already running and you start another, a red **DANGER** window warns you that two transmitters on at once could destroy a radio, and asks which one you want. **Keep** leaves the running one alone. **Close it and start** makes the running one stop transmitting and close before the new one starts.
+- **This replaces what pre23 allowed,** which was an Icom and a Yaesu both connected and listening. I decided that was too dangerous. If two radios ever are connected together, neither will transmit, as in pre23.
+- **If you have both programs, update both** (Yaesu Web Control v2.5.8-pre35). This version can't close an older one: it asks you to close it yourself.
+- **A profile for each radio.** Start IWC with `--rig-name=` and a name, such as `--rig-name=IC-7100`, and that radio has its own settings, memories, logs and recordings. Put it in a desktop shortcut for each extra radio. Your first radio needs no name and nothing about it changes. A new profile starts with nothing set. The name shows in the browser tab, in the icon by the clock and in the names of backup files. The steps are in the manual: [Use more than one radio](https://mm5agm.co.uk/Icom_Web_Control/how-to/more-than-one-radio.html).
+- **What it can't stop:** power from one radio can still damage another through their aerials, even when no program is using the second one, so disconnect the aerial from a radio you aren't using. IWC can't see a copy on another PC or in Docker, or another program connected straight to a radio.
+
+**Tested** on Windows with simulated radios: changing from Yaesu Web Control to an Icom Web Control profile and back. **Not tested yet:** real radios, changing over while transmitting, an older version already running, macOS and Linux.
+
 ### v1.7.2-pre23 (2026-12-27)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre22 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
