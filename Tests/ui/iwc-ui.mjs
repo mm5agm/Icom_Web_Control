@@ -1416,6 +1416,9 @@ test('/radio: every window key opens its window and its x shuts it', async () =>
         const ids = await page.eval(`[...document.querySelectorAll('.rp-skey[data-group]')].map(b => b.dataset.group)`);
         expect(['cw', 'rtty', 'mem', 'dx', 'meters', 'rx'].every(id => ids.includes(id)), `window keys: ${ids.join(', ')}`);
         expect(await visible(page, '.rp-skey[data-group="audio"] .rp-skey-icon svg'), 'no headphones on the AUDIO key');
+        // The page remembers windows an earlier test left open: shut those first.
+        for (const id of ids) if (await winShown(page, id))
+            await page.eval(`document.querySelector('.rp-win[data-win="${id}"] .rp-win-x').click()`);
         for (const id of ids) {
             await page.eval(`document.querySelector('.rp-skey[data-group="${id}"]').click()`);
             expect(await winShown(page, id), `${id} window did not open`);
