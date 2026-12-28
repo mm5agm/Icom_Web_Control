@@ -1055,6 +1055,45 @@ test('/radio: after MEMO the M.CH keys select the radio channel, and VFO puts th
     } finally { await page.close(); }
 });
 
+test('/radio: a VFO left in memory mode goes back to its channel when it is selected again', async () => {
+    const page = await radioPage();
+    const paths = async () => (await page.writes()).map(w => w.path)
+        .filter(x => /radio-(mode|select|channel)|active-vfo|copy-vfo/.test(x)).map(x => x.replace(/^\/api\/(memory|cat)\//, '').toLowerCase());
+    const expectPaths = async (want, when) => {
+        for (let i = 0; i < 40 && (await paths()).length < want.length; i++) await sleep(50);
+        await sleep(150);
+        const got = await paths();
+        expect(JSON.stringify(got) === JSON.stringify(want), `${when}: wrote ${JSON.stringify(got)}`);
+        await page.clearWrites();
+    };
+    const chipsB = i => page.eval(`document.querySelectorAll('.rp-chips')[${i}].textContent`);
+    try {
+        expect(await page.eval(`!!document.querySelector('.rp-mem-keys [data-group="mem"]') && !document.querySelector('.rp-pop-keys [data-group="mem"]')`),
+            'the MEMORIES key is not in the Memory group');
+        await clickButton(page, '.rp-mem-keys', 'MEMO');
+        await expectPaths(['radio-mode/memory'], 'MEMO');
+        await clickButton(page, '.rp-mem-keys', 'M.CH\u25B8');
+        await expectPaths(['radio-select/1'], 'M.CH');
+        await page.state('FrequencyA', 7_074_000);
+        await clickButton(page, '.rp-keys', 'VFO A / B');
+        await expectPaths(['active-vfo/b'], 'to B');
+        await page.state('ActiveVfo', 1);
+        expect(/MEMO (M|A-)0?1/.test(await chipsB(0)), `VFO A's box shows "${await chipsB(0)}" while B is selected`);
+        await clickButton(page, '.rp-keys', 'VFO A / B');
+        await expectPaths(['active-vfo/a', 'radio-mode/memory', 'radio-select/1'], 'back to A');
+        await page.state('ActiveVfo', 0);
+        // The VFO key ends it: A and B then switch as plain VFOs.
+        await clickButton(page, '.rp-keys', 'VFO A / B');
+        await expectPaths(['active-vfo/b'], 'to B again');
+        await clickButton(page, '.rp-mem-keys', 'VFO');
+        await expectPaths(['radio-mode/vfo'], 'VFO');
+        expect(!/MEMO/.test(await chipsB(0)), `after VFO, VFO A's box shows "${await chipsB(0)}"`);
+        await clickButton(page, '.rp-keys', 'VFO A / B');
+        await expectPaths(['active-vfo/a'], 'to A after VFO');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 // Only a radio with banks has the BANK key: run IWC with IWC_STUB_MODEL=IC-7100.
 test('/radio: M.CH stays in the bank picked under BANK, and ALL BANKS lets it out (IC-7100)', async () => {
     const page = await radioPage([1, 5, 100, 105, 199].map(channel => (
@@ -1170,7 +1209,7 @@ test('/radio: the MEMORIES window has a M▸SCAN panel, and the M▸SCAN key use
     const page = await radioPage();
     try {
         await page.eval(`__rwcTest.getOverrides['/api/memorybank'] = ['Bank A', 'Bank B']`);
-        await page.eval(`document.querySelector('.rp-pop-keys [data-group="mem"]').click()`);
+        await page.eval(`document.querySelector('.rp-mem-keys [data-group="mem"]').click()`);
         await page.waitFor(`${MEM_SCAN_BOX}?.querySelectorAll('.rp-wchoice:not([hidden]) select').length === 4`, { what: 'the four scan settings' });
         const set = (label, value) => page.eval(`(() => { const s = [...${MEM_SCAN_BOX}.querySelectorAll('.rp-wchoice')]
             .find(c => c.firstChild.textContent === ${JSON.stringify(label)}).querySelector('select');
