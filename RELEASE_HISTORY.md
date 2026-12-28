@@ -10,6 +10,21 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre25 (2026-12-28)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre24 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **Stop the radio transmitting while IWC is closed (IC-7300 MkII only).** A new switch in **Settings → Radio**, off unless you turn it on. IWC switches the radio's own TX Inhibit on as it closes, and off again when it next connects. In between, the radio stays in receive whatever asks it to transmit: the microphone, the TRANSMIT and TUNER keys, VOX or another program. **To transmit without IWC, switch the radio off and on:** that clears it. It isn't set if IWC ends unexpectedly, and it doesn't protect a receiver from another radio's transmitter.
+- **Add another radio from Settings (Windows).** Type a name under **Settings → Overview → Radios on this PC** and click **Add radio**. IWC puts a shortcut for it on the desktop. The panel also lists the radios you have set up.
+- **Copy settings to the new radio.** The first time you start it, a page asks what to copy from a radio you have already set up, such as your callsign, DX spots, loggers and layout. Its port, sound devices, passwords and voice messages are never copied. The steps are in the manual: [Use more than one radio](https://mm5agm.co.uk/Icom_Web_Control/how-to/more-than-one-radio.html).
+- **Changing from one copy to another is tidier.** **Keep** no longer opens a second page. **Close it and start** closes the old copy's page too, or the page says the app has closed.
+- **IC-7100: a bank starts at its channel 1.** Before, **BANK** left the radio on whichever channel it last used there. (Asked for by a user.)
+- **The VFO box names the memory channel,** such as **M13**, or **B-05** on the IC-7100, when IWC put it there with M▸VFO, M.CH or BANK. It goes when you tune away. The radio can't tell IWC its channel, so one chosen on the radio itself isn't shown. (Asked for by a user.)
+- **IC-7100: S-meter history in the empty spectrum space.** Press **S-METER** to see the last minute of signal, peak and noise floor there. (Asked for by a user.)
+- **Fixed: the S-meter history** stood still on a steady signal, and labelled its 60 seconds as 30.
+
+**Tested:** TX Inhibit on a real IC-7300 MkII over USB. With it on, the microphone, TRANSMIT, TUNER and VOX all stayed in receive into a dummy load. IWC set it on closing and cleared it on connecting. Everything else was tried on Windows with simulated radios only. **Not tested yet:** TX Inhibit when closing from the tray, while transmitting or over the network; the IC-7100 changes on a real IC-7100; changing between real radios; macOS and Linux.
+
 ### v1.7.2-pre24 (2026-12-27)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre23 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
