@@ -212,6 +212,8 @@ export function startIcomRadioPanel(root, cfg) {
             ...(cfg.hasMemoryMode && cfg.memoryBanks ? [
                 { id: 'bank', label: 'BANK', title: 'Pick memory bank A to E: the radio goes to memory mode, and the M.CH keys stay in that bank. ALL BANKS lets them go through all five. The letter is the bank IWC last used' },
             ] : []),
+            // The MEMORIES window's key, with the other memory keys (Toine, D#318).
+            { window: 'mem' },
             // M▸SCAN scans IWC's memories or a bank, RADIO SCAN lists the radio's
             // own scans (core scan-keys.js, as YWC). S.SCAN is a one-press select memory scan.
             ...scanKeyDefs({ radioScan: !!cfg.hasRadioScan }),
@@ -436,6 +438,67 @@ export function startIcomRadioPanel(root, cfg) {
         refreshMemChip();
     }
 
+    // A VFO left while the radio was in memory mode goes back to its channel
+    // when it is selected again (Toine, D#318). Selecting a VFO (07 00/01) puts
+    // the radio in VFO mode, so IWC sends it back. ch 0: the channel isn't
+    // known, and the radio returns to the one it last used.
+    const memKeep = { A: null, B: null };     // { ch, hz }
+    const keepText = v => (memKeep[v] && v !== r.sel ? 'MEMO' + (memKeep[v].ch ? ' ' + chName(memKeep[v].ch) : '') : '');
+    function forgetKeep(...vfos) {
+        if (!vfos.some(v => memKeep[v])) return;
+        for (const v of vfos) memKeep[v] = null;
+        refreshFlags();
+    }
+    // The radio has gone, or is about to go, from memory mode to a VFO.
+    function leaveMemory(from) {
+        if (memMode !== true) return;
+        const m = memHeld[from]?.radio ? memHeld[from] : null;
+        memKeep[from] = { ch: m?.ch ?? 0, hz: m?.hz ?? 0 };
+        memMode = false;
+        scanStopped();
+        showMemMode();
+    }
+    function showSelected(sel) {
+        r.sel = sel;
+        panel.setSelected(r.sel);
+        panel.setBand(r.band[r.sel]);
+        refreshFlags();
+        showModIn();
+        refreshClar();
+        showIdlePane();
+        collapseWatch();
+        readPbt();
+    }
+    let vfoBusy = false;
+    async function selectVfo(to) {
+        if (vfoBusy) return;
+        vfoBusy = true;
+        try {
+            const from = r.sel, wasMemory = memMode === true;
+            const back = memKeep[to];
+            leaveMemory(from);
+            const res = await post(`/api/cat/active-vfo/${to}`);
+            if (!res?.ok) {
+                // Still where it was.
+                if (wasMemory) { memKeep[from] = null; memMode = true; showMemMode(); }
+                return;
+            }
+            showSelected(to);
+            if (!back) return;
+            memKeep[to] = null;
+            if (!await setMemMode(true)) return;
+            if (back.ch) {
+                if (!(await post(`/api/memory/radio-select/${back.ch}`))?.ok) return memKeySays('memomode', 'FAILED', true);
+                chAt = back.ch;
+                if (cfg.memoryBanks) { bank = bankOf(back.ch); showBank(); }
+                holdMem(to, back.ch, back.hz, true);
+            }
+        } finally {
+            vfoBusy = false;
+            refreshFlags();
+        }
+    }
+
     function refreshFlags() {
         const f = [];
         if (r.preamp && r.preamp !== '0') f.push({ id: 'preamp', label: PREAMP[r.preamp] ?? 'P.AMP' });
@@ -448,7 +511,7 @@ export function startIcomRadioPanel(root, cfg) {
         const other = r.sel === 'A' ? 'B' : 'A';
         memShown = memText('A') + '|' + memText('B');
         panel.setFlags(r.sel, [memText(r.sel), ...f].filter(Boolean));
-        panel.setFlags(other, [memText(other)].filter(Boolean));
+        panel.setFlags(other, [keepText(other) || memText(other)].filter(Boolean));
         panel.setAgc(r.sel, r.agc);
         panel.setAgc(other, '');
         refreshKeys();
@@ -845,6 +908,8 @@ export function startIcomRadioPanel(root, cfg) {
         if (vfo && !['tune', 'dial', 'spectrum', 'span'].includes(kind) && !boxLive(vfo)) return;
         const v = vfo || r.sel, rx = v.toLowerCase();
         const flip = x => (on(x) ? '0' : '1');
+        // Tuning the VFO that is waiting to go back to its channel: it stays where it is put.
+        if (['tune', 'dial', 'spectrum'].includes(kind) && v !== r.sel) forgetKeep(v);
         switch (kind) {
             case 'width':
                 return post(`/api/radio/ifwidth/${rx}`, { hz: parseInt(id, 10) });
@@ -859,8 +924,7 @@ export function startIcomRadioPanel(root, cfg) {
             case 'dial':
                 return dialTune(v, id === 'up' ? 1 : -1);
             case 'vfo':
-                if (id !== r.sel) post(`/api/cat/active-vfo/${id}`);
-                return;
+                return id !== r.sel ? selectVfo(id) : undefined;
             case 'span':
                 // One scope: whichever pane's span key, it sets the radio's.
                 return post('/api/cat/scopespan/a', Math.round(num(id) / 2));
@@ -929,9 +993,9 @@ export function startIcomRadioPanel(root, cfg) {
                 switch (id) {
                     case 'split': return post(`/api/cat/split/${r.split ? 0 : 1}`);
                     case 'qsplit': return post('/api/cat/split/2');
-                    case 'ab': return post('/api/cat/copy-vfo/ab');
-                    case 'ba': return post('/api/cat/copy-vfo/ba');
-                    case 'swap': return post('/api/cat/swap-vfo');
+                    case 'ab': forgetKeep('A', 'B'); return post('/api/cat/copy-vfo/ab');
+                    case 'ba': forgetKeep('A', 'B'); return post('/api/cat/copy-vfo/ba');
+                    case 'swap': forgetKeep('A', 'B'); return post('/api/cat/swap-vfo');
                     case 'rxclar': return post('/api/cat/clarifier', { vfo: v, rxOn: !r.rxClar, txOn: r.txClar, offsetHz: r.clarHz[v] });
                     case 'txclar': return post('/api/cat/clarifier', { vfo: v, rxOn: r.rxClar, txOn: !r.txClar, offsetHz: r.clarHz[v] });
                     case 'clrclar':
@@ -949,7 +1013,7 @@ export function startIcomRadioPanel(root, cfg) {
                 if (id === 'mclr') return memoryClear();
                 if (id === 'mchup') return memoryStep(rx, 1);
                 if (id === 'mchdn') return memoryStep(rx, -1);
-                if (id === 'vfomode') return setMemMode(false);
+                if (id === 'vfomode') { forgetKeep('A', 'B'); return setMemMode(false); }
                 if (id === 'memomode') return setMemMode(true);
                 if (id === 'bank') return bankList();
                 if (scan.press(id)) return;
@@ -1376,15 +1440,11 @@ export function startIcomRadioPanel(root, cfg) {
         SelectedFilterB: v => { r.fil.B = String(v ?? ''); refreshKeys(); },
         AgcA: v => { r.agcCode = String(v); r.agc = AGC[String(v)] ?? ''; refreshFlags(); },
         ActiveVfo: v => {
-            r.sel = num(v) === 1 ? 'B' : 'A';
-            panel.setSelected(r.sel);
-            panel.setBand(r.band[r.sel]);
-            refreshFlags();
-            showModIn();
-            refreshClar();
-            showIdlePane();
-            collapseWatch();
-            readPbt();
+            const sel = num(v) === 1 ? 'B' : 'A';
+            // Selected from somewhere else: the radio left memory mode there
+            // too, and this page doesn't put it back.
+            if (sel !== r.sel && !vfoBusy) { leaveMemory(r.sel); memKeep[sel] = null; }
+            showSelected(sel);
         },
         IpoA: v => { r.preamp = String(v); refreshFlags(); },
         AttA: v => { r.att = String(v); refreshFlags(); },
