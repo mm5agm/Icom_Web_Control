@@ -258,6 +258,7 @@ namespace Icom_Web_Control.Services.Civ
         public const byte SubSpeechComp   = 0x44; // 16 44
         public const byte SubMonitor      = 0x45; // 16 45
         public const byte SubVox          = 0x46; // 16 46
+        public const byte SubTxInhibit    = 0x66; // 16 66 TX Inhibit: 01 = the radio won't transmit
 
         // APF (Audio Peak Filter) — 16 32, CW only. Unlike the other 16-family
         // switches this is not a simple on/off: the value selects the WIDTH,

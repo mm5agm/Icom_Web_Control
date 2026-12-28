@@ -73,9 +73,10 @@ namespace Icom_Web_Control.Services
         private bool _startPowerOnTried;
         private const int StartPowerOnWaitMs = 8000;   // the radio's boot, with margin
 
-        // PowerOffAtExit is sent the moment the host starts stopping: by the time
+        // PowerOffAtExit or TxInhibitAtExit is sent the moment the host starts stopping: by the time
         // StopAsync runs, the other services have used up the 2 s shutdown cap.
-        private Task? _exitPowerOff;
+        private Task? _exitRadio;
+        private volatile bool _exiting;
         private readonly ISettingsService _settings;
         private readonly IHubContext<RadioHub> _hubContext;
         private readonly ILogger<CivRadioController> _logger;
@@ -419,7 +420,7 @@ namespace Icom_Web_Control.Services
             _finder = finder;
             _logger = logger;
 
-            lifetime?.ApplicationStopping.Register(() => _exitPowerOff = Task.Run(PowerOffAtExitAsync));
+            lifetime?.ApplicationStopping.Register(() => _exitRadio = Task.Run(LeaveRadioAtExitAsync));
 
             // The radio pushes 27 00 scope frames unsolicited (they never match a
             // pending transaction), so they arrive here rather than through the
@@ -652,6 +653,7 @@ namespace Icom_Web_Control.Services
             // Link is genuinely up — clear any earlier problem banner.
             _state.ConnectionStatusText = "";
             _noAnswerCount = 0;
+            await ClearTxInhibitAsync(settings, cancellationToken);
 
             // A radio with a Sub band (IC-9700): IWC drives Main, so select it,
             // so the frequency and mode commands and the scope are all Main's.
@@ -3537,31 +3539,72 @@ namespace Icom_Web_Control.Services
 
         /// <summary>
         /// PowerOffAtExit: switch the radio off as the host starts stopping,
-        /// while the poll loop and port are still up. Skipped for Settings'
+        /// while the poll loop and port are still up. Otherwise TxInhibitAtExit:
+        /// leave it on but unable to transmit. Skipped for Settings'
         /// Restart Now, and best-effort with its own short timeout so a silent
         /// radio cannot hold shutdown up.
         /// </summary>
-        private async Task PowerOffAtExitAsync()
+        internal async Task LeaveRadioAtExitAsync()
         {
+            _exiting = true;
             try
             {
                 var settings = await _settings.GetSettingsAsync();
-                if (settings.PowerOffAtExit && !AppLifecycle.RestartRequested && _bus.IsOpen && _state.IsConnected)
-                {
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-                    await PowerOffAsync(cts.Token);
-                }
+                if (AppLifecycle.RestartRequested || !_bus.IsOpen || !_state.IsConnected) return;
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+                if (settings.PowerOffAtExit) await PowerOffAsync(cts.Token);
+                else if (settings.TxInhibitAtExit && RadioProfile.ForModel(ModelId)?.HasTxInhibit == true)
+                    await SetTxInhibitAtExitAsync(settings, cts.Token);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "[CivRadioController] Power OFF on exit failed — non-fatal");
+                _logger.LogWarning(ex, "[CivRadioController] Power OFF or TX Inhibit on exit failed — non-fatal");
             }
         }
 
-        /// <summary>Let an exit power-off finish before the port closes.</summary>
+        private async Task SetTxInhibitAtExitAsync(ApplicationSettings settings, CancellationToken ct)
+        {
+            // Back to receive first: what TX Inhibit does to a radio already transmitting hasn't been tried.
+            if (_state.IsTransmitting) await SendPttAsync(false, ct);
+            // Noted before it is sent, or an exit cut short could leave it on with nobody knowing.
+            settings.TxInhibitLeftOn = true;
+            await _settings.SaveSettingsAsync(settings);
+            for (int i = 0; i < 2; i++)
+                if (await SendTxInhibitAsync(true, ct))
+                {
+                    _logger.LogInformation("[CivRadioController] TX Inhibit switched on in the radio as IWC closes");
+                    return;
+                }
+            _logger.LogWarning("[CivRadioController] The radio didn't confirm TX Inhibit as IWC closed: it may still be able to transmit");
+        }
+
+        /// <summary>Switch off a TX Inhibit IWC left on when it last closed. One the operator set is left alone.</summary>
+        private async Task ClearTxInhibitAsync(ApplicationSettings settings, CancellationToken ct)
+        {
+            if (!settings.TxInhibitLeftOn || _exiting || RadioProfile.ForModel(ModelId)?.HasTxInhibit != true) return;
+            for (int i = 0; i < 3; i++)
+                if (await SendTxInhibitAsync(false, ct))
+                {
+                    settings.TxInhibitLeftOn = false;
+                    await _settings.SaveSettingsAsync(settings);
+                    _logger.LogInformation("[CivRadioController] TX Inhibit, set when IWC last closed, switched off again");
+                    return;
+                }
+            _logger.LogWarning("[CivRadioController] The radio didn't confirm switching TX Inhibit off");
+            _state.ConnectionStatusText = "IWC couldn't switch the radio's TX Inhibit off, so the radio may not transmit. Switch the radio off and on: that clears it.";
+        }
+
+        private async Task<bool> SendTxInhibitAsync(bool on, CancellationToken ct)
+        {
+            var reply = await TransactAsync(CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+                0x16, CivProtocol.SubTxInhibit, on ? (byte)0x01 : (byte)0x00), CivProtocol.AckOk, 300, ct);
+            return reply?.Cmd == CivProtocol.AckOk;
+        }
+
+        /// <summary>Let an exit power-off or TX Inhibit finish before the port closes.</summary>
         public override async Task StopAsync(CancellationToken cancellationToken)
         {
-            if (_exitPowerOff != null) await _exitPowerOff;
+            if (_exitRadio != null) await _exitRadio;
             await StopScopeOutputAtExitAsync();
             await base.StopAsync(cancellationToken);
         }

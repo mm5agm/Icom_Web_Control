@@ -157,6 +157,15 @@ namespace Icom_Web_Control.Services.Civ
         /// </summary>
         public int? CivTimeOutTimerItem => Model == "IC-7300MK2" ? 32 : null;
 
+        /// <summary>
+        /// True where IWC may switch the radio's own TX Inhibit (16 66) on as it closes.
+        /// Proved on an IC-7300MK2 and a dummy load, 2026-12-28: the mic, TRANSMIT, TUNER
+        /// and VOX all stayed in receive, and switching the radio off and on cleared it, so
+        /// nobody is left with a radio that won't transmit. The IC-7300 and IC-7610 manuals
+        /// list the same command, but what clears it there hasn't been tried.
+        /// </summary>
+        public bool HasTxInhibit => Model == "IC-7300MK2";
+
         /// <summary>The attenuator's size. The CI-V value is the dB figure in BCD.</summary>
         public int AttenuatorDb => (AttenuatorOn >> 4) * 10 + (AttenuatorOn & 0x0F);
 
