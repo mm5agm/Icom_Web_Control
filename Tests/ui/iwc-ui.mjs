@@ -1076,9 +1076,26 @@ test('/radio: M.CH stays in the bank picked under BANK, and ALL BANKS lets it ou
     const up = 'M.CH\u25B8', down = '\u25C2M.CH';
     try {
         if (await memSub('BANK') === null) { console.log('      (no banks on this radio: nothing to test)'); return; }
+        // A bank starts at its channel 1, and the VFO box names the channel
+        // while the frequency is that channel's.
+        const chip = () => page.eval(`[...document.querySelectorAll('.rp-chips')[0].children[document.querySelectorAll('.rp-chips')[0].children.length - 1].children].map(c => c.textContent).find(t => /^[A-E]-\\d\\d$/.test(t)) ?? ''`);
+        const chipIs = async (want, when) => {
+            for (let i = 0; i < 40 && await chip() !== want; i++) await sleep(50);
+            expect(await chip() === want, `${when} the VFO box shows "${await chip()}", not "${want}"`);
+        };
         await pick('Bank B', 'B');
-        await step(up, 'B-01');
+        await chipIs('', 'before the radio is on the channel');
+        await page.state('FrequencyA', 7_100_000);
+        await chipIs('B-01', 'in bank B');
+        await page.state('FrequencyA', 7_100_500);
+        await chipIs('', 'tuned off the channel');
         await step(up, 'B-06');
+        await page.state('FrequencyA', 7_105_000);
+        await chipIs('B-06', 'after M.CH');
+        await clickButton(page, '.rp-mem-keys', 'VFO');
+        await chipIs('', 'in VFO mode');
+        await clickButton(page, '.rp-mem-keys', 'MEMO');
+        await chipIs('B-06', 'back in memory mode');
         await step(up, 'B-01');
         await step(down, 'B-06');
         await pick('ALL BANKS', 'B \u00B7 ALL');
@@ -1089,6 +1106,33 @@ test('/radio: M.CH stays in the bank picked under BANK, and ALL BANKS lets it ou
         await step(up, 'NONE');
         const w = (await page.writes()).map(x => x.path).filter(x => /radio-bank/.test(x)).join(' ');
         expect(w === '/api/memory/radio-bank/2 /api/memory/radio-bank/all /api/memory/radio-bank/4', `bank requests ${w}`);
+    } finally { await page.close(); }
+});
+
+// Only a radio with no scope has the view: run IWC with IWC_STUB_MODEL=IC-7100.
+test('/radio: S-METER shows the signal history in place of the spectrum, on a radio with no scope (IC-7100)', async () => {
+    const page = await radioPage();
+    try {
+        const tab = `[...document.querySelectorAll('.rp-viewtab')].find(b => b.textContent === 'S-meter')`;
+        if (!await page.eval(`!!${tab}`)) {
+            expect(await page.eval(`!document.getElementById('rpSMeterHistory')`), 'a history with no tab to show it');
+            console.log('      (this radio has a scope: nothing to test)'); return;
+        }
+        const canvas = `document.getElementById('rpSMeterHistory')`;
+        expect(await page.eval(`${canvas}.clientWidth`) === 0, 'the history shows before it is chosen');
+        await page.eval(`${tab}.click()`);
+        // The trace's own green, right of the middle: only there if readings are drawn.
+        const green = `(() => { const c = ${canvas}, x = Math.floor(c.width * 0.6);
+            const d = c.getContext('2d').getImageData(x, 0, c.width - x, c.height).data;
+            let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && d[i + 1] > 200 && d[i + 2] < 190) n++;
+            return n; })()`;
+        await page.state('SMeterA', 40);
+        await page.state('SMeterA', 180);
+        await page.waitFor(`${green} > 0`, { what: 'the trace' });
+        const was = await page.eval(green);
+        await page.waitFor(`${green} > ${was} + 5`, { what: 'the trace to move on with a steady signal', timeoutMs: 8000 });
+        await page.eval(`localStorage.removeItem('iwc.radioPanel.screen')`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
     } finally { await page.close(); }
 });
 
@@ -1372,6 +1416,9 @@ test('/radio: every window key opens its window and its x shuts it', async () =>
         const ids = await page.eval(`[...document.querySelectorAll('.rp-skey[data-group]')].map(b => b.dataset.group)`);
         expect(['cw', 'rtty', 'mem', 'dx', 'meters', 'rx'].every(id => ids.includes(id)), `window keys: ${ids.join(', ')}`);
         expect(await visible(page, '.rp-skey[data-group="audio"] .rp-skey-icon svg'), 'no headphones on the AUDIO key');
+        // The page remembers windows an earlier test left open: shut those first.
+        for (const id of ids) if (await winShown(page, id))
+            await page.eval(`document.querySelector('.rp-win[data-win="${id}"] .rp-win-x').click()`);
         for (const id of ids) {
             await page.eval(`document.querySelector('.rp-skey[data-group="${id}"]').click()`);
             expect(await winShown(page, id), `${id} window did not open`);

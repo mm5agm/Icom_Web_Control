@@ -173,9 +173,18 @@ namespace Icom_Web_Control.Controllers
             if (bank < 1 || bank > profile.MemoryBanks)
                 return BadRequest(new { error = "No such bank." });
             _radioScan.MarkStopped();
-            var result = await RadioAck(() => _radio.SelectMemoryBankAsync(bank, CancellationToken.None), $"bank {bank}");
-            if (result is OkObjectResult) await RememberBankAsync(bank, all: false);
-            return result;
+            // At the bank's channel 1, so the page knows where the radio is: the
+            // radio comes up on whichever channel it last had, and can't say
+            // which (Toine, D#318). If it won't take the channel, the bank alone.
+            int first = (bank - 1) * Ic7100MemoryCodec.ChannelsPerBank + 1;
+            bool atFirst = _radio.IsConnected && await _radio.SelectMemoryChannelAsync(first, CancellationToken.None);
+            if (!atFirst)
+            {
+                var result = await RadioAck(() => _radio.SelectMemoryBankAsync(bank, CancellationToken.None), $"bank {bank}");
+                if (result is not OkObjectResult) return result;
+            }
+            await RememberBankAsync(bank, all: false);
+            return Ok(new { ok = true, channel = atFirst ? first : 0 });
         }
 
         // Not {action}: that name is reserved for MVC's own route token.
