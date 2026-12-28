@@ -2270,6 +2270,22 @@
                                 Both settings take effect straight away; no restart needed.
                             </div>
                         </div>
+                        @if (Icom_Web_Control.Services.Civ.RadioProfile.ForModel(Model.Settings.RadioModel)?.HasTxInhibit == true)
+                        {
+                        <div class="mb-3 form-check form-switch">
+                            <input class="form-check-input" type="checkbox" asp-for="Settings.TxInhibitAtExit" />
+                            <label class="form-check-label" asp-for="Settings.TxInhibitAtExit">
+                                Stop the radio transmitting while Icom Web Control is closed (TX Inhibit)
+                            </label>
+                            <div class="form-text">
+                                Off by default. Useful with more than one radio. When enabled, the app switches on the
+                                radio's own TX Inhibit as it closes, and off again when it next connects. Until then the
+                                radio won't transmit from its microphone, its TRANSMIT and TUNER keys, VOX or any other
+                                program. <strong>To transmit without the app, switch the radio off and on</strong>: that
+                                clears it. It isn't set by <strong>Restart</strong> on this page, or if the app ends unexpectedly.
+                            </div>
+                        </div>
+                        }
                         <script>
                             // Live warning for the IC-7300 (original) + sub-115200 combination.
                             // Runs on change of either control and once on load, so an existing

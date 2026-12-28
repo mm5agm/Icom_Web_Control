@@ -90,6 +90,13 @@
         public bool PowerOnAtStart { get; set; } = true;
         public bool PowerOffAtExit { get; set; } = false;
 
+        // TxInhibitAtExit: switch the radio's own TX Inhibit on as the host stops,
+        // so a radio nobody is using can't transmit (RadioProfile.HasTxInhibit).
+        // TxInhibitLeftOn is IWC's own note that it did, so the next connect clears
+        // that one and never one the operator set on the radio.
+        public bool TxInhibitAtExit { get; set; } = false;
+        public bool TxInhibitLeftOn { get; set; } = false;
+
         // High SWR / high ALC pop-up on every page (YWC Discussion #257).
         // Read by TxAlertService; read-only, it never stops a transmission.
         // SWR in every mode; ALC only in DATA modes, as % of the meter.

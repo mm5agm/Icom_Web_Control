@@ -65,6 +65,7 @@ namespace Icom_Web_Control.Services
                 nameof(S.NetworkControlPort), nameof(S.FullNetwork), nameof(S.NetworkTransmit), nameof(S.ProgramSoundDevice),
                 nameof(S.ProgramTransmitSoundDevice), nameof(S.WebAddress), nameof(S.WebAddressMigrated), nameof(S.HttpsEnabled),
                 nameof(S.HttpsPort), nameof(S.HttpsSanHosts), nameof(S.PowerOnAtStart), nameof(S.PowerOffAtExit),
+                nameof(S.TxInhibitAtExit), nameof(S.TxInhibitLeftOn),
                 nameof(S.TxAlertEnabled), nameof(S.SwrStopEnabled), nameof(S.RadioModel), nameof(S.UsbLinesOffConfirmedFor),
                 nameof(S.LastRadioState), nameof(S.SdrDeviceKeyA), nameof(S.SdrDeviceKeyB), nameof(S.SdrDeviceKey),
                 nameof(S.SdrSampleRateHzA), nameof(S.SdrSampleRateHzB), nameof(S.SdrSampleRateHz), nameof(S.SdrIfFrequencyHz),

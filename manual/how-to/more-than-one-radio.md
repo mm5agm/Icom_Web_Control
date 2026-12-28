@@ -90,7 +90,16 @@ If the running copy doesn't close within 15 seconds, it is ended and you are tol
 
 There is a second safeguard. If two copies ever do have a radio connected at the same time, neither will transmit, and every page shows **RECEIVE ONLY: more than one radio is connected**. Close one of them. If IWC says it **couldn't check whether another radio is connected**, it won't transmit either: the message names a folder that IWC must be able to write to.
 
-Some radios have a setting of their own that blocks transmitting. The manuals describe **TX Inhibit** on the IC-7300, IC-7300 MkII and IC-7610, **PTT Lock** on the IC-705, and **TX INHIBIT** on the FT-710 and FTX-1. See your radio's manual for where it is. IWC doesn't set it for you, and I haven't tried any of them.
+### Stop a radio transmitting while IWC is closed (IC-7300 MkII)
+
+*New in v1.7.2-pre25.* IWC can switch the IC-7300 MkII's own **TX Inhibit** on when it closes. Tick **Stop the radio transmitting while Icom Web Control is closed (TX Inhibit)** in **Settings > Radio & CAT**, in the copy for that radio. It is off by default.
+
+- While it is on, the radio stays in receive whatever asks it to transmit: the microphone, the TRANSMIT and TUNER keys, VOX or another program.
+- IWC switches it off again when it next connects to the radio.
+- **To transmit without IWC, switch the radio off and on.** That clears it.
+- It isn't set if IWC ends unexpectedly, or if the PC loses power. A radio switched off and on again can transmit. **It doesn't protect a receiver from another radio's transmitter**: the aerial danger is still there.
+
+Other radios have a similar setting. The manuals describe **TX Inhibit** on the IC-7300 and IC-7610, **PTT Lock** on the IC-705, and **TX INHIBIT** on the FT-710 and FTX-1. See your radio's manual for where it is. IWC doesn't set those for you, and I haven't tried any of them.
 
 !!! note "What has been tried"
     Changing between copies, and copying settings to a new radio, on Windows with simulated radios. Not yet with real radios, and not on macOS or Linux.
