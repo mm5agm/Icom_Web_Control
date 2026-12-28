@@ -193,6 +193,7 @@ export function startIcomWindows(windows, ctx) {
         bars.add('VDD', 'VDD');
 
         let history = null;
+        const live = { on: true, tx: false };
         const histBody = slot('meters', 'mHistory');
         const canvas = h('canvas', 'rp-wcanvas');
         canvas.id = 'rpWinSMeterHistory';
@@ -201,7 +202,7 @@ export function startIcomWindows(windows, ctx) {
         shows['meters/mHistory'] = shown => {
             // The history panel finds its canvas by id, so it is made once the
             // canvas is in the document.
-            if (shown && !history) history = new SMeterHistoryPanel(canvas.id, { windowMs: 60000 });
+            if (shown && !history) history = new SMeterHistoryPanel(canvas.id, { windowMs: 60000, repeatMs: 500 });
         };
         const raw = v => num(typeof v === 'object' && v ? v.value : v);
         const tx = (id, cal, frac, fmt) => v => { const x = cal(raw(v)); bars.set(id, frac(x), fmt(x)); };
@@ -211,6 +212,9 @@ export function startIcomWindows(windows, ctx) {
                 bars.set('SA', sMeterFraction(s), sMeterText(s));
                 history?.push(num(v));
             },
+            // No readings come while the radio is off or transmitting.
+            IsConnected: v => { live.on = v === true || v === 'true'; history?.setLive(live.on && !live.tx); },
+            IsTransmitting: v => { live.tx = v === true || v === 'true'; history?.setLive(live.on && !live.tx); },
             // The radio reads a percent of the band's most power.
             PowerMeter: tx('PO', r => Math.min(100, calibrateNumeric('PWR', r)) * ctx.wattsHere() / 100, x => x / ctx.wattsHere(), x => Math.round(x) + ' W'),
             SWRMeter: tx('SWR', r => calibrateNumeric('SWR', r), x => txMeterFraction('SWR', x), x => (x > 0 ? x.toFixed(1) : '--')),

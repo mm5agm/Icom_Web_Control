@@ -33,6 +33,7 @@ import { rfSqlStep, rfSqlFraction, REST_MS } from '/js/ui/rf-sql-knob.js';
 import { alignBins, txMeterFraction, rangeLegends, pbtShiftHz } from '/js/radio-panel/panel-math.js';
 import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSegments, segmentForHz } from '/js/ui/band-plan.js';
 import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-engine.js';
+import { SMeterHistoryPanel } from '/js/guages/smeter-history-panel.js';
 import { ICOM_WINDOWS, startIcomWindows } from '/js/ui/radio-panel-icom-windows.js';
 import { PopoutHost } from '/js/popout/popout.js';
 import { reportSpectrumPanes } from '/js/ui/spectrum-panes-report.js';
@@ -227,6 +228,8 @@ export function startIcomRadioPanel(root, cfg) {
         bands: bands.map(b => ({ id: b, label: b.endsWith('cm') ? b : b.replace('m', '') })),
         modes: modes.map(m => ({ id: m, label: MODE_LABEL[m] ?? m })),
         spectrumPanes: [{ id: 'A', tab: 'VFO-A', name: 'VFO-A · SCOPE' }, { id: 'B', tab: 'VFO-B', name: 'VFO-B · SCOPE' }],
+        // A radio with no scope can show its S-meter history there instead (Toine, D#318).
+        screenViews: cfg.hasScope === false ? [{ id: 'smeter', label: 'S-meter' }] : [],
         spectrumSpans: SPANS_HZ.map(hz => ({ hz })),
         frequencyEntry: true,
         windows: ICOM_WINDOWS,
@@ -356,6 +359,7 @@ export function startIcomRadioPanel(root, cfg) {
     // Classic's Segment select: the chip names the segment the VFO is in, and
     // picking one sets its mode and then tunes to it.
     function refreshSeg(vfo) {
+        refreshMemChip();
         const segs = getSegments(cfg.bandPlan, r.band[vfo]);
         const hz = r.freq[vfo];
         if (!segs || !hz) return panel.setChip(vfo, 'seg', '');
@@ -414,6 +418,24 @@ export function startIcomRadioPanel(root, cfg) {
 
     // The receiver settings are the radio's, not a VFO's: the flags show in
     // the selected VFO's box, where a click on one switches it.
+    // The radio channel each VFO box is on, as a chip: B-05, or M05 without
+    // banks. The radio doesn't say, so it is the channel IWC last put there,
+    // shown only while the frequency is still that channel's. One the radio
+    // itself was sent to (radio: true) needs memory mode and the selected VFO.
+    const memHeld = { A: null, B: null };     // { ch, hz, radio }
+    let memShown = '|';
+    function memText(v) {
+        const m = memHeld[v];
+        return m && m.hz > 0 && m.hz === r.freq[v] && (!m.radio || (memMode === true && v === r.sel)) ? chName(m.ch) : '';
+    }
+    function refreshMemChip() {
+        if (memText('A') + '|' + memText('B') !== memShown) refreshFlags();
+    }
+    function holdMem(v, ch, hz, radio = false) {
+        memHeld[v] = ch ? { ch, hz, radio } : null;
+        refreshMemChip();
+    }
+
     function refreshFlags() {
         const f = [];
         if (r.preamp && r.preamp !== '0') f.push({ id: 'preamp', label: PREAMP[r.preamp] ?? 'P.AMP' });
@@ -424,8 +446,9 @@ export function startIcomRadioPanel(root, cfg) {
         if (on(r.notch)) f.push({ id: 'notch', label: 'MN' });
         if (r.apf) f.push({ id: 'apf', label: 'APF ' + APF[r.apf] });
         const other = r.sel === 'A' ? 'B' : 'A';
-        panel.setFlags(r.sel, f);
-        panel.setFlags(other, []);
+        memShown = memText('A') + '|' + memText('B');
+        panel.setFlags(r.sel, [memText(r.sel), ...f].filter(Boolean));
+        panel.setFlags(other, [memText(other)].filter(Boolean));
         panel.setAgc(r.sel, r.agc);
         panel.setAgc(other, '');
         refreshKeys();
@@ -602,7 +625,7 @@ export function startIcomRadioPanel(root, cfg) {
                 title: `Tune ${who(rx)} to ${chName(c.channel)}`,
                 run: () => post(`/api/memory/radio-channel/${c.channel}/to-vfo/${rx}`)
                     .then(res => {
-                        if (res?.ok) { chAt = c.channel; memKeySays('mchup', ''); memKeySays('mchdn', ''); }
+                        if (res?.ok) { chAt = c.channel; holdMem(rx.toUpperCase(), c.channel, c.frequencyHz); memKeySays('mchup', ''); memKeySays('mchdn', ''); }
                         if (res?.status === 409) chCache = null;   // emptied since the list was read
                         memKeySays('mtovfo', res?.ok ? chName(c.channel) : res?.status === 409 ? 'CHANGED' : 'FAILED');
                     }),
@@ -626,6 +649,7 @@ export function startIcomRadioPanel(root, cfg) {
         panel.setKey('vfomode', { on: memMode === false }, 'mem');
         panel.setKey('memomode', { on: memMode === true }, 'mem');
         showBank();
+        refreshMemChip();
     }
     // The radio doesn't say which bank it is in, so this is the one IWC last
     // used, kept on the server. allBanks: M.CH goes through every bank.
@@ -648,6 +672,7 @@ export function startIcomRadioPanel(root, cfg) {
     const VFO_SCANS = ['programmed', 'fine-programmed'];
     const scan = scanKeys(panel, {
         onStart: kind => {
+            memHeld.A = memHeld.B = null;
             if (MEMORY_SCANS.includes(kind)) memMode = true;
             else if (VFO_SCANS.includes(kind)) memMode = false;
             showMemMode();
@@ -668,7 +693,7 @@ export function startIcomRadioPanel(root, cfg) {
         if (closeIfListed('bank')) return;
         const items = [{ group: 'MEMORY BANK' }];
         [...'ABCDE'].forEach((b, i) => items.push({
-            label: 'Bank ' + b, on: !allBanks && bank === i + 1, title: `Memory mode, bank ${b}. The M.CH keys stay in it`,
+            label: 'Bank ' + b, on: !allBanks && bank === i + 1, title: `Memory mode, bank ${b}, channel 1. The M.CH keys stay in the bank`,
             run: async () => {
                 if (!await setMemMode(true)) return;
                 const res = await post(`/api/memory/radio-bank/${i + 1}`);
@@ -676,8 +701,14 @@ export function startIcomRadioPanel(root, cfg) {
                 bank = i + 1;
                 allBanks = false;
                 showBank();
-                chAt = i * CHANNELS_PER_BANK;
+                // The server starts the bank at its channel 1; 0 is a radio that
+                // took the bank and not the channel.
+                const first = i * CHANNELS_PER_BANK + 1;
+                const at = (await res.json().catch(() => null))?.channel ?? first;
+                chAt = at || first - 1;
                 memKeySays('mchup', ''); memKeySays('mchdn', '');
+                holdMem(r.sel, 0);
+                if (at) holdMem(r.sel, at, await channelHz(at), true);
             },
         }));
         items.push({ group: 'M.CH KEYS' }, {
@@ -689,6 +720,19 @@ export function startIcomRadioPanel(root, cfg) {
             },
         });
         panel.openKeyList('bank', items, 'mem');
+    }
+
+    // A channel's frequency from the list IWC keeps; 0 if it is empty or not
+    // read. Nothing on the keys says READING for this.
+    async function channelHz(ch) {
+        try {
+            if (!chCache) {
+                const res = await fetch('/api/memory/radio-channels');
+                const list = res.ok ? (await res.json())?.channels ?? [] : [];
+                if (list.length) chCache = list.filter(c => !c.isEmpty);
+            }
+        } catch { /* no list: no chip */ }
+        return num(chCache?.find(c => c.channel === ch)?.frequencyHz);
     }
 
     async function memoryStep(rx, dir) {
@@ -710,7 +754,7 @@ export function startIcomRadioPanel(root, cfg) {
             if (onRadio && res?.ok) scanStopped();
             if (onRadio && res?.ok && cfg.memoryBanks) { bank = bankOf(c.channel); showBank(); }
             memKeySays(other, '');
-            if (res?.ok) { chAt = c.channel; return memKeySays(id, chName(c.channel), true, 0); }
+            if (res?.ok) { chAt = c.channel; holdMem(onRadio ? r.sel : rx.toUpperCase(), c.channel, c.frequencyHz, onRadio); return memKeySays(id, chName(c.channel), true, 0); }
             if (res?.status === 409) chCache = null;   // emptied on the radio since the list was read
             memKeySays(id, res?.status === 409 ? 'CHANGED' : 'FAILED');
         } finally {
@@ -768,7 +812,10 @@ export function startIcomRadioPanel(root, cfg) {
             memClrDisarm();
             const res = await post(`/api/memory/radio-channel/${c.channel}/clear`,
                 { isEmpty: false, frequencyHz: c.frequencyHz, mode: c.mode });
-            if (res?.ok) chCache = null;
+            if (res?.ok) {
+                chCache = null;
+                for (const v of ['A', 'B']) if (memHeld[v]?.ch === c.channel) holdMem(v, 0);
+            }
             return memKeySays('mclr', res?.ok ? 'CLEARED ' + chName(c.channel) : res?.status === 409 ? 'CHANGED' : 'FAILED');
         }
         if (closeIfListed('mclr')) return;
@@ -1192,7 +1239,7 @@ export function startIcomRadioPanel(root, cfg) {
         streaming: null, connecting: 'Scope starting…', unconfigured: 'Scope switched off',
         disconnected: 'Radio not connected', blocked: 'The radio is not sending scope data',
         outofrange: 'This VFO is outside the scope span',
-        noscope: 'This radio has no spectrum scope',
+        noscope: 'No spectrum scope on this radio: try S-METER, below',
     };
     const WAITING_TEXT = 'Waiting for data';
     function refreshScopeLamp() {
@@ -1271,6 +1318,21 @@ export function startIcomRadioPanel(root, cfg) {
         'box-shadow:0 6px 24px rgba(0,0,0,.6);pointer-events:none';
     document.body.append(emptyChannelNote);
 
+    // ---- S-meter history in the spectrum's place, on a radio with no scope --
+    let sHistory = null;
+    const sSlot = panel.screenSlot('smeter');
+    if (sSlot) {
+        const canvas = document.createElement('canvas');
+        canvas.id = 'rpSMeterHistory';
+        // Clear of the view tabs in the bottom corner.
+        canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:calc(100% - 36px);display:block';
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', 'S-meter history: the last 60 seconds');
+        sSlot.append(canvas);
+        sHistory = new SMeterHistoryPanel(canvas.id, { windowMs: 60000, repeatMs: 500, fontPx: 16 });
+    }
+    const historyLive = () => sHistory?.setLive(r.catOn && !r.tx);
+
     // ---- one hub, one router ---------------------------------------------
     // The receiver-wide settings arrive as A and B with the same value (the
     // server mirrors them), so the A copy is the one read.
@@ -1288,6 +1350,7 @@ export function startIcomRadioPanel(root, cfg) {
             r.catOn = on(v);
             panel.setLamp('cat', r.catOn ? 'on' : 'bad');
             linkSays('connect', null);
+            historyLive();
             if (r.catOn) { linkSays('power', null); readPbt(); readModIn(); }
         },
         // Connected, but with no frequency to give: the one shown is the last it had.
@@ -1338,7 +1401,7 @@ export function startIcomRadioPanel(root, cfg) {
         TxClarOn: v => { r.txClar = on(v); refreshClar(); },
         ClarifierOffsetA: v => { r.clarHz.A = num(v); refreshClar(); },
         ClarifierOffsetB: v => { r.clarHz.B = num(v); refreshClar(); },
-        IsTransmitting: v => { r.tx = on(v); panel.setTx(r.tx); panel.setKey('ptt', { tx: r.tx }); },
+        IsTransmitting: v => { r.tx = on(v); panel.setTx(r.tx); panel.setKey('ptt', { tx: r.tx }); historyLive(); },
         ProcEnabled: v => { r.proc = on(v); panel.setKey('proc', { on: r.proc }); refreshSharedKnobs(); },
         MonitorOn: v => { r.moni = on(v); panel.setKey('moni', { on: r.moni }); },
         AtuEnabled: v => { r.atu = on(v); refreshAtu(); },
@@ -1354,7 +1417,7 @@ export function startIcomRadioPanel(root, cfg) {
         MicGain: v => { r.mic = num(v); refreshSharedKnobs(); },
         ProcLevel: v => { r.procl = num(v); refreshSharedKnobs(); },
         MonitorLevelA: v => { r.mon = num(v); refreshSharedKnobs(); },
-        SMeterA: v => panel.setSMeter(r.sel, calibrateNumeric('SMETER', num(v))),
+        SMeterA: v => { panel.setSMeter(r.sel, calibrateNumeric('SMETER', num(v))); sHistory?.push(num(v)); },
         PowerMeter: v => { r.txMeterRaw.PO = typeof v === 'object' && v ? v.value : v; refreshTxMeters(); },
         SWRMeter: v => { r.txMeterRaw.SWR = v; refreshTxMeters(); },
         ALCMeter: v => { r.txMeterRaw.ALC = v; refreshTxMeters(); },
