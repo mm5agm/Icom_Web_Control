@@ -107,6 +107,7 @@ namespace Icom_Web_Control.Services.Civ
                 Mode = mode,
                 Filter = data[FilterAt] is >= 1 and <= 3 ? data[FilterAt] : 1,
                 SplitOn = split,
+                Selected = (data[RecordAt] & 0x0F) != 0,
                 TxFrequencyHz = txHz,
                 TxMode = txMode,
                 ToneTxTenths = toneTx,

@@ -56,6 +56,8 @@ namespace Icom_Web_Control.Services
         public int? ToneRxTenths { get; init; }
         /// <summary>The radio's own duplex shift, signed Hz; 0 = simplex, null = this radio has none.</summary>
         public int? DuplexOffsetHz { get; init; }
+        /// <summary>Marked SEL on the radio, so its select memory scan visits it. Read only, as above.</summary>
+        public bool Selected { get; init; }
     }
 
     /// <summary>

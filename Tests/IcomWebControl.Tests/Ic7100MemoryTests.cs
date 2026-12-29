@@ -61,6 +61,18 @@ public class Ic7100MemoryTests
         Assert.Equal("2m call", c.Name);
     }
 
+    // Split is the high digit of the byte, SEL the low one.
+    [Theory]
+    [InlineData(0x00, false, false)]
+    [InlineData(0x01, false, true)]
+    [InlineData(0x10, true, false)]
+    [InlineData(0x11, true, true)]
+    public void TheSelMarkIsReadApartFromSplit(byte value, bool split, bool selected)
+    {
+        var c = Ic7100MemoryCodec.Parse(1, Record(1, 0x01, value, Hz14074, 1, 1, 0, Hz14074, 1, ""))!;
+        Assert.Equal((split, selected), (c.SplitOn, c.Selected));
+    }
+
     [Fact]
     public void TheDataModeByteCounts()
     {
