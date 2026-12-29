@@ -1804,7 +1804,7 @@ namespace Icom_Web_Control.Services
             return CivProtocol.DecodeBcd(reply.Data.AsSpan(1, 5));
         }
 
-        public async Task SetFrequencyHzAsync(RadioVfo vfo, long frequencyHz, CancellationToken cancellationToken = default)
+        public async Task<bool> SetFrequencyHzAsync(RadioVfo vfo, long frequencyHz, CancellationToken cancellationToken = default)
         {
             var bcd = CivProtocol.EncodeBcd(frequencyHz, 5);
             byte[] body;
@@ -1830,11 +1830,10 @@ namespace Icom_Web_Control.Services
             {
                 if (vfo == RadioVfo.A) _state.FrequencyA = frequencyHz;
                 else _state.FrequencyB = frequencyHz;
+                return true;
             }
-            else
-            {
-                _logger.LogWarning("[CivRadioController] Set frequency {Hz} Hz was not acknowledged", frequencyHz);
-            }
+            _logger.LogWarning("[CivRadioController] Set frequency {Hz} Hz was not acknowledged", frequencyHz);
+            return false;
         }
 
         /// <summary>

@@ -459,6 +459,15 @@ namespace Icom_Web_Control.Controllers
             return Ok(new { status = AppStatus.InitializationStatus });
         }
 
+        // The frequency the radio is still on goes with it, for a page that has
+        // already shown the new one.
+        private IActionResult FrequencyRefused(RadioVfo vfo) => StatusCode(409, new
+        {
+            error = "The radio didn't take the frequency."
+                + (Profile.HasMemoryMode ? " If it is on a memory channel, press VFO first." : ""),
+            frequencyHz = vfo == RadioVfo.A ? _radioStateService.FrequencyA : _radioStateService.FrequencyB,
+        });
+
         [HttpPost("frequency/a")]
         public async Task<IActionResult> SetFrequencyA([FromBody] FrequencyRequest request)
         {
@@ -478,7 +487,8 @@ namespace Icom_Web_Control.Controllers
                 // Phase 3: set frequency via the CI-V seam (command 05). The
                 // seam updates RadioStateService on the radio's ACK; the ~3 Hz
                 // poll then confirms the value the radio actually landed on.
-                await _radio.SetFrequencyHzAsync(RadioVfo.A, freq, CancellationToken.None);
+                if (!await _radio.SetFrequencyHzAsync(RadioVfo.A, freq, CancellationToken.None))
+                    return FrequencyRefused(RadioVfo.A);
 
                 _logger.LogInformation("Set Receiver A frequency to {Freq}", freq);
                 _logger.LogInformation("[API] SetFrequencyA completed: freq={Freq}", freq);
@@ -512,7 +522,8 @@ namespace Icom_Web_Control.Controllers
                     return StatusCode(503, new { error = "Radio not connected" });
 
                 // Phase 3: set frequency via the CI-V seam (command 05).
-                await _radio.SetFrequencyHzAsync(RadioVfo.B, freq, CancellationToken.None);
+                if (!await _radio.SetFrequencyHzAsync(RadioVfo.B, freq, CancellationToken.None))
+                    return FrequencyRefused(RadioVfo.B);
 
                 _logger.LogInformation("Set Receiver B frequency to {Freq}", freq);
                 _logger.LogInformation("[API] SetFrequencyB completed: freq={Freq}", freq);

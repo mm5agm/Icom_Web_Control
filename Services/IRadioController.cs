@@ -159,7 +159,8 @@ namespace Icom_Web_Control.Services
         string? ModelId { get; }
 
         Task<long> GetFrequencyHzAsync(RadioVfo vfo, CancellationToken cancellationToken = default);
-        Task SetFrequencyHzAsync(RadioVfo vfo, long frequencyHz, CancellationToken cancellationToken = default);
+        /// <summary>False when the radio refused the frequency or didn't answer.</summary>
+        Task<bool> SetFrequencyHzAsync(RadioVfo vfo, long frequencyHz, CancellationToken cancellationToken = default);
 
         Task<string> GetModeAsync(RadioVfo vfo, CancellationToken cancellationToken = default);
         Task SetModeAsync(RadioVfo vfo, string mode, CancellationToken cancellationToken = default);

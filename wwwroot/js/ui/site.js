@@ -2712,6 +2712,7 @@ window.setApf = setApf;
         });
     }
 
+    // Answers with the reason when the frequency was not set, else nothing.
     async function setFrequency(receiver, freqHz) {
         state._lastFreqSend[receiver] = Date.now();
         try {
@@ -2720,8 +2721,12 @@ window.setApf = setApf;
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ frequencyHz: freqHz })
             });
-            updateFrequencyDisplay(receiver, freqHz);
+            // 409: the radio refused it, and the answer says where it still is.
+            const answer = response.ok ? null : await response.json().catch(() => null);
+            updateFrequencyDisplay(receiver, answer?.frequencyHz || freqHz);
+            if (!response.ok) return answer?.error || "The radio didn't take it.";
         } catch (error) {
+            return 'No answer from the program.';
         }
     }
 

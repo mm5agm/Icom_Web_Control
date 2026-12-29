@@ -78,11 +78,14 @@ namespace Icom_Web_Control.Services
         public Task<long> GetFrequencyHzAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
             => Task.FromResult(vfo == RadioVfo.A ? _freqA : _freqB);
 
-        public Task SetFrequencyHzAsync(RadioVfo vfo, long frequencyHz, CancellationToken cancellationToken = default)
+        // IWC_STUB_REFUSE_FREQ=1: refuse every frequency, as a radio on a memory
+        // channel may, for testing what the pages say.
+        public Task<bool> SetFrequencyHzAsync(RadioVfo vfo, long frequencyHz, CancellationToken cancellationToken = default)
         {
+            if (Environment.GetEnvironmentVariable("IWC_STUB_REFUSE_FREQ") == "1") return Task.FromResult(false);
             if (vfo == RadioVfo.A) { _freqA = frequencyHz; _state.FrequencyA = frequencyHz; }
             else                   { _freqB = frequencyHz; _state.FrequencyB = frequencyHz; }
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<string> GetModeAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
