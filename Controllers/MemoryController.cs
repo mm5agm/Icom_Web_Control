@@ -129,18 +129,31 @@ namespace Icom_Web_Control.Controllers
             return RadioAck(() => _radio.SetMemoryModeAsync(memory, CancellationToken.None), memory ? "memory mode" : "VFO mode");
         }
 
+        // check: a channel typed by number may be empty. Read it first, so the
+        // radio isn't sent to one with nothing in it.
         [HttpPost("radio-select/{ch:int}")]
-        public async Task<IActionResult> RadioSelectChannel(int ch)
+        public async Task<IActionResult> RadioSelectChannel(int ch, [FromQuery] bool check = false)
         {
             var profile = RadioProfile.OrDefault(_radio.ModelId);
             if (!profile.HasMemoryMode)
                 return Conflict(new { error = "IWC can't switch this radio to memory mode." });
             if (ch < 1 || ch > RadioChannelCount)
                 return BadRequest(new { error = "No such channel." });
+            RadioMemoryChannel? c = null;
+            if (check)
+            {
+                if (!_radio.IsConnected)
+                    return StatusCode(503, new { error = "Radio is not connected." });
+                c = await _radioChannels.ReadAsync(ch);
+                if (c == null) return StatusCode(504, new { error = "The radio did not answer the memory read." });
+                if (c.IsEmpty || c.FrequencyHz <= 0) return Conflict(new { error = $"{profile.ChannelLabel(ch)} is empty." });
+            }
             _radioScan.MarkStopped();
             var result = await RadioAck(() => _radio.SelectMemoryChannelAsync(ch, CancellationToken.None), $"channel {ch}");
             if (result is OkObjectResult && profile.MemoryBanks > 0)
                 await RememberBankAsync((ch - 1) / Ic7100MemoryCodec.ChannelsPerBank + 1);
+            if (result is OkObjectResult && c != null)
+                return Ok(new { ok = true, channel = ch, frequencyHz = c.FrequencyHz });
             return result;
         }
 
@@ -645,7 +658,7 @@ namespace Icom_Web_Control.Controllers
 
             var c = await _radioChannels.ReadAsync(ch);
             if (c == null) return StatusCode(504, new { error = "The radio did not answer the memory read." });
-            if (c.IsEmpty || c.FrequencyHz <= 0) return Conflict(new { error = $"Channel {ch} is empty." });
+            if (c.IsEmpty || c.FrequencyHz <= 0) return Conflict(new { error = $"{RadioProfile.OrDefault(_radio.ModelId).ChannelLabel(ch)} is empty." });
 
             var v = string.Equals(vfo, "B", StringComparison.OrdinalIgnoreCase) ? RadioVfo.B : RadioVfo.A;
             // Mode, then filter, then frequency, as Recall does.
@@ -653,7 +666,9 @@ namespace Icom_Web_Control.Controllers
             await Task.Delay(50);
             if (c.Filter is >= 1 and <= 3)
                 await _radio.SetSelectedFilterAsync(v, c.Filter, CancellationToken.None);
-            await _radio.SetFrequencyHzAsync(v, c.FrequencyHz, CancellationToken.None);
+            if (!await _radio.SetFrequencyHzAsync(v, c.FrequencyHz, CancellationToken.None))
+                return StatusCode(502, new { error = "The radio didn't take the frequency."
+                    + (RadioProfile.OrDefault(_radio.ModelId).HasMemoryMode ? " If it is on a memory channel, press MEMO first." : "") });
             if (v == RadioVfo.B) { _radioStateService.ModeB = c.Mode; _radioStateService.FrequencyB = c.FrequencyHz; }
             else                 { _radioStateService.ModeA = c.Mode; _radioStateService.FrequencyA = c.FrequencyHz; }
 

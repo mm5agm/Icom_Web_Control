@@ -287,6 +287,10 @@ export function startIcomRadioPanel(root, cfg) {
         maxPowerW, maxHz, post, wattsHere,
         selected: () => r.sel,
         freq: vfo => r.freq[vfo] ?? 0,
+        channel: cfg.hasRadioMemories ? {
+            state: v => ({ on: v === r.sel && memMode === true, now: memText(v), bank: cfg.memoryBanks ? 'ABCDE'[(bank || 1) - 1] : '' }),
+            go: channelEntered,
+        } : undefined,
     });
 
     // ---- the CW and RTTY windows bring their mode -------------------------
@@ -854,6 +858,25 @@ export function startIcomRadioPanel(root, cfg) {
         } finally {
             chStepping = false;
         }
+    }
+
+    // A channel number typed on the keypad, in the bank in use. As the M.CH
+    // keys: in memory mode the radio goes to it, otherwise the VFO tunes to it.
+    async function channelEntered(v, n) {
+        const ch = cfg.memoryBanks ? ((bank || 1) - 1) * CHANNELS_PER_BANK + n : n;
+        const onRadio = memMode === true && cfg.hasMemoryMode && v === r.sel;
+        if (v !== r.sel) forgetKeep(v);
+        const res = await post(onRadio ? `/api/memory/radio-select/${ch}?check=true`
+            : `/api/memory/radio-channel/${ch}/to-vfo/${v.toLowerCase()}`);
+        if (!res?.ok) return res;
+        if (onRadio) {
+            scanStopped();
+            if (cfg.memoryBanks) { bank = bankOf(ch); showBank(); }
+        }
+        chAt = ch;
+        memKeySays('mchup', ''); memKeySays('mchdn', '');
+        holdMem(v, ch, num((await res.json().catch(() => null))?.frequencyHz), onRadio);
+        return res;
     }
 
     let vfoToMemArm = null;
