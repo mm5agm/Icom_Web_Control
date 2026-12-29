@@ -1223,6 +1223,21 @@ export function startIcomRadioPanel(root, cfg) {
         }, 400);
     }
 
+    // Sets a frequency the panel already shows. If the radio refuses it, the
+    // panel goes back to the one the radio is still on.
+    async function sendFreq(v, hz) {
+        const res = await post(`/api/cat/frequency/${v.toLowerCase()}`, { frequencyHz: hz });
+        if (res?.status !== 409) return res;
+        const still = num((await res.json().catch(() => null))?.frequencyHz);
+        if (still > 0) {
+            r.freq[v] = still;
+            panel.setFrequency(v, still);
+            checkBand(v);
+            refreshSeg(v);
+        }
+        return res;
+    }
+
     // ---- click-to-tune on the scope ---------------------------------------
     // The rule is in spectrum-tune-icom.js, shared with the pop-out spectrum.
     const spectrumTarget = (v, hz) => clickTarget(hz);
@@ -1233,7 +1248,7 @@ export function startIcomRadioPanel(root, cfg) {
         panel.setFrequency(v, to);
         checkBand(v);
         refreshSeg(v);
-        post(`/api/cat/frequency/${v.toLowerCase()}`, { frequencyHz: to });
+        sendFreq(v, to);
         if (mode && mode !== r.mode[v]) post(`/api/cat/mode/${v.toLowerCase()}`, { mode });
     }
 
@@ -1264,7 +1279,7 @@ export function startIcomRadioPanel(root, cfg) {
         panel.setFrequency(v, next);
         checkBand(v);
         refreshSeg(v);
-        post(`/api/cat/frequency/${v.toLowerCase()}`, { frequencyHz: next });
+        sendFreq(v, next);
     }
 
     // The dial: one STEP per notch, on the step grid.
@@ -1299,7 +1314,8 @@ export function startIcomRadioPanel(root, cfg) {
             let sent = null;
             while (w.to !== sent) {
                 sent = w.to;
-                await post(`/api/cat/frequency/${vfo.toLowerCase()}`, { frequencyHz: sent });
+                const res = await sendFreq(vfo, sent);
+                if (res?.status === 409) { w.to = null; w.until = 0; break; }
             }
         } finally {
             w.busy = false;

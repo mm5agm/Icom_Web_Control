@@ -43,6 +43,26 @@ public class CivRadioControllerReplayTests
         Assert.All(bus.SentHex.Skip(1), h => Assert.StartsWith("FE FE B6 E0", h));
     }
 
+    // 05 for the VFO in use, 25 01 for the other one.
+    [Theory]
+    [InlineData(RadioVfo.A, "FE FE B6 E0 05 00 00 50 45 01 FD")]
+    [InlineData(RadioVfo.B, "FE FE B6 E0 25 01 00 00 50 45 01 FD")]
+    public async Task ARefusedFrequencyIsReportedAndNotShown(RadioVfo vfo, string frame)
+    {
+        var (c, bus, state) = await Connected();
+        long Shown() => vfo == RadioVfo.A ? state.FrequencyA : state.FrequencyB;
+        long was = Shown();
+
+        bus.Answer(frame, FromRadio(CivProtocol.AckNg));
+        Assert.False(await c.SetFrequencyHzAsync(vfo, 145_500_000));
+        Assert.Contains(frame, bus.SentHex);
+        Assert.Equal(was, Shown());
+
+        bus.Answer(frame, FromRadio(CivProtocol.AckOk));
+        Assert.True(await c.SetFrequencyHzAsync(vfo, 145_500_000));
+        Assert.Equal(145_500_000, Shown());
+    }
+
     [Fact]
     public async Task ConnectSendsOnlyReadsAndTheScopeOn()
     {
