@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using RadioWebControl.Core.Services.TxSafety;
 using Icom_Web_Control.Services.Civ;
 
 namespace Icom_Web_Control.Services
@@ -225,12 +226,15 @@ namespace Icom_Web_Control.Services
         }
 
 
-        private async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
+        internal async Task HandleClientAsync(TcpClient client, CancellationToken cancellationToken)
         {
             var remoteEndPoint = client.Client.RemoteEndPoint;
             var clientId = remoteEndPoint != null
                 ? $"rigctld-{remoteEndPoint}"
                 : "rigctld-unknown";
+            // A lost network must end the read below, or PTT is never released.
+            if (!DeadLink.Watch(client.Client))
+                _logger.LogDebug("[{ClientId}] Lost-connection checks not available", clientId);
             var stream = client.GetStream();
             var buffer = new byte[1024];
             var pending = new StringBuilder();
