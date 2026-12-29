@@ -10,6 +10,17 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre26 (2026-12-29)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre25 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **The VFO box names the memory channel while the radio scans.** During S.SCAN, or the radio's own memory or mode select scan, the Radio page shows the channel the scan is on, such as **M13**, or **B-05** on the IC-7100. It stays when you stop the scan, and M.CH goes on from there. The radio can't tell IWC its channel, so IWC finds it from the frequency. If two channels share a frequency it uses the one marked SEL, or shows both. If you have changed channels on the radio itself, press M▸VFO and then READ AGAIN. (Asked for by a user.)
+- **A VFO keeps its memory channel.** Put VFO A on a memory channel with MEMO, select VFO B, and then select A again: IWC sends the radio back to that channel. This works when you change VFO on the Radio page, not on the radio itself. Pressing the VFO key ends it. (Asked for by a user.)
+- **The MEMORIES key has moved** to the Memory group on the Radio page, with MEMO, BANK and the other memory keys. (Asked for by a user.)
+- **Fixed: an error on a new install** when several pages opened at once, before IWC had made its labels file.
+
+**Tested** on Windows with simulated radios only. **Not tested yet:** any of these on a real radio, macOS and Linux.
+
 ### v1.7.2-pre25 (2026-12-28)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre24 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

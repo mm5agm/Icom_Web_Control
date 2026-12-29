@@ -2,7 +2,7 @@
 
 ## DX Spots List
 
-Click the **DX Spots** button on the toolbar to open a list of DX cluster spots filtered to the current band. This complements the spectrum overlay — and unlike the overlay, it works **whether or not you have an SDR connected**.
+Click the **DX Spots** button on the toolbar to open a list of DX cluster spots filtered to the current band. This complements the spectrum overlay — and unlike the overlay, it works **whether or not the spectrum is showing**.
 
 If no DX cluster is set up yet, the empty list has a **Set up the DX cluster** button. It asks for the cluster's host and port and your login callsign, switches the cluster on and saves those four settings, without leaving the page. Everything else about the cluster stays on the Settings page.
 
@@ -111,7 +111,7 @@ The list of watched calls is saved across app restarts in your user settings fil
 
 ## DX Cluster
 
-Connect to a DX cluster server to overlay live DX spots on the SDR spectrum display. Spots appear as small yellow callsign labels at each spot's frequency on the spectrum panel; clicking a spot tunes VFO A exactly to that frequency. See [Spectrum Display](spectrum.md#spectrum-display) for how the overlay behaves on crowded bands.
+Connect to a DX cluster server to overlay live DX spots on the spectrum display. Spots appear as small yellow callsign labels at each spot's frequency on the spectrum panel; clicking a spot tunes VFO A exactly to that frequency. See [Spectrum Display](spectrum.md#spectrum-display) for how the overlay behaves on crowded bands.
 
 There is **no default cluster server** — pick one you have access to. The connection is only made when you tick the **Enable** switch below.
 

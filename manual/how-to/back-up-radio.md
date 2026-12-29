@@ -23,7 +23,7 @@ At the bottom of the Settings page (below the Save Settings button) are two butt
 
 | File in the zip | What it contains |
 |---|---|
-| `appsettings.user.json` | Radio model, COM port, baud rate, band plan, SDR settings, DX cluster login and watch list, CW memory messages, external app paths, per-band Width/Shift/Mode/Antenna memory, RF Gain, Squelch, antenna selections |
+| `appsettings.user.json` | Radio model, COM port, baud rate, band plan, DX cluster login and watch list, CW memory messages, external app paths, per-band Width/Shift/Mode/Antenna memory, RF Gain, Squelch, antenna selections |
 | `memories.json` | Your radio memory channels (with all advanced fields) |
 | `memory-banks.json` | Saved memory banks (named sets) |
 | `calibration.user.json` | Meter calibration overrides (if you've adjusted any meter scales) |
@@ -45,7 +45,7 @@ Under the export buttons, **Saved backups** lists every zip in the `Backups` fol
 
 Either way, each replaced file is preserved as a `.bak` Each replaced file is preserved as a `.bak` in `%APPDATA%\MM5AGM\Icom Web Control\` so you can recover if the import causes problems. If anything goes wrong mid-import, every file written so far is rolled back automatically.
 
-**You must restart IWC after importing.** Most services (radio connection, DX cluster, SDR streaming, rigctld server) only read their files at startup, so changes only take full effect after a restart. The app displays a reminder when the import completes.
+**You must restart IWC after importing.** Most services (radio connection, DX cluster, rigctld server) only read their files at startup, so changes only take full effect after a restart. The app displays a reminder when the import completes.
 
 **Typical use cases:**
 

@@ -136,7 +136,7 @@ The Settings page → Voice Control section has a **Diagnostics** block that sho
 - **Check the microphone.** If the `Rejected` line is empty or nonsense every time, the recogniser is probably listening to the wrong device — most often the IC-7300's **"USB Audio CODEC"**, which grabs the Windows default slot when you plug the radio in, so the engine is hearing the radio's receive audio, not you. Pick your real microphone in Settings → Voice Control → **Microphone** (see [Enabling voice control](#enabling-voice-control)).
 - **No spoken confirmation?** If commands work but you hear nothing, the announcements are going to the wrong output (again, often the radio's "USB Audio CODEC") — pick your speakers/headset in Settings → Voice Control → **Announcement speaker**.
 - If the log shows `Rejected (best alt: '<your phrase>')` and your phrase looks correct, the grammar wording isn't matching what you said. Try one of the alternative phrasings listed in [What you can say](#what-you-can-say), or open a [GitHub discussion](https://github.com/mm5agm/Icom_Web_Control/discussions/new?category=ideas) and propose a new phrasing.
-- The raw log file lives at `%APPDATA%\MM5AGM\Icom Web Control\logs\iwc-YYYYMMDD.log` if you ever need the unfiltered version (e.g. CAT command traffic, SDR worker status, etc.), but the Diagnostics page is the right tool for voice-specific issues.
+- The raw log file lives at `%APPDATA%\MM5AGM\Icom Web Control\logs\iwc-YYYYMMDD.log` if you ever need the unfiltered version (e.g. CI-V command traffic), but the Diagnostics page is the right tool for voice-specific issues.
 
 **"Tune up" doesn't seem to do much.**
 
