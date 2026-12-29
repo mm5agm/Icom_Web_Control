@@ -269,7 +269,7 @@ export function startIcomWindows(windows, ctx) {
         return out;
     })();
 
-    const entry = frequencyEntryWindow(kit, { post: ctx.post, freq: ctx.freq, dual: false, maxHz: ctx.maxHz });
+    const entry = frequencyEntryWindow(kit, { post: ctx.post, freq: ctx.freq, dual: false, maxHz: ctx.maxHz, channel: ctx.channel });
 
     // The IC-7300's CI-V has no command that sends RTTY text (17 is CW only).
     const rttySend = slot('rtty', 'rttySend');

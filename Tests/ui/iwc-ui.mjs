@@ -1055,6 +1055,29 @@ test('/radio: after MEMO the M.CH keys select the radio channel, and VFO puts th
     } finally { await page.close(); }
 });
 
+test('/radio: the ENT keypad takes a memory channel number', async () => {
+    const page = await radioPage();
+    try {
+        const lit = () => page.eval(`[...document.querySelectorAll('.rp-wbtns [aria-pressed="true"]')].map(b => b.textContent).join()`);
+        const enter = async (first, want) => {
+            await page.clearWrites();
+            await page.click('.rp-vfo-head .rp-chip.ent:not(.hidden)');
+            await page.waitFor(`document.querySelector('.rp-wentry')?.getClientRects().length > 0`, { what: 'the keypad' });
+            expect(await lit() === first, `opened on "${await lit()}", not ${first}`);
+            if (first === 'FREQ') await page.eval(`[...document.querySelectorAll('.rp-wbtns button')].find(b => b.textContent === 'CHANNEL').click()`);
+            await page.eval(`(() => { const k = t => [...document.querySelectorAll('.rp-wpad button, .rp-wbtns button')].find(b => b.textContent === t).click(); k('1'); k('4'); k('ENTER'); })()`);
+            await waitForPaths(page, 1, 'the channel');
+            const w = await memPaths(page);
+            expect(JSON.stringify(w) === JSON.stringify([want]), `wrote ${JSON.stringify(w)}`);
+        };
+        await enter('FREQ', '/api/memory/radio-channel/14/to-vfo/a');
+        await clickButton(page, '.rp-mem-keys', 'MEMO');
+        await waitForPaths(page, 2, 'memory mode');
+        await enter('CHANNEL', '/api/memory/radio-select/14?check=true');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/radio: a VFO left in memory mode goes back to its channel when it is selected again', async () => {
     const page = await radioPage();
     const paths = async () => (await page.writes()).map(w => w.path)
