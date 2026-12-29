@@ -3744,6 +3744,7 @@ namespace Icom_Web_Control.Services
                 Mode          = NameForMode(rxMode, (rxDataTone >> 4) != 0),
                 Filter        = rxFilter is >= 1 and <= 3 ? rxFilter : 1,
                 SplitOn       = (split >> 4) != 0,
+                Selected      = (split & 0x0F) != 0,
                 TxFrequencyHz = txFreq,
                 TxMode        = NameForMode(txMode, (txDataTone >> 4) != 0),
                 Name          = name,

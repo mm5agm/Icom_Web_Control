@@ -16,3 +16,17 @@ export function nextChannel(used, at, dir, bank = 0) {
         ? list.find(c => c.channel > at) ?? list[0]
         : list.findLast(c => c.channel < at) ?? list[list.length - 1];
 }
+
+/**
+ * The channels a radio's own memory scan can be on, from its frequency. Those
+ * the scan visits come first: marked SEL (select), and in the bank. A test that
+ * leaves none is dropped, as the marks and the bank may have been changed on
+ * the radio since IWC read them.
+ */
+export function channelsAt(used, hz, { select = false, bank = 0 } = {}) {
+    let list = hz > 0 ? (used ?? []).filter(c => c.frequencyHz === hz) : [];
+    const keep = test => { const some = list.filter(test); if (some.length) list = some; };
+    if (select) keep(c => c.selected);
+    if (bank) keep(c => bankOf(c.channel) === bank);
+    return list;
+}

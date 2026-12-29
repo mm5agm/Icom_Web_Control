@@ -39,7 +39,7 @@ import { PopoutHost } from '/js/popout/popout.js';
 import { reportSpectrumPanes } from '/js/ui/spectrum-panes-report.js';
 import { MODES, spectrumTarget as clickTarget } from '/js/ui/spectrum-tune-icom.js';
 import { SpectrumSpotList } from '/js/dx/rbn-spots.js';
-import { CHANNELS_PER_BANK, bankOf, nextChannel } from '/js/ui/channel-step.js';
+import { CHANNELS_PER_BANK, bankOf, channelsAt, nextChannel } from '/js/ui/channel-step.js';
 
 const BANDS = ['160m', '80m', '60m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '4m'];
 // The IC-7300's modes as IWC shows them (CW-L is CW-R, RTTY-U is RTTY-R,
@@ -426,7 +426,16 @@ export function startIcomRadioPanel(root, cfg) {
     // itself was sent to (radio: true) needs memory mode and the selected VFO.
     const memHeld = { A: null, B: null };     // { ch, hz, radio }
     let memShown = '|';
+    // While the radio's own memory scan runs the channel is looked up from the
+    // frequency, in the list IWC keeps (Toine, D#318). scanLook: the scan's kind.
+    let scanLook = null;
+    const scanFound = () => (scanLook ? channelsAt(chCache, r.freq[r.sel], { select: scanLook === 'select', bank: cfg.memoryBanks ? bank : 0 }) : []);
     function memText(v) {
+        if (scanLook) {
+            const found = v === r.sel && memMode === true ? scanFound() : [];
+            // Two on the same frequency are both named; more say nothing useful.
+            return found.length <= 2 ? found.map(c => chName(c.channel)).join(' / ') : '';
+        }
         const m = memHeld[v];
         return m && m.hz > 0 && m.hz === r.freq[v] && (!m.radio || (memMode === true && v === r.sel)) ? chName(m.ch) : '';
     }
@@ -434,6 +443,7 @@ export function startIcomRadioPanel(root, cfg) {
         if (memText('A') + '|' + memText('B') !== memShown) refreshFlags();
     }
     function holdMem(v, ch, hz, radio = false) {
+        scanLook = null;
         memHeld[v] = ch ? { ch, hz, radio } : null;
         refreshMemChip();
     }
@@ -452,7 +462,9 @@ export function startIcomRadioPanel(root, cfg) {
     // The radio has gone, or is about to go, from memory mode to a VFO.
     function leaveMemory(from) {
         if (memMode !== true) return;
-        const m = memHeld[from]?.radio ? memHeld[from] : null;
+        const found = scanFound();
+        const m = found.length === 1 ? { ch: found[0].channel, hz: found[0].frequencyHz } : memHeld[from]?.radio ? memHeld[from] : null;
+        scanLook = null;
         memKeep[from] = { ch: m?.ch ?? 0, hz: m?.hz ?? 0 };
         memMode = false;
         scanStopped();
@@ -725,7 +737,7 @@ export function startIcomRadioPanel(root, cfg) {
     showBank();
     async function setMemMode(memory) {
         const res = await post(`/api/memory/radio-mode/${memory ? 'memory' : 'vfo'}`);
-        if (res?.ok) { memMode = memory; scanStopped(); showMemMode(); }
+        if (res?.ok) { memMode = memory; scanLook = null; scanStopped(); showMemMode(); }
         else memKeySays(memory ? 'memomode' : 'vfomode', res?.status === 503 ? 'NO RADIO' : 'FAILED', false);
         return !!res?.ok;
     }
@@ -736,9 +748,25 @@ export function startIcomRadioPanel(root, cfg) {
     const scan = scanKeys(panel, {
         onStart: kind => {
             memHeld.A = memHeld.B = null;
+            scanLook = MEMORY_SCANS.includes(kind) ? kind : null;
+            if (scanLook) loadChannels().then(refreshMemChip);
             if (MEMORY_SCANS.includes(kind)) memMode = true;
             else if (VFO_SCANS.includes(kind)) memMode = false;
             showMemMode();
+        },
+        // The channel it stopped on stays in the box, and M.CH goes on from it.
+        // A moment later, so the last frequency has arrived.
+        onStop: () => {
+            const kind = scanLook;
+            if (kind) setTimeout(() => {
+                if (scanLook !== kind || scan.running) return;
+                const found = scanFound();
+                if (found.length !== 1) { scanLook = null; return refreshMemChip(); }
+                const c = found[0];
+                chAt = c.channel;
+                memKeySays('mchup', ''); memKeySays('mchdn', '');
+                holdMem(r.sel, c.channel, c.frequencyHz, true);
+            }, 1500);
         },
     });
     // A mode, channel or bank change stops the radio's scan (IWC tells the
@@ -787,7 +815,7 @@ export function startIcomRadioPanel(root, cfg) {
 
     // A channel's frequency from the list IWC keeps; 0 if it is empty or not
     // read. Nothing on the keys says READING for this.
-    async function channelHz(ch) {
+    async function loadChannels() {
         try {
             if (!chCache) {
                 const res = await fetch('/api/memory/radio-channels');
@@ -795,6 +823,9 @@ export function startIcomRadioPanel(root, cfg) {
                 if (list.length) chCache = list.filter(c => !c.isEmpty);
             }
         } catch { /* no list: no chip */ }
+    }
+    async function channelHz(ch) {
+        await loadChannels();
         return num(chCache?.find(c => c.channel === ch)?.frequencyHz);
     }
 

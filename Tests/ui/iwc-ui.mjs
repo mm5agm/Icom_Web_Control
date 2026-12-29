@@ -1248,6 +1248,34 @@ test('/radio: S.SCAN starts the select memory scan, and RADIO SCAN sets resume o
     } finally { await page.close(); }
 });
 
+test('/radio: S.SCAN shows the channel it is on, and keeps the one it stops on', async () => {
+    const page = await radioPage([
+        { channel: 1, isEmpty: false, frequencyHz: 7_074_000, mode: 'USB', name: '', selected: true },
+        { channel: 2, isEmpty: false, frequencyHz: 7_100_000, mode: 'USB', name: '', selected: false },
+        { channel: 3, isEmpty: false, frequencyHz: 7_100_000, mode: 'USB', name: '', selected: true },
+    ]);
+    const has = (re, what) => page.waitFor(`${re}.test(document.querySelectorAll('.rp-chips')[0].textContent)`, { what });
+    try {
+        await page.state('ActiveVfo', 0);
+        await page.state('FrequencyA', 7_074_000);
+        await clickButton(page, '.rp-mem-keys', 'S.SCAN');
+        await waitForScanWrites(page, 1, 'the select scan');
+        await has('/(M|A-)01/', 'channel 1 in the VFO box');
+        await page.state('FrequencyA', 7_100_000);
+        await has('/(M|A-)03/', 'channel 3, the one marked SEL');
+        await page.state('FrequencyA', 7_200_000);
+        await has('/^(?!.*(M|A-)0[123])/', 'no channel on a frequency that has none');
+        await page.state('FrequencyA', 7_100_000);
+        await clickButton(page, '.rp-mem-keys', 'S.SCAN');
+        await waitForScanWrites(page, 2, 'the stop');
+        await sleep(2000);
+        await has('/(M|A-)03/', 'channel 3 after the scan stopped');
+        await page.state('FrequencyA', 7_074_000);
+        await has('/^(?!.*(M|A-)0[123])/', 'no channel once tuned away after the scan');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 // A channel stored at the radio's front panel is not in the list IWC keeps
 // until READ AGAIN, which must ask for a fresh reading. Nothing is written.
 for (const label of [M_TO_VFO, VFO_TO_M, 'M.CLR'])

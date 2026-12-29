@@ -629,8 +629,8 @@ namespace Icom_Web_Control.Controllers
             return Ok(new
             {
                 channels = channels.Select(c => c.IsEmpty || c.FrequencyHz <= 0
-                    ? new { channel = c.Channel, isEmpty = true, frequencyHz = 0L, mode = "", name = "" }
-                    : new { channel = c.Channel, isEmpty = false, frequencyHz = c.FrequencyHz, mode = c.Mode, name = c.Name.Trim() }),
+                    ? new { channel = c.Channel, isEmpty = true, frequencyHz = 0L, mode = "", name = "", selected = false }
+                    : new { channel = c.Channel, isEmpty = false, frequencyHz = c.FrequencyHz, mode = c.Mode, name = c.Name.Trim(), selected = c.Selected }),
                 misses,
             });
         }
