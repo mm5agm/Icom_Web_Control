@@ -10,6 +10,14 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre27 (2026-12-29)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre26 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **Safety: transmit is switched off if WSJT-X's network connection is lost.** If WSJT-X, or another program using the same connection, had the radio transmitting from a different computer and the network failed, IWC didn't notice, and only the 3-minute cut-off would stop the transmission. IWC now notices in about 10 seconds and switches transmit off, repeating the command until the radio confirms it.
+
+**Tested** with unit tests. Noticing a lost connection was timed on real connections between Windows and Linux, and took 5 to 12 seconds. **Not tested yet:** a real radio transmitting, and macOS.
+
 ### v1.7.2-pre26 (2026-12-29)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre25 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
