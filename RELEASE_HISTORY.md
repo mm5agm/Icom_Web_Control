@@ -10,6 +10,16 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre28 (2026-12-29)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre27 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **Go to a memory channel by its number.** On the Radio page, the keypad that **ENT** opens now has **FREQ** and **CHANNEL** keys. With **CHANNEL** lit, type a number from 1 to 99 and press **ENTER**. After **MEMO** the keypad opens on **CHANNEL** and the radio goes to that channel; otherwise the VFO is tuned to it. On the IC-7100 the number is in the bank you are using. An empty channel isn't gone to: the keypad stays open and says it is empty. If you put the radio in memory mode on the radio itself, press **MEMO** first, because the radio doesn't tell IWC. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/reference/radio-panel.html#channel-on-the-ent-keypad). (Asked for by a user.)
+- **The keypads say when a frequency isn't set.** If the radio refuses a frequency, the keypads on the Radio and Classic pages stay open and give the reason, and the dial goes back to where the radio is. Before, they closed and nothing had changed. (Reported by a user.)
+- **Fixed: the S-meter read too high just above S9.** The number and the needle are now right between the marks. The S-meter history labels were also in the wrong places, so the history and the meter didn't agree. (Reported by a user.)
+
+**Tested** on Windows with simulated radios only. **Not tested yet:** any of these on a real radio, macOS and Linux.
+
 ### v1.7.2-pre27 (2026-12-29)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre26 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
