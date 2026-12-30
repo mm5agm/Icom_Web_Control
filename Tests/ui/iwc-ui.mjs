@@ -618,6 +618,30 @@ test('/radio: live state reaches the VFO box', async () => {
     } finally { await page.close(); }
 });
 
+test('/radio-s: has every control /radio has, none hidden or cut off', async () => {
+    const controls = async path => {
+        const page = await radioPage(RADIO_CHANNELS, path);
+        try {
+            await sleep(800);
+            return await page.eval(`(() => {
+                const board = document.querySelector('.rp-group').parentElement.parentElement.getBoundingClientRect();
+                return [...document.querySelectorAll('button, select, input, a[href], [role=slider]')]
+                    .filter(e => !e.closest('.rp-cknob, .rp-slider, .rp-clar svg') && e.getClientRects().length)
+                    .map(e => {
+                        const c = e.getBoundingClientRect();
+                        const cut = e.closest('.rp-groups') && (c.bottom > board.bottom + 1 || c.right > board.right + 1);
+                        return (e.getAttribute('aria-label') || e.querySelector('.rp-skey-label')?.textContent || e.textContent.trim() || e.title) + (cut ? ' (cut off)' : '');
+                    });
+            })()`);
+        } finally { await page.close(); }
+    };
+    const radio = await controls('/radio'), left = await controls('/radio-s');
+    expect(radio.length > 40, `only ${radio.length} controls found on /radio`);
+    expect(!left.some(n => n.endsWith('(cut off)')), `cut off: ${left.filter(n => n.endsWith('(cut off)')).join(', ')}`);
+    const missing = radio.filter(n => { const i = left.indexOf(n); if (i >= 0) left.splice(i, 1); return i < 0; });
+    expect(missing.length === 0, `not on /radio-s: ${missing.join(', ')}`);
+});
+
 test('/radio-s: a slider for each small knob, and each sends its own setting', async () => {
     const page = await radioPage(RADIO_CHANNELS, '/radio-s');
     try {
@@ -626,7 +650,7 @@ test('/radio-s: a slider for each small knob, and each sends its own setting', a
             await page.state(p, v);
         expect(await page.eval(`document.querySelectorAll('.rp-cknob').length`) === 0, 'the two-part knobs are still there');
         const names = await page.eval(`[...document.querySelectorAll('.rp-slider .rp-sl-name')].map(e => e.textContent).join('|')`);
-        expect(names === 'CLARIFIER|AF GAIN|RF · SQL|PBT INNER|PBT OUTER|NOTCH|NR LEVEL|MIC GAIN|COMP LEVEL|RF POWER|MONITOR|CW SPEED|CW PITCH', `sliders are ${names}`);
+        expect(names === 'CLARIFIER|AF GAIN|RF GAIN|SQUELCH|PBT INNER|PBT OUTER|NOTCH|NR LEVEL|MIC GAIN|COMP LEVEL|RF POWER|MONITOR|CW SPEED|CW PITCH', `sliders are ${names}`);
         expect(await page.eval(`document.querySelectorAll('.rp-slider.idle').length`) === 0, 'a slider with a known value is dimmed');
         await sleep(800);
         const up = async (name, sent) => {
@@ -638,7 +662,11 @@ test('/radio-s: a slider for each small knob, and each sends its own setting', a
             expect(got.length === 1 && got[0] === sent, `${name} sent ${JSON.stringify(got)}, expected ${sent}`);
         };
         await up('AF GAIN', '/api/cat/afgain/a 105');
-        await up('RF · SQL', '/api/cat/rfgain/a {"value":205}');
+        await up('RF GAIN', '/api/cat/rfgain/a {"value":205}');
+        const note = () => page.eval(`document.querySelector('.rp-group-note').textContent`);
+        expect(await note() === '', `squelch open, the badge says ${await note()}`);
+        await up('SQUELCH', '/api/cat/squelch/a {"value":5}');
+        expect(await note() === 'SQL 2%', `squelch at 5 of 255, the badge says ${await note()}`);
         await up('PBT INNER', '/api/cat/pbt/inner {"value":129}');
         await up('PBT OUTER', '/api/cat/pbt/outer {"value":129}');
         await up('NOTCH', '/api/cat/manualnotchfreq/a {"frequencyHz":129}');

@@ -62,7 +62,7 @@ Each part is described below.
 - **The main dial** tunes the selected VFO one step at a time. The **−** and **+** keys under it tune down or up by one step, landing on a whole step as the radio's dial does. Press **STEP** to go through 10 Hz, 50 Hz, 100 Hz, 500 Hz, 1 kHz, 5 kHz and 10 kHz; this browser remembers it.
 
   Dragged, the dial behaves like a weighted knob. Turned slowly, each tenth of a turn is one step, so fine tuning is exact. Spin it faster than about one and a half turns a second and each step goes further, up to eight times as far at four turns a second. Let go while spinning fast and it runs on for a moment, slowing down; click it, or turn the mouse wheel over it, to stop it. After a slow turn it stops dead. The mouse wheel is always one step a notch. The idea comes from the tuning dial in Brian Clark's IC-7300-Scope. *New in v1.6.0.*
-- **AF / RF·SQL**: the inner knob is the AF gain (volume), the outer ring the RF gain and squelch, like the radio's own knob set to RF+SQL. Up to the middle it is the RF gain; past the middle it raises the squelch, and the text under it says **SQL**. It stops at the middle, so turning the RF gain right up can't mute the receiver by mistake: pause for a moment, then turn on. *The squelch is new in v1.7.2-pre16.*
+- **AF / RF·SQL**: the inner knob is the AF gain (volume), the outer ring the RF gain and squelch, like the radio's own knob set to RF+SQL. Up to the middle it is the RF gain; past the middle it raises the squelch, and the text under it says **SQL**. It stops at the middle, so turning the RF gain right up can't mute the receiver by mistake: pause for a moment, then turn on. *The squelch is new in v1.7.2-pre16.* While the squelch is above zero, an amber **SQL** badge shows above the knobs: weak signals and band noise are then silent, which can look like a fault. Radio-S has the badge too. *New in v1.7.2-pre29.*
 - **TWIN PBT**: inner and outer passband tuning. Both at the centre is no shift.
 - **NOTCH / NR**: the inner knob is the manual notch position, the outer ring the noise reduction level.
 - **MIC / COMP**: the inner knob is the mic gain, the outer ring the compressor level. **POWER / MONI**: the inner knob is the RF power, the outer ring the monitor level. **SPEED / PITCH** is the CW keyer speed and the CW pitch.
@@ -75,8 +75,8 @@ Each part is described below.
 - **Drag** the handle, or drag anywhere along the track: the handle moves with the mouse from where it is, so a press on the track by itself changes nothing.
 - **−** and **+** at the ends, or the **mouse wheel** over the slider, move it one step at a time.
 - With the keyboard, **Tab** to a slider and use the **arrow** keys for one step, or **Page Up** and **Page Down** for ten.
-- **RF · SQL**, the two **PBT** sliders, **NOTCH** and the clarifier have their middle marked, and a drag catches there. **Double-click** one to put it back to the middle.
-- **RF · SQL** is the RF gain to the left of the middle and the squelch to the right. The wheel and the **−** and **+** keys stop at the middle: pause for a moment, then go on.
+- The two **PBT** sliders, **NOTCH** and the clarifier have their middle marked, and a drag catches there. **Double-click** one to put it back to the middle.
+- **RF GAIN** and **SQUELCH** each have their own slider here.
 - The clarifier slider covers 1 kHz either way. Its **−** and **+** keys go further.
 - A slider is dimmed until IWC knows the radio's setting.
 

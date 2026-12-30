@@ -23,26 +23,6 @@ export function rfSqlStep(rf, sql, dir, rested) {
     return to('rf', rf);
 }
 
-/**
- * The same control as one slider (Radio-S), -255 to 255: RF gain left of the
- * centre, squelch right of it, 0 for full RF gain and no squelch.
- */
-export const rfSqlPosition = (rf, sql) => (rf == null ? null : sql > 0 ? Math.min(MAX, sql) : Math.min(MAX, rf) - MAX);
-
-/**
- * What to send when that slider moves to `to`: { rf?, sql? }, only what
- * changes. An unknown squelch is left alone. Going up into the squelch from
- * the RF gain half opens the RF gain fully first; moving within the squelch
- * half leaves the RF gain as it is.
- */
-export function rfSqlTo(to, rf, sql) {
-    const out = {};
-    const wantRf = to <= 0 ? MAX + to : sql > 0 ? rf : MAX;
-    if (wantRf !== rf) out.rf = wantRf;
-    if (sql != null && Math.max(0, to) !== sql) out.sql = Math.max(0, to);
-    return out;
-}
-
 /** Where the ring points, 0-1: RF gain to the middle, squelch above it. */
 export function rfSqlFraction(rf, sql) {
     if (rf == null) return null;
