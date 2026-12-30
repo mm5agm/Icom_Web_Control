@@ -10,6 +10,16 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre29 (2026-12-30)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre28 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **New view: Radio-S, with sliders instead of small knobs.** It is under **Views**, and is the Radio page with a slider in place of each small knob, for anyone who finds the two-part knobs awkward. Drag a slider, use its **−** and **+** keys, the mouse wheel, or the arrow keys. RF gain and squelch each have their own slider. Pressing on a track without dragging changes nothing. The Radio page is still there. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/reference/radio-panel.html#radio-s-sliders-instead-of-small-knobs).
+- **A warning when the squelch is up.** While the squelch is above zero, an amber **SQL** badge shows above the receiver controls on Radio and Radio-S. Weak signals and band noise are then silent, which can look like a fault.
+- **A memory's number while M▸SCAN is in use.** On the Radio page, with **CHANNEL** lit on the keypad, the number you type is now that memory's place in the list being scanned. The scan stops there. Before, it went to the radio's own channel of that number. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/how-to/memories.html#going-to-a-memory-by-its-number). (Asked for by a user.)
+
+**Tested** on Windows with simulated radios only. **Not tested yet:** any of these on a real radio, macOS and Linux.
+
 ### v1.7.2-pre28 (2026-12-29)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre27 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
