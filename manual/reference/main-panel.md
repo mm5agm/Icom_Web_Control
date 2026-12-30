@@ -68,7 +68,7 @@ Click a button to launch the application. If it is already running, it is brough
 
 The **WSJT-X** button also shows a red **TX** badge when WSJT-X is currently transmitting.
 
-**POWER button** (top right) turns the radio on or off. The button is green when the radio is on and red when it is off.
+**POWER button** (top right) turns the radio on or off. The button is green when the radio is on and red when it is off. If IWC can't open the radio's port, nothing is sent, the button stays red, and the log says why.
 
 **UTC clock** — a yellow `HH:MM:SS Z` clock sits just left of the Buy Me a Coffee button. Amateur radio operates on UTC for logging, contests and beacon schedules, so the time is always visible regardless of your PC's local time zone.
 

@@ -10,6 +10,16 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre30 (2026-12-30)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre29 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **STEP opens a list.** On the Radio and Radio-S pages, **STEP** now lists all the tuning steps, with the one in use ticked. Before, each press went on to the next step, so you had to click through them all. **−** and **+** still tune one step a click. (Asked for by a user.)
+- **The place number while M▸SCAN runs.** While it runs, and after it stops, the VFO box shows the memory's place in the list, such as **SCAN 3**. It is the same number you can type on the keypad with **CHANNEL** lit. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/how-to/memories.html#going-to-a-memory-by-its-number). (Asked for by a user.)
+- **Fixed: POWER could say ON when nothing had been sent.** This happened if IWC couldn't open the radio's port. On the Radio and Radio-S pages the key now says **FAILED**: hold the mouse over it to see why. On the Classic page the button stays red, and the log says why.
+
+**Tested** on Windows with simulated radios, and the POWER fix also with a port that doesn't exist. **Not tested yet:** any of these on a real radio, macOS and Linux.
+
 ### v1.7.2-pre29 (2026-12-30)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre28 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
