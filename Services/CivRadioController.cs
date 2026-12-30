@@ -569,26 +569,7 @@ namespace Icom_Web_Control.Services
                     return false;
                 }
 
-                // Tell the operator *why* the port didn't open. The common
-                // pre-alpha case is a wrong/re-enumerated COM number (radio off,
-                // cable in a different USB socket, driver not loaded) — surface
-                // the configured port and the list actually present so the fix
-                // is obvious without digging through logs or Device Manager.
-                // Access denied means another program holds the port (YWC #460), so
-                // say that plainly, not "may be"; the loop keeps trying either way.
-                var available = System.IO.Ports.SerialPort.GetPortNames();
-                if (!RadioWebControl.Core.Services.SerialPortPaths.IsPresent(port, available))
-                {
-                    var list = available.Length > 0
-                        ? string.Join(", ", available.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
-                        : "none";
-                    _state.ConnectionStatusText =
-                        ConnectFailureText.Describe(ConnectFailure.PortMissing, port) + $" Ports available now: {list}.";
-                }
-                else
-                {
-                    _state.ConnectionStatusText = ConnectFailureText.Describe(_bus.LastOpenFailure, port);
-                }
+                _state.ConnectionStatusText = WhyPortDidNotOpen(port);
                 return false;
             }
 
@@ -3430,8 +3411,40 @@ namespace Icom_Web_Control.Services
 
         // -- Power on/off (Phase 3 block 7, command 18) ------------------------
 
-        public Task SetPowerAsync(bool on, CancellationToken cancellationToken = default)
-            => on ? PowerOnAsync(cancellationToken) : PowerOffAsync(cancellationToken);
+        public async Task<string?> SetPowerAsync(bool on, CancellationToken cancellationToken = default)
+        {
+            if (!on)
+            {
+                await PowerOffAsync(cancellationToken);
+                return null;
+            }
+
+            _keptOff = false;
+            // An open port is used at once. A closed one is opened under the gate, or
+            // the poll loop, free to connect again, could be opening it at the same time.
+            if (_bus.IsOpen) return await PowerOnAsync(cancellationToken);
+            await _linkGate.WaitAsync(cancellationToken);
+            try { return await PowerOnAsync(cancellationToken); }
+            finally { _linkGate.Release(); }
+        }
+
+        /// <summary>
+        /// Tells the operator *why* the port didn't open. The common case is a
+        /// wrong or re-numbered port (radio off, cable in a different USB socket,
+        /// driver not loaded), so name the configured port and the ones present.
+        /// Access denied means another program holds the port (YWC #460), so say
+        /// that plainly, not "may be"; the loop keeps trying either way.
+        /// </summary>
+        private string WhyPortDidNotOpen(string port)
+        {
+            var available = System.IO.Ports.SerialPort.GetPortNames();
+            if (RadioWebControl.Core.Services.SerialPortPaths.IsPresent(port, available))
+                return ConnectFailureText.Describe(_bus.LastOpenFailure, port);
+            var list = available.Length > 0
+                ? string.Join(", ", available.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                : "none";
+            return ConnectFailureText.Describe(ConnectFailure.PortMissing, port) + $" Ports available now: {list}.";
+        }
 
         /// <summary>
         /// Power the radio down (18 00). The radio ACKs FB then powers off, so
@@ -3457,23 +3470,28 @@ namespace Icom_Web_Control.Services
         /// port stays present while the radio is in standby (tested on the
         /// IC-7300MK2: up about 4 s after 18 01). On success the poll loop reconnects and
         /// re-identifies once the radio's bus starts answering.
+        /// Returns why nothing was sent, or null once it has been (Toine, D#318:
+        /// POWER said ON while the port was shut).
         /// </summary>
-        private async Task PowerOnAsync(CancellationToken ct)
+        private async Task<string?> PowerOnAsync(CancellationToken ct)
         {
-            _keptOff = false;
             var settings = await _settings.GetSettingsAsync();
             if (!_bus.IsOpen) await _bus.ChooseLinkAsync();
 
             if (!_bus.IsOpen && _bus.NetworkAddress == null && CheckUsbLines && settings.UsbLinesOffConfirmedFor != settings.UsbLinesKey())
             {
                 _logger.LogWarning("[CivRadioController] Power ON: the port stays shut until the USB lines are confirmed off in Settings");
-                return;
+                return $"IWC hasn't opened {settings.SerialPort}. Open Settings → Radio & CAT and confirm the radio's USB lines are switched off.";
             }
 
-            if (!_bus.IsOpen && !await _bus.OpenAsync(settings.SerialPort, settings.BaudRate))
+            var port = _bus.NetworkAddress ?? settings.SerialPort;
+            if (!_bus.IsOpen && string.IsNullOrWhiteSpace(port))
+                return "No serial port has been chosen yet. Choose it in Settings → Radio & CAT.";
+            if (!_bus.IsOpen && !await _bus.OpenAsync(port, settings.BaudRate))
             {
-                _logger.LogWarning("[CivRadioController] Power ON: CI-V port unavailable — the USB port is unpowered while the radio is off");
-                return;
+                var why = _bus.LastOpenProblem ?? WhyPortDidNotOpen(port);
+                _logger.LogWarning("[CivRadioController] Power ON not sent: {Why}", why);
+                return why;
             }
 
             int wake = CivProtocol.PowerOnWakePreambleCount(settings.BaudRate);
@@ -3486,6 +3504,7 @@ namespace Icom_Web_Control.Services
             await _bus.SendRawAsync(burst, ct);
             _state.RadioPowerOn = true;
             _logger.LogInformation("[CivRadioController] Power ON (18 01) sent with {Wake}× FE wake preamble", wake);
+            return null;
         }
 
         /// <summary>

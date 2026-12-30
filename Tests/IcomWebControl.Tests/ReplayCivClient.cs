@@ -30,7 +30,11 @@ internal sealed class ReplayCivClient : ICivClient
     /// <summary>Frames sent that the recording has no entry for: sets, writes, or a read never recorded.</summary>
     public IEnumerable<string> SentNotRecorded => SentHex.Where(h => !_recording.Replies.ContainsKey(h));
 
-    public Task<bool> OpenAsync(string portName, int baudRate) { IsOpen = true; return Task.FromResult(true); }
+    /// <summary>The port will not open, as when another program has it.</summary>
+    public bool PortBusy { get; set; }
+    public ConnectFailure LastOpenFailure => PortBusy ? ConnectFailure.PortInUse : ConnectFailure.None;
+
+    public Task<bool> OpenAsync(string portName, int baudRate) { IsOpen = !PortBusy; return Task.FromResult(IsOpen); }
     public Task CloseAsync() { IsOpen = false; return Task.CompletedTask; }
 
     public Task<CivFrame?> TransactAsync(byte[] frame, byte expectedCmd, int timeoutMs = 500, CancellationToken cancellationToken = default)

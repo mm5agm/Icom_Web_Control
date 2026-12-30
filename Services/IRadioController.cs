@@ -658,8 +658,9 @@ namespace Icom_Web_Control.Services
         /// Caveat: over the IC-7300's USB CI-V the serial port is powered by the
         /// radio, so a full power-OFF drops the port entirely and remote power-ON
         /// only works over a separately-powered CI-V remote-jack link.
+        /// Returns why the command could not be sent, or null if it was.
         /// </summary>
-        Task SetPowerAsync(bool on, CancellationToken cancellationToken = default);
+        Task<string?> SetPowerAsync(bool on, CancellationToken cancellationToken = default);
 
         // -- Radio memory channels (CI-V 1A 00) --------------------------------
         // The transceiver's own 99 internal memory channels, read/written as

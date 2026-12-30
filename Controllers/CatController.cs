@@ -266,7 +266,8 @@ namespace Icom_Web_Control.Controllers
                 if (!request.PowerOn && !_radio.IsConnected)
                     return StatusCode(503, new { error = "Radio not connected" });
 
-                await _radio.SetPowerAsync(request.PowerOn, CancellationToken.None);
+                var notSent = await _radio.SetPowerAsync(request.PowerOn, CancellationToken.None);
+                if (notSent != null) return StatusCode(503, new { error = notSent });
                 _radioStateService.RadioPowerOn = request.PowerOn;
                 if (!request.PowerOn)
                     AppStatus.InitializationStatus = "radio_off";

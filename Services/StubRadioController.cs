@@ -527,10 +527,11 @@ namespace Icom_Web_Control.Services
 
         // -- Power on/off (Phase 3 block 7, canned) ----------------------------
 
-        public Task SetPowerAsync(bool on, CancellationToken cancellationToken = default)
+        public async Task<string?> SetPowerAsync(bool on, CancellationToken cancellationToken = default)
         {
             // As a real radio: off, it stops answering and the link drops.
-            return on ? ConnectAsync(cancellationToken) : DisconnectAsync();
+            if (on) await ConnectAsync(cancellationToken); else await DisconnectAsync();
+            return null;
         }
 
         // -- Radio memory channels (canned; no hardware) -----------------------
