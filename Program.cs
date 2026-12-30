@@ -391,8 +391,12 @@ builder.Services.AddSingleton<IRadioStateService>(sp => sp.GetRequiredService<Ra
 // ADD THIS LINE for Razor Pages support:
 // /flexui is the Index page itself, in the dock layout: the same markup and
 // the same scripts, so the Experimental UI cannot drift from Classic.
+// /radio-s is the Radio page with sliders for its small knobs, likewise.
 builder.Services.AddRazorPages(options =>
-    options.Conventions.AddPageRoute("/Index", "flexui"));
+{
+    options.Conventions.AddPageRoute("/Index", "flexui");
+    options.Conventions.AddPageRoute("/RadioPanel", "radio-s");
+});
 
 // The Memories page posts every row in one form: see WebFormLimits.
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(

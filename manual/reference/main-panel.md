@@ -41,7 +41,7 @@
 
 The top bar contains navigation links, external application buttons, and the radio power button. The app name and current version number (e.g., **Icom Web Control v1.7.2**) are shown in the top-left corner.
 
-**Views** in the top bar chooses how you work the radio: **Classic** (this page), **Experimental** ([Experimental UI](#experimental-ui)) or **Radio** ([Radio panel](radio-panel.md#radio-panel)). The same **Views** list is on all three, and the one you are on is highlighted. IWC remembers the view you opened last and starts in it next time, from the desktop shortcut or the tray icon.
+**Views** in the top bar chooses how you work the radio: **Classic** (this page), **Experimental** ([Experimental UI](#experimental-ui)), **Radio** ([Radio panel](radio-panel.md#radio-panel)) or **Radio-S**, which is Radio [with sliders instead of the small knobs](radio-panel.md#radio-s-sliders-instead-of-small-knobs). The same **Views** list is on them all, and the one you are on is highlighted. IWC remembers the view you opened last and starts in it next time, from the desktop shortcut or the tray icon.
 
 The other pages (Settings, Application Setup, Memories, the User Manual and the rest) are links along the Classic page's top bar, which a screen reader announces as **Site pages**. On the Experimental UI they are under **Menu**, and on the Radio panel under its **MENU** key; from there each opens in a new tab, so the view keeps running behind it.
 

@@ -16,7 +16,7 @@
     <meta name="x-app-version" content="@Icom_Web_Control.AppVersion.Display">
     <meta name="x-app-repo" content="mm5agm/Icom_Web_Control">
     <meta name="x-app-name" content="Icom Web Control">
-    <title>Radio - @(Icom_Web_Control.Services.AppFolder.Title)</title>
+    <title>@(Model.Sliders ? "Radio-S" : "Radio") - @(Icom_Web_Control.Services.AppFolder.Title)</title>
     <link rel="icon" href="~/favicon.ico" />
     <style>html, body { margin: 0; height: 100%; background: #0b0d10; }
         /* Up to 14 band and 13 mode keys in a row: 70cm and RTTY-R must fit. */
@@ -65,6 +65,8 @@
         startIcomRadioPanel(document.getElementById('radioPanel'), {
             conn,
             model: '@Model.Profile.Model',
+            // The Radio-S view: sliders in place of the small knobs.
+            sliders: @(Model.Sliders ? "true" : "false"),
             maxPowerW: @Model.MaxPowerW,
             maxHz: @Model.MaxHz,
             bands: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Profile.Frequencies.Bands)),
@@ -92,7 +94,7 @@
             loggers: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.LoggerButtons.Select(l => new { id = l.Id, name = l.Name }))),
             // The same lists as the other views' Views and Menu dropdowns
             // (Models/AppViews.cs, Models/AppMenu.cs).
-            views: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Icom_Web_Control.Models.AppViews.All.Select(v => new { label = v.Label, href = v.Path, title = v.Title, on = v.Key == Icom_Web_Control.Models.AppViews.Radio }))),
+            views: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Icom_Web_Control.Models.AppViews.All.Select(v => new { label = v.Label, href = v.Path, title = v.Title, on = v.Key == (Model.Sliders ? Icom_Web_Control.Models.AppViews.RadioS : Icom_Web_Control.Models.AppViews.Radio) }))),
             menu: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Icom_Web_Control.Models.AppMenu.Groups.Select(g => new { group = g.Name.ToUpperInvariant(), items = g.Pages.Select(pg => new { label = pg.Label, href = pg.Path }) }))),
         });
         @if (Model.LoggerButtons.Count > 0)

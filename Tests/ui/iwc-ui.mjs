@@ -21,7 +21,7 @@ const PAGES = [
     '/', '/About', '/ApplicationSetup', '/AudioFilter', '/Calibrations',
     '/Calibration/MeterCalibration',
     '/CwReader', '/CwSend', '/Diagnostics', '/DxSpots', '/Labels', '/Memories',
-    '/Ports', '/RttyTuner', '/Settings', '/UserManual', '/radio', '/flexui',
+    '/Ports', '/RttyTuner', '/Settings', '/UserManual', '/radio', '/radio-s', '/flexui',
     '/RadioSpectrum', '/RadioWindow?g=cw', '/RadioWindow?g=rtty', '/RadioWindow?g=mem',
     '/RadioWindow?g=meters', '/RadioWindow?g=rx',
 ];
@@ -589,8 +589,8 @@ const RADIO_CHANNELS = [
     { channel: 2, isEmpty: true, frequencyHz: 0, mode: '', name: '' },
     { channel: 3, isEmpty: false, frequencyHz: 14_025_000, mode: 'CW-U', name: '' },
 ];
-const radioPage = async (channels = RADIO_CHANNELS) => {
-    const page = await open('/radio', {
+const radioPage = async (channels = RADIO_CHANNELS, path = '/radio') => {
+    const page = await open(path, {
         settleMs: 2000,
         before: `__rwcTest.getOverrides['/api/memory/radio-channels'] = ${JSON.stringify({ channels, misses: 0 })};`,
     });
@@ -615,6 +615,60 @@ test('/radio: live state reaches the VFO box', async () => {
         expect(/USB/.test(chips) && /2\.4/.test(chips) && /MID/.test(chips), `VFO-A chips are "${chips}"`);
         const flags = chips;
         expect(/P\.AMP1/.test(flags), `preamp flag missing from "${flags}"`);
+    } finally { await page.close(); }
+});
+
+test('/radio-s: a slider for each small knob, and each sends its own setting', async () => {
+    const page = await radioPage(RADIO_CHANNELS, '/radio-s');
+    try {
+        for (const [p, v] of [['AfGainA', 100], ['RfGainA', 200], ['SquelchA', 0], ['PbtInner', 128], ['PbtOuter', 128], ['ManualNotchFreqA', 128], ['NrLevelA', 100],
+            ['MicGain', 50], ['ProcLevel', 30], ['Power', 50], ['MonitorLevelA', 20], ['CwSpeed', 20], ['CwPitch', 600]])
+            await page.state(p, v);
+        expect(await page.eval(`document.querySelectorAll('.rp-cknob').length`) === 0, 'the two-part knobs are still there');
+        const names = await page.eval(`[...document.querySelectorAll('.rp-slider .rp-sl-name')].map(e => e.textContent).join('|')`);
+        expect(names === 'CLARIFIER|AF GAIN|RF · SQL|PBT INNER|PBT OUTER|NOTCH|NR LEVEL|MIC GAIN|COMP LEVEL|RF POWER|MONITOR|CW SPEED|CW PITCH', `sliders are ${names}`);
+        expect(await page.eval(`document.querySelectorAll('.rp-slider.idle').length`) === 0, 'a slider with a known value is dimmed');
+        await sleep(800);
+        const up = async (name, sent) => {
+            await page.clearWrites();
+            const track = `[...document.querySelectorAll('.rp-sl-track')].find(t => t.getAttribute('aria-label') === ${JSON.stringify(name)})`;
+            await page.eval(`${track}.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))`);
+            await sleep(120);
+            const got = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body));
+            expect(got.length === 1 && got[0] === sent, `${name} sent ${JSON.stringify(got)}, expected ${sent}`);
+        };
+        await up('AF GAIN', '/api/cat/afgain/a 105');
+        await up('RF · SQL', '/api/cat/rfgain/a {"value":205}');
+        await up('PBT INNER', '/api/cat/pbt/inner {"value":129}');
+        await up('PBT OUTER', '/api/cat/pbt/outer {"value":129}');
+        await up('NOTCH', '/api/cat/manualnotchfreq/a {"frequencyHz":129}');
+        await up('NR LEVEL', '/api/cat/nrlevel/a {"level":105}');
+        await up('MIC GAIN', '/api/cat/micgain {"value":51}');
+        await up('COMP LEVEL', '/api/cat/proclevel {"value":40}');
+        await up('RF POWER', '/api/cat/power/a {"Watts":51}');
+        await up('MONITOR', '/api/cat/monitorlevel/a {"level":21}');
+        await up('CW SPEED', '/api/cat/cw/speed {"speed":21}');
+        await up('CW PITCH', '/api/cat/cwpitch {"hz":605}');
+        await up('CLARIFIER', '/api/cat/clarifier {"vfo":"A","rxOn":false,"txOn":false,"offsetHz":10}');
+        expect(!(await page.writes()).some(w => FORBIDDEN.test(w.path)), 'a slider keyed the radio');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/radio-s: a drag moves the handle with the pointer, and a press alone does nothing', async () => {
+    const page = await radioPage(RADIO_CHANNELS, '/radio-s');
+    try {
+        await page.state('MicGain', 50);
+        await page.clearWrites();
+        const box = await page.eval(`(() => { const r = [...document.querySelectorAll('.rp-sl-track')].find(t => t.getAttribute('aria-label') === 'MIC GAIN').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; })()`);
+        const at = f => ({ x: box.x + box.w * f, y: box.y });
+        await page.drag(at(0.9), at(0.9), 1);
+        await sleep(200);
+        expect((await page.writes()).length === 0, 'pressing the track moved the mic gain');
+        await page.drag(at(0.5), at(0.7), 6);
+        await sleep(300);
+        const last = writesTo(await page.writes(), '/api/cat/micgain').at(-1)?.body.value;
+        expect(Math.abs(last - 70) <= 2, `dragged from 50 a fifth of the way along, mic gain is ${last}`);
     } finally { await page.close(); }
 });
 
