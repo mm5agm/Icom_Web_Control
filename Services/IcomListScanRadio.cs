@@ -1,3 +1,4 @@
+using Icom_Web_Control.Services.Civ;
 using RadioWebControl.Core.Models;
 using RadioWebControl.Core.Services;
 
@@ -29,7 +30,16 @@ public sealed class IcomListScanRadio : IListScanRadio
     public bool HasSquelchStatus => true;
     public Task<bool?> ReadSquelchOpenAsync(CancellationToken ct) => _radio.ReadSquelchOpenAsync(ct);
 
-    public async Task TuneAsync(AppMemory memory, CancellationToken ct)
+    public Task TuneAsync(AppMemory memory, CancellationToken ct) => SetAsync(memory, false, ct);
+
+    public async Task<string?> GoToAsync(AppMemory memory, CancellationToken ct) =>
+        await SetAsync(memory, true, ct) ? null
+        : "The radio didn't take the frequency." + (RadioProfile.OrDefault(_radio.ModelId).HasMemoryMode
+            ? " If it is on a memory channel, press VFO first." : "");
+
+    // checkTaken: leave the shown frequency alone if the radio refuses. A scan
+    // doesn't: one missed answer would look like someone tuning away.
+    private async Task<bool> SetAsync(AppMemory memory, bool checkTaken, CancellationToken ct)
     {
         bool b = OnB;
         var vfo = b ? RadioVfo.B : RadioVfo.A;
@@ -43,7 +53,9 @@ public sealed class IcomListScanRadio : IListScanRadio
             if (b) _state.ModeB = memory.Mode; else _state.ModeA = memory.Mode;
             await Task.Delay(50, ct);
         }
-        await _radio.SetFrequencyHzAsync(vfo, memory.FrequencyHz, ct);
+        bool taken = await _radio.SetFrequencyHzAsync(vfo, memory.FrequencyHz, ct);
+        if (checkTaken && !taken) return false;
         if (b) _state.FrequencyB = memory.FrequencyHz; else _state.FrequencyA = memory.FrequencyHz;
+        return taken;
     }
 }
