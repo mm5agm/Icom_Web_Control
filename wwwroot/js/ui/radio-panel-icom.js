@@ -28,7 +28,7 @@ import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
 import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
 import { addScopeSpeedTo } from './scope-speed.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
-import { scanPlace, goToPlace } from '/js/ui/list-scan.js';
+import { scanPlace, goToPlace, samePlace } from '/js/ui/list-scan.js';
 import { scopeCentre } from '/js/ui/scope-centre.js';
 import { rfSqlStep, rfSqlFraction, REST_MS } from '/js/ui/rf-sql-knob.js';
 import { alignBins, txMeterFraction, rangeLegends, pbtShiftHz } from '/js/radio-panel/panel-math.js';
@@ -54,6 +54,7 @@ const APF = ['OFF', 'WIDE', 'MID', 'NAR'];
 const NOTCH_WIDTH = ['WIDE', 'MID', 'NAR'];
 // How to work a concentric knob, appended to each knob's tooltip.
 const U = ' - mouse wheel or drag: on the middle for the inner knob, on the ring for the outer';
+const POWER_TITLE = 'Switch the radio on, or press twice to switch it off';
 const STEPS_HZ = [10, 50, 100, 500, 1000, 5000, 10000];
 const STEP_KEY = 'iwc.radioPanel.stepHz';
 // The scope's spans, full width; the radio takes the ± half-width.
@@ -177,7 +178,7 @@ export function startIcomRadioPanel(root, cfg) {
             // Asked for by Toine (IWC D#318); the CI-V lamp did the same as
             // CONNECT, but nothing said so.
             { id: 'connect', label: 'CONNECT', title: "Connect to the radio, or disconnect so another program can use the COM port. It doesn't switch the radio off" },
-            { id: 'power', label: 'POWER', title: 'Switch the radio on, or press twice to switch it off' },
+            { id: 'power', label: 'POWER', title: POWER_TITLE },
         ],
         sharedSliders: sliders?.shared,
         clarSlider: sliders?.clar,
@@ -477,7 +478,10 @@ export function startIcomRadioPanel(root, cfg) {
     // frequency, in the list IWC keeps (Toine, D#318). scanLook: the scan's kind.
     let scanLook = null;
     const scanFound = () => (scanLook ? channelsAt(chCache, r.freq[r.sel], { select: scanLook === 'select', bank: cfg.memoryBanks ? bank : 0 }) : []);
+    // The place in the list or bank M▸SCAN is on, or stopped on (Toine, D#318).
+    let listPlace = null;
     function memText(v) {
+        if (listPlace && v === r.sel && samePlace(listPlace, r.freq[v])) return listPlace.text;
         if (scanLook) {
             const found = v === r.sel && memMode === true ? scanFound() : [];
             // Two on the same frequency are both named; more say nothing useful.
@@ -793,6 +797,7 @@ export function startIcomRadioPanel(root, cfg) {
     const MEMORY_SCANS = ['memory', 'select', 'mode-select'];
     const VFO_SCANS = ['programmed', 'fine-programmed'];
     const scan = scanKeys(panel, {
+        onPlace: p => { listPlace = p; refreshMemChip(); },
         onStart: kind => {
             memHeld.A = memHeld.B = null;
             scanLook = MEMORY_SCANS.includes(kind) ? kind : null;
@@ -905,11 +910,11 @@ export function startIcomRadioPanel(root, cfg) {
 
     // A channel number typed on the keypad, in the bank in use. As the M.CH
     // keys: in memory mode the radio goes to it, otherwise the VFO tunes to it.
-    // scan: the keypad was showing the list M▸SCAN is using, so n is a place in it.
-    async function channelEntered(v, n, scan) {
-        if (scan) {
+    // inList: the keypad was showing the list M▸SCAN is using, so n is a place in it.
+    async function channelEntered(v, n, inList) {
+        if (inList) {
             const res = await goToPlace(n);
-            if (res.ok) { forgetKeep(v); holdMem(v, 0, 0); scanStopped(); }
+            if (res.ok) { forgetKeep(v); holdMem(v, 0, 0); scanStopped(); scan.look(); }
             return res;
         }
         const ch = cfg.memoryBanks ? ((bank || 1) - 1) * CHANNELS_PER_BANK + n : n;
@@ -1165,7 +1170,12 @@ export function startIcomRadioPanel(root, cfg) {
         // A radio takes some seconds to start, and is connected again once it answers.
         linkSays('power', 'WAIT', powerOn ? 15000 : 4000);
         const res = await post('/api/cat/radiopower', { powerOn });
-        if (!res?.ok) return linkSays('power', 'FAILED', 4000);
+        if (!res?.ok) {
+            const why = (await res?.json().catch(() => null))?.error;
+            panel.setKey('power', { title: why || POWER_TITLE });
+            return linkSays('power', 'FAILED', 4000);
+        }
+        panel.setKey('power', { title: POWER_TITLE });
         if (!powerOn || r.catOn) linkSays('power', null);
     }
 

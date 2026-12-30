@@ -64,9 +64,26 @@ public class OperatorDisconnectTests
         {
             Assert.True(await Until(() => state.IsConnected));
             await controller.DisconnectAsync();
-            await controller.SetPowerAsync(true);
+            Assert.Null(await controller.SetPowerAsync(true));
             Assert.True(await Until(() => bus.IsOpen && state.IsConnected));
         }
         finally { await controller.StopAsync(default); }
+    }
+
+    /// <summary>D#318: with another program on the port nothing was sent, but POWER said ON.</summary>
+    [Fact]
+    public async Task Power_on_says_why_when_the_port_does_not_open()
+    {
+        var (controller, bus, state) = TestHost.NewController();
+        bus.PortBusy = true;
+        state.RadioPowerOn = false;   // as the poll loop leaves it with no link
+        Assert.False(string.IsNullOrWhiteSpace(await controller.SetPowerAsync(true)));
+        Assert.False(state.RadioPowerOn);
+        Assert.Empty(bus.Sent);
+
+        bus.PortBusy = false;
+        Assert.Null(await controller.SetPowerAsync(true));
+        Assert.True(state.RadioPowerOn);
+        Assert.Contains(bus.Sent, f => f.TakeLast(3).SequenceEqual(new byte[] { 0x18, 0x01, 0xFD }));
     }
 }

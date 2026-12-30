@@ -752,6 +752,22 @@ test('/radio: POWER takes two presses to switch off, one to switch on', async ()
     } finally { await page.close(); }
 });
 
+test('/radio: POWER says FAILED, and why, when nothing could be sent', async () => {
+    const page = await radioPage();
+    try {
+        await page.eval(`(() => { const inner = window.fetch; window.fetch = async (input, init = {}) =>
+            new URL(input.url ?? input, location.href).pathname !== '/api/cat/radiopower' ? inner(input, init)
+                : new Response(JSON.stringify({ error: 'COM9 is in use' }), { status: 503, headers: { 'Content-Type': 'application/json' } }); })()`);
+        await page.state('RadioPowerOn', false);
+        await page.state('IsConnected', false);
+        await clickButton(page, '.rp-keys', 'POWER');
+        await sleep(200);
+        const k = await leftKey(page, 'POWER');
+        expect(!k.lit && k.sub === 'FAILED', `POWER is ${JSON.stringify(k)}`);
+        expect(await page.eval(`!!document.querySelector('.rp-keys [title="COM9 is in use"]')`), 'the key does not say why');
+    } finally { await page.close(); }
+});
+
 test('/radio: FM-D sets the FM data mode and lights for it', async () => {
     const page = await radioPage();
     try {
@@ -1179,11 +1195,29 @@ test('/radio: while M▸SCAN is in use the keypad counts in its list', async () 
         await type5();
         const goes = `__rwcTest.writes.map(w => w.path).filter(x => /memory\\/(scan\\/go|radio-)/.test(x))`;
         await page.waitFor(`${goes}.length > 0`, { what: 'the place in the list' });
+        await page.waitFor(`/SCAN 3/.test(document.querySelectorAll('.rp-chips')[0].textContent)`, { what: 'the place in the VFO box' });
         const w = await page.eval(goes);
         expect(JSON.stringify(w) === JSON.stringify(['/api/memory/scan/go/5']), `wrote ${JSON.stringify(w)}`);
         await place({ inUse: false, number: 0, count: 0 });
         await openPad();
         expect(await lit() === 'FREQ', `no longer in use, opened on ${await lit()}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/radio: the VFO box shows which place M▸SCAN is on, until the VFO leaves it', async () => {
+    const page = await radioPage();
+    try {
+        const place = o => page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = ${JSON.stringify({ source: 'list', scanning: true, stoppedBy: 'none', label: 'GB3XX', frequencyHz: 14_074_000, bank: 'Bank A', inUse: true, number: 3, count: 7 })}`);
+        const chips = i => page.eval(`[...document.querySelectorAll('.rp-chips')[${i}].children].map(c => c.textContent).join('|')`);
+        const chip = `[...document.querySelectorAll('.rp-chips')[0].querySelectorAll('.rp-chip')].some(c => c.textContent === 'SCAN 3')`;
+        expect(!/SCAN/.test(await chips(0)), 'a number before any scan');
+        await place();
+        await clickButton(page, '.rp-mem-keys', 'M▸SCAN');
+        await page.waitFor(chip, { what: 'SCAN 3 in the VFO box' });
+        expect(!/SCAN/.test(await chips(1)), `the other VFO shows ${await chips(1)}`);
+        await page.state('FrequencyA', 14_200_000);
+        await page.waitFor(`!(${chip})`, { what: 'the number to go when the VFO is retuned' });
         expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
     } finally { await page.close(); }
 });
