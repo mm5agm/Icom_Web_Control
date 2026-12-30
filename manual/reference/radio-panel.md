@@ -8,7 +8,7 @@ The panel itself is shared with Yaesu Web Control; what is on it is the IC-7300'
 
 ![The Radio panel on an IC-7300MK2 with numbered callouts: the meter and keys on the left, VFO-A and VFO-B above the band scope in the middle, the main dial on the right and the knobs along the bottom](../pictures/Callouts_Radio.png)
 
-1. **VIEWS**: Classic, Experimental, Radio and RTTY Contest.
+1. **VIEWS**: Classic, Experimental, Radio, [Radio-S](#radio-s-sliders-instead-of-small-knobs) and RTTY Contest.
 2. UTC clock and the **CI-V**, **SCOPE**, **DX** and WSJT-X TX lamps, then any [logger buttons](settings.md#logger-buttons) you ticked: **N1MM**, **DXLab**, **HRD**, **N3FJP**. A logger's lamp is green while it runs, red when it doesn't, and dark when IWC can't find the program; click the name to open it.
 3. Theme and size.
 4. **MENU**: Settings, IWC's other pages and the User Manual.
@@ -67,6 +67,18 @@ Each part is described below.
 - **NOTCH / NR**: the inner knob is the manual notch position, the outer ring the noise reduction level.
 - **MIC / COMP**: the inner knob is the mic gain, the outer ring the compressor level. **POWER / MONI**: the inner knob is the RF power, the outer ring the monitor level. **SPEED / PITCH** is the CW keyer speed and the CW pitch.
 - **The clarifier knob** sets the RIT / ΔTX offset. **RIT** and **ΔTX** beside it switch them on and off, and **CLR** sets the offset back to zero without switching either off.
+
+### Radio-S: sliders instead of small knobs
+
+**Radio-S** under **Views**, at `http://localhost:8080/radio-s`, is the same panel with a slider for each of the small knobs, for anyone who finds the two-part knobs awkward. The main dial, the keys, the screen and the windows are the same, and both views can be open at once. *New in v1.7.2-pre29.*
+
+- **Drag** the handle, or drag anywhere along the track: the handle moves with the mouse from where it is, so a press on the track by itself changes nothing.
+- **−** and **+** at the ends, or the **mouse wheel** over the slider, move it one step at a time.
+- With the keyboard, **Tab** to a slider and use the **arrow** keys for one step, or **Page Up** and **Page Down** for ten.
+- **RF · SQL**, the two **PBT** sliders, **NOTCH** and the clarifier have their middle marked, and a drag catches there. **Double-click** one to put it back to the middle.
+- **RF · SQL** is the RF gain to the left of the middle and the squelch to the right. The wheel and the **−** and **+** keys stop at the middle: pause for a moment, then go on.
+- The clarifier slider covers 1 kHz either way. Its **−** and **+** keys go further.
+- A slider is dimmed until IWC knows the radio's setting.
 
 **The keys.** Each key's light shows whether that function is on, and the small text under some of them shows the setting.
 
