@@ -1232,6 +1232,55 @@ test('/radio: while M▸SCAN is in use the keypad counts in its list', async () 
     } finally { await page.close(); }
 });
 
+test('/radio: while M▸SCAN is in use the M.CH keys step through its list', async () => {
+    const page = await radioPage();
+    try {
+        const place = o => page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = ${JSON.stringify({ source: 'list', scanning: false, stoppedBy: 'signal', label: 'GB3XX', frequencyHz: 14_074_000, bank: 'Scan 6m', inUse: true, number: 7, count: 7, ...o })}`);
+        const sent = `__rwcTest.writes.map(w => w.path).filter(x => /memory\\/(scan\\/go|radio-)/.test(x))`;
+        const press = async (label, want) => {
+            await page.clearWrites();
+            await clickButton(page, '.rp-mem-keys', label);
+            await page.waitFor(`${sent}.length > 0`, { what: want });
+            const w = await page.eval(sent);
+            expect(JSON.stringify(w) === JSON.stringify([want]), `wrote ${JSON.stringify(w)}, not ${want}`);
+        };
+        await place({});
+        await press(MCH_UP, '/api/memory/scan/go/1');
+        await page.waitFor(`[...document.querySelectorAll('.rp-mem-keys .rp-sub')].some(s => s.textContent === 'SCAN 1')`, { what: 'SCAN 1 on the key' });
+        await press(MCH_DOWN, '/api/memory/scan/go/6');
+        await place({ inUse: false, number: 0, count: 0 });
+        await press(MCH_UP, '/api/memory/radio-channel/1/to-vfo/a');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+// Toine, D#318: after flrig had the radio, IWC still took it to be on the channel.
+test('/radio: a lost connection forgets memory mode and the channel a VFO was on', async () => {
+    const page = await radioPage();
+    try {
+        const lit = () => page.eval(`[...document.querySelectorAll('.rp-mem-keys [aria-pressed="true"], .rp-mem-keys .on')].map(b => b.textContent).join('|')`);
+        await clickButton(page, '.rp-mem-keys', 'MEMO');
+        await waitForPaths(page, 1, 'memory mode');
+        await clickButton(page, '.rp-mem-keys', MCH_UP);
+        await waitForPaths(page, 2, 'the channel');
+        await sleep(200);
+        expect(/MEMO/.test(await lit()), `MEMO is not lit: ${await lit()}`);
+        await page.state('IsConnected', false);
+        await page.state('IsConnected', true);
+        expect(!/MEMO|VFO/.test(await lit()), `after reconnecting, lit: ${await lit()}`);
+        await page.clearWrites();
+        await page.state('ActiveVfo', 1);
+        await sleep(200);
+        const chips = await page.eval(`document.querySelectorAll('.rp-chips')[0].textContent`);
+        expect(!/MEMO/.test(chips), `VFO A says ${chips}`);
+        await clickButton(page, '.rp-mem-keys', MCH_UP);
+        await waitForPaths(page, 1, 'the step');
+        const w = await memPaths(page);
+        expect(/radio-channel\/\d+\/to-vfo\/b$/.test(w[0]), `M.CH wrote ${JSON.stringify(w)}, not a tune of the VFO`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/radio: the VFO box shows which place M▸SCAN is on, until the VFO leaves it', async () => {
     const page = await radioPage();
     try {
