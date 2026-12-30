@@ -3,6 +3,8 @@ using Icom_Web_Control.Controllers;
 using Icom_Web_Control.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
+using RadioWebControl.Core.Models;
+using RadioWebControl.Core.Services;
 using Xunit;
 
 namespace IcomWebControl.Tests;
@@ -45,13 +47,36 @@ public class ChannelByNumberTests
         Assert.Contains("press MEMO first", r.Value!.ToString());
     }
 
+    // While M▸SCAN is in use the number is a place in its list (D#318).
+    [Fact]
+    public async Task APlaceInTheScannedListIsGoneToAndARefusalSaysWhy()
+    {
+        var (c, radio) = New();
+        Assert.Equal(200, Status(await c.ScanGo(2)));
+        Assert.Contains("inUse = True, number = 2, count = 2", c.ScanStatus() is OkObjectResult ok ? ok.Value!.ToString() : "");
+        Assert.Equal(409, Status(await c.ScanGo(3)));
+        radio.Refuse = true;
+        var r = Assert.IsAssignableFrom<ObjectResult>(await c.ScanGo(1));
+        Assert.Equal(409, r.StatusCode);
+        Assert.Contains("press VFO first", r.Value!.ToString());
+        Assert.Contains("number = 2", ((OkObjectResult)c.ScanStatus()).Value!.ToString());   // still there
+        Assert.Equal(200, Status(await c.RadioSelectChannel(3, check: true)));
+        Assert.Contains("inUse = False", ((OkObjectResult)c.ScanStatus()).Value!.ToString());
+    }
+
     private static int? Status(IActionResult r) => Assert.IsAssignableFrom<ObjectResult>(r).StatusCode;
 
     private static (MemoryController, FakeRadio) New()
     {
         var radio = DispatchProxy.Create<IRadioController, FakeRadio>();
         var (_, state, settings, _) = TestHost.NewControllerWithHub(new ReplayCivClient(CivRecording.Load()));
-        return (new MemoryController(null!, settings, state, NullLogger<MemoryController>.Instance, null!, null!, radio, null!,
+        var file = Path.Combine(Path.GetTempPath(), $"iwc-tests-{Guid.NewGuid():N}.json");
+        var memories = new MemoryService(file);
+        foreach (var hz in new long[] { 7_074_000, 0, 14_074_000 })
+            memories.AddAsync(new AppMemory { Label = "M", FrequencyHz = hz, Mode = "USB" }).Wait();
+        File.Delete(file);
+        return (new MemoryController(null!, settings, state, NullLogger<MemoryController>.Instance, null!, null!, radio,
+            new MemoryListScanner(memories, new IcomListScanRadio(radio, state)),
             new IcomRadioScan(radio, () => false, () => 0),
             new RadioChannelList(radio, state, NullLogger<RadioChannelList>.Instance)), (FakeRadio)(object)radio);
     }

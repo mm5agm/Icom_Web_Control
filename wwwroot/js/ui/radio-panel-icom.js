@@ -28,6 +28,7 @@ import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
 import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
 import { addScopeSpeedTo } from './scope-speed.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
+import { scanPlace, goToPlace } from '/js/ui/list-scan.js';
 import { scopeCentre } from '/js/ui/scope-centre.js';
 import { rfSqlStep, rfSqlFraction, REST_MS } from '/js/ui/rf-sql-knob.js';
 import { alignBins, txMeterFraction, rangeLegends, pbtShiftHz } from '/js/radio-panel/panel-math.js';
@@ -288,7 +289,9 @@ export function startIcomRadioPanel(root, cfg) {
         selected: () => r.sel,
         freq: vfo => r.freq[vfo] ?? 0,
         channel: cfg.hasRadioMemories ? {
-            state: v => ({ on: v === r.sel && memMode === true, now: memText(v), bank: cfg.memoryBanks ? 'ABCDE'[(bank || 1) - 1] : '' }),
+            // later: M▸SCAN works on the selected VFO, and another page may have started it.
+            state: v => ({ on: v === r.sel && memMode === true, now: memText(v), bank: cfg.memoryBanks ? 'ABCDE'[(bank || 1) - 1] : '',
+                later: v === r.sel ? scanPlace() : null }),
             go: channelEntered,
         } : undefined,
     });
@@ -862,7 +865,13 @@ export function startIcomRadioPanel(root, cfg) {
 
     // A channel number typed on the keypad, in the bank in use. As the M.CH
     // keys: in memory mode the radio goes to it, otherwise the VFO tunes to it.
-    async function channelEntered(v, n) {
+    // scan: the keypad was showing the list M▸SCAN is using, so n is a place in it.
+    async function channelEntered(v, n, scan) {
+        if (scan) {
+            const res = await goToPlace(n);
+            if (res.ok) { forgetKeep(v); holdMem(v, 0, 0); scanStopped(); }
+            return res;
+        }
         const ch = cfg.memoryBanks ? ((bank || 1) - 1) * CHANNELS_PER_BANK + n : n;
         const onRadio = memMode === true && cfg.hasMemoryMode && v === r.sel;
         if (v !== r.sel) forgetKeep(v);

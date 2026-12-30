@@ -1078,6 +1078,34 @@ test('/radio: the ENT keypad takes a memory channel number', async () => {
     } finally { await page.close(); }
 });
 
+test('/radio: while M▸SCAN is in use the keypad counts in its list', async () => {
+    const page = await radioPage();
+    try {
+        const place = o => page.eval(`__rwcTest.getOverrides['/api/memory/scan'] = ${JSON.stringify({ source: 'list', scanning: false, stoppedBy: 'signal', label: 'GB3XX', frequencyHz: 14_074_000, bank: 'Scan 6m', inUse: true, number: 3, count: 7, ...o })}`);
+        const openPad = async () => {
+            await page.clearWrites();
+            await page.click('.rp-vfo-head .rp-chip.ent:not(.hidden)');
+            await page.waitFor(`document.querySelector('.rp-wentry')?.getClientRects().length > 0`, { what: 'the keypad' });
+            await sleep(300);
+        };
+        const lit = () => page.eval(`[...document.querySelectorAll('.rp-wbtns [aria-pressed="true"]')].map(b => b.textContent).join()`);
+        const type5 = () => page.eval(`(() => { const k = t => [...document.querySelectorAll('.rp-wpad button, .rp-wbtns button')].find(b => b.textContent === t).click(); k('5'); k('ENTER'); })()`);
+        await place({});
+        await openPad();
+        expect(await lit() === 'CHANNEL', `opened on ${await lit()}`);
+        expect(/bank Scan 6m.*1 to 7/.test(await page.eval(`[...document.querySelectorAll('.rp-wnote')].map(n => n.textContent).join('|')`)), 'the list is not named');
+        await type5();
+        const goes = `__rwcTest.writes.map(w => w.path).filter(x => /memory\\/(scan\\/go|radio-)/.test(x))`;
+        await page.waitFor(`${goes}.length > 0`, { what: 'the place in the list' });
+        const w = await page.eval(goes);
+        expect(JSON.stringify(w) === JSON.stringify(['/api/memory/scan/go/5']), `wrote ${JSON.stringify(w)}`);
+        await place({ inUse: false, number: 0, count: 0 });
+        await openPad();
+        expect(await lit() === 'FREQ', `no longer in use, opened on ${await lit()}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/radio: a VFO left in memory mode goes back to its channel when it is selected again', async () => {
     const page = await radioPage();
     const paths = async () => (await page.writes()).map(w => w.path)

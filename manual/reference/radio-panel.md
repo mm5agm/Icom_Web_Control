@@ -120,5 +120,6 @@ The Radio panel has none of the screen-reader or voice-control work of the Class
 
 - After **MEMO**, the keypad opens on **CHANNEL**, and the radio itself goes to the channel you type. Otherwise it opens on **FREQ**; if you choose **CHANNEL** there, IWC tunes the VFO to the channel and the radio stays in VFO mode, as **M.CH▸** does.
 - On the IC-7100 the number is a channel in the bank shown under the **BANK** key, and the keypad names that bank. To go to another bank, use **BANK** first.
+- While **M▸SCAN** is in use, the number is a place in the list being scanned, not one of the radio's channels: see [Going to a memory by its number](../how-to/memories.md#going-to-a-memory-by-its-number).
 - If the channel is empty, the keypad stays open and says so, and the radio stays where it is.
 - The radio doesn't tell IWC when you change to memory mode on the radio itself. If you have, press **MEMO** before you open the keypad.

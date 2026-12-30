@@ -126,6 +126,7 @@ namespace Icom_Web_Control.Controllers
             if (!memory && !string.Equals(mode, "vfo", StringComparison.OrdinalIgnoreCase))
                 return Task.FromResult<IActionResult>(BadRequest(new { error = "Mode is memory or vfo." }));
             _radioScan.MarkStopped();
+            _scanner.Leave();
             return RadioAck(() => _radio.SetMemoryModeAsync(memory, CancellationToken.None), memory ? "memory mode" : "VFO mode");
         }
 
@@ -149,6 +150,7 @@ namespace Icom_Web_Control.Controllers
                 if (c.IsEmpty || c.FrequencyHz <= 0) return Conflict(new { error = $"{profile.ChannelLabel(ch)} is empty." });
             }
             _radioScan.MarkStopped();
+            _scanner.Leave();
             var result = await RadioAck(() => _radio.SelectMemoryChannelAsync(ch, CancellationToken.None), $"channel {ch}");
             if (result is OkObjectResult && profile.MemoryBanks > 0)
                 await RememberBankAsync((ch - 1) / Ic7100MemoryCodec.ChannelsPerBank + 1);
@@ -186,6 +188,7 @@ namespace Icom_Web_Control.Controllers
             if (bank < 1 || bank > profile.MemoryBanks)
                 return BadRequest(new { error = "No such bank." });
             _radioScan.MarkStopped();
+            _scanner.Leave();
             // At the bank's channel 1, so the page knows where the radio is: the
             // radio comes up on whichever channel it last had, and can't say
             // which (Toine, D#318). If it won't take the channel, the bank alone.
@@ -284,6 +287,7 @@ namespace Icom_Web_Control.Controllers
                     frequencyHz = rs.FrequencyHz,
                 };
             var st = _scanner.Status;
+            var place = _scanner.Place;
             return new
             {
                 source = "list",
@@ -296,6 +300,9 @@ namespace Icom_Web_Control.Controllers
                 waiting = st.Waiting,
                 resume = _scanner.Resume.ToString().ToLowerInvariant(),
                 listen = _scanner.ListenSeconds,
+                inUse = place.InUse,
+                number = place.Number,
+                count = place.Count,
             };
         }
 
@@ -328,6 +335,19 @@ namespace Icom_Web_Control.Controllers
             }
             var why = radio ? await _radioScan.StartAsync(request.Kind ?? "memory") : _scanner.Start(request.ThresholdRaw, request.Bank, request.Squelch);
             return why == null ? Ok(ScanStatusBody()) : Conflict(new { error = why });
+        }
+
+        // The keypad's CHANNEL choice while M▸SCAN is in use: memory n of the
+        // list or bank being scanned, counting only those with a frequency.
+        [HttpPost("scan/go/{n:int}")]
+        public async Task<IActionResult> ScanGo(int n)
+        {
+            if (_radioScan.Current.Scanning)
+                return Conflict(new { error = "The radio's own scan is running. Stop it first." });
+            var why = await _scanner.GoToAsync(n);
+            if (why != null) return Conflict(new { error = why });
+            _lastWasRadio = false;
+            return Ok(ScanStatusBody());
         }
 
         [HttpPost]
@@ -660,6 +680,7 @@ namespace Icom_Web_Control.Controllers
             if (c == null) return StatusCode(504, new { error = "The radio did not answer the memory read." });
             if (c.IsEmpty || c.FrequencyHz <= 0) return Conflict(new { error = $"{RadioProfile.OrDefault(_radio.ModelId).ChannelLabel(ch)} is empty." });
 
+            _scanner.Leave();
             var v = string.Equals(vfo, "B", StringComparison.OrdinalIgnoreCase) ? RadioVfo.B : RadioVfo.A;
             // Mode, then filter, then frequency, as Recall does.
             await _radio.SetModeAsync(v, c.Mode, CancellationToken.None);
