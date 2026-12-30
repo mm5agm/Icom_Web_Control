@@ -21,7 +21,7 @@ const PAGES = [
     '/', '/About', '/ApplicationSetup', '/AudioFilter', '/Calibrations',
     '/Calibration/MeterCalibration',
     '/CwReader', '/CwSend', '/Diagnostics', '/DxSpots', '/Labels', '/Memories',
-    '/Ports', '/RttyTuner', '/Settings', '/UserManual', '/radio', '/radio-s', '/flexui',
+    '/Ports', '/RttyTuner', '/Settings', '/UserManual', '/radio', '/radio-s', '/pocket', '/flexui',
     '/RadioSpectrum', '/RadioWindow?g=cw', '/RadioWindow?g=rtty', '/RadioWindow?g=mem',
     '/RadioWindow?g=meters', '/RadioWindow?g=rx',
 ];
@@ -2663,6 +2663,114 @@ test('Every view says when there is a new release', async () => {
             await page.close();
         }
     }
+});
+
+// ---------------------------------------------------------------- the Pocket page
+// core/js/pocket, shared with YWC: a dial for a phone or tablet.
+const POCKET_STATE = [['IsConnected', true], ['ActiveVfo', 0], ['FrequencyA', 14200000], ['FrequencyB', 7100000], ['ModeA', 'USB'], ['ModeB', 'LSB'],
+    ['BandA', '20m'], ['BandB', '40m'], ['AfGainA', 100], ['AfGainB', 50], ['RfGainA', 200], ['RfGainB', 255], ['SquelchA', 0], ['SquelchB', 0], ['IfWidthA', '2400'], ['IfWidthB', '2400']];
+async function openPocket() {
+    const page = await open('/pocket', { settleMs: 1500 });
+    await page.waitFor('__rwcTest.started > 0', { what: 'the hub' });
+    for (const [p, v] of POCKET_STATE) await page.state(p, v);
+    await page.clearWrites();
+    return page;
+}
+const sent = async page => (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body ?? null));
+const vfoText = (page, v) => text(page, `#pkVfo${v} span`);
+/** Turn the dial with a held pointer: `turns` of a full turn, + is clockwise. */
+async function spinDial(page, turns, steps = 24) {
+    const c = await page.pointOf('#pkDial'), rad = 70;
+    const at = i => { const a = turns * 2 * Math.PI * i / steps; return [c.x + rad * Math.cos(a), c.y + rad * Math.sin(a)]; };
+    await page.mouse('mouseMoved', ...at(0));
+    await page.mouse('mousePressed', ...at(0));
+    for (let i = 1; i <= steps; i++) await page.mouse('mouseMoved', ...at(i));
+    await page.mouse('mouseReleased', ...at(steps));
+    await sleep(200);
+}
+
+test('/pocket: the dial tunes the selected VFO, and Lock and a lost radio stop it', async () => {
+    const page = await openPocket();
+    try {
+        expect(await vfoText(page, 'A') === '14.200.000', `A shows ${await vfoText(page, 'A')}`);
+        await spinDial(page, 1);
+        expect(await vfoText(page, 'A') === '14.200.600', `a full turn went to ${await vfoText(page, 'A')}`);
+        let w = await page.writes();
+        expect(w.length > 0 && w.every(x => x.path === '/api/cat/frequency/a'), `wrote ${JSON.stringify(w)}`);
+        expect(w.at(-1).body.frequencyHz === 14200600, `last sent ${w.at(-1).body.frequencyHz}`);
+        // The stubbed radio never moved, so once let go the page says where it still is.
+        await sleep(1200);
+        expect(await vfoText(page, 'A') === '14.200.000', `after a refused change it shows ${await vfoText(page, 'A')}`);
+        await page.clearWrites();
+        await page.click('#pkLock');
+        await spinDial(page, 1);
+        await page.click('#pkUp');
+        expect((await page.writes()).length === 0, 'it tuned while locked');
+        await page.click('#pkLock');
+        await page.state('IsConnected', false);
+        await spinDial(page, 1);
+        expect((await page.writes()).length === 0, 'it tuned with no radio');
+        await page.state('IsConnected', true);
+        await page.state('ActiveVfo', 1);
+        await page.click('#pkDown');
+        const got = await sent(page);
+        expect(got.length === 1 && got[0] === '/api/cat/frequency/b {"frequencyHz":7099990}', `B sent ${got}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/pocket: VFO, band, mode and levels send their own setting, and nothing transmits', async () => {
+    const page = await openPocket();
+    try {
+        const check = async (what, act, want) => {
+            await page.clearWrites();
+            await act();
+            await sleep(150);
+            const got = await sent(page);
+            expect(got.length === 1 && got[0] === want, `${what} sent ${JSON.stringify(got)}, expected ${want}`);
+        };
+        const key = id => () => page.click(`.pk-side [data-id="${id}"]`);
+        const level = (id, k) => () => page.eval(`document.querySelector('.rp-slider[data-id="${id}"] .rp-sl-track').dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true }))`);
+        await check('40m', key('40m'), '/api/cat/band/a {"band":"40m"}');
+        await check('CW-U', key('CW-U'), '/api/cat/mode/a {"mode":"CW-U"}');
+        await check('Volume', level('af', 'ArrowRight'), '/api/cat/afgain/a 105');
+        await check('RF gain', level('rf', 'ArrowLeft'), '/api/cat/rfgain/a {"value":195}');
+        await check('Squelch', level('sql', 'ArrowRight'), '/api/cat/squelch/a {"value":5}');
+        await check('Width', level('width', 'ArrowRight'), '/api/radio/ifwidth/a {"hz":2500}');
+        await check('VFO B', () => page.click('#pkVfoB'), '/api/cat/active-vfo/b null');
+        // One volume for the radio, whichever VFO is in use: it still shows A's level.
+        await check('Volume on B', level('af', 'ArrowRight'), '/api/cat/afgain/b 105');
+        // A press on a volume track must not jump to where it was pressed.
+        await sleep(800);
+        await page.clearWrites();
+        await page.click('.rp-slider[data-id="af"] .rp-sl-track');
+        expect((await page.writes()).length === 0, 'a press on the volume changed it');
+        // FM has no widths.
+        await page.state('ModeB', 'FM');
+        await page.clearWrites();
+        await level('width', 'ArrowRight')();
+        expect((await page.writes()).length === 0, 'Width sent something in FM');
+        const words = await page.eval(`[...document.querySelectorAll('.pk button')].map(b => (b.getAttribute('aria-label') ?? b.textContent).trim())`);
+        expect(!words.some(x => /^(tx|tune|mox|ptt|vox|atu|send)$/i.test(x)), `a transmit key: ${words}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
+test('/pocket: fits a phone and a tablet, either way up', async () => {
+    const page = await openPocket();
+    try {
+        for (const [w, h] of [[360, 740], [390, 844], [800, 1340], [1340, 800], [780, 360]]) {
+            await page.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
+            await sleep(200);
+            const s = await page.eval(`(() => { const d = document.getElementById('pkDial').getBoundingClientRect();
+                const cut = [...document.querySelectorAll('.pk button')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent);
+                return { over: document.documentElement.scrollWidth - innerWidth, bottom: d.bottom, size: d.width, round: Math.abs(d.width - d.height), cut }; })()`);
+            expect(s.over <= 0, `${w}x${h}: ${s.over}px too wide`);
+            expect(s.bottom <= h, `${w}x${h}: the dial ends at ${s.bottom}`);
+            expect(s.size >= 200 && s.round < 1, `${w}x${h}: the dial is ${s.size}px, ${s.round}px out of round`);
+            expect(!s.cut.length, `${w}x${h}: words cut off on ${s.cut}`);
+        }
+    } finally { await page.close(); }
 });
 
 // ----------------------------------------------------------------

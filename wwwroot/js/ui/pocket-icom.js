@@ -1,0 +1,35 @@
+// pocket-icom.js - what an Icom has for the Pocket page (core/js/pocket): its
+// bands, modes and filter widths, and how its endpoints take them.
+
+import { startPocket } from '/js/pocket/pocket.js';
+import { BAND_EDGES } from '/js/ui/band-plan.js';
+import { MODES } from '/js/ui/spectrum-tune-icom.js';
+
+const MODE_LABEL = { 'CW-U': 'CW', 'CW-L': 'CW-R', 'RTTY-L': 'RTTY', 'RTTY-U': 'RTTY-R', 'DATA-L': 'LSB-D', 'DATA-U': 'USB-D', 'DATA-FM': 'FM-D' };
+const widthLabel = hz => hz < 1000 ? hz + ' Hz' : (hz % 1000 ? hz / 1000 : (hz / 1000).toFixed(1)) + ' kHz';
+
+/** cfg: { conn, model, minHz, maxHz, bandPlan, bands, extraModes } */
+export function startIcomPocket(root, cfg) {
+    const modes = [...MODES, ...(cfg.extraModes ?? []).filter(m => !MODES.includes(m))];
+    // 4 m only where the region has it.
+    const edges = BAND_EDGES[cfg.bandPlan] || BAND_EDGES.Region1;
+    const bands = cfg.bands.filter(b => b !== '4m' || edges.some(e => e.name === '4m'));
+    startPocket(root, {
+        conn: cfg.conn,
+        title: cfg.model,
+        names: { A: 'A', B: 'B' },
+        canSelect: true,
+        minHz: cfg.minHz,
+        maxHz: cfg.maxHz,
+        bands: bands.map(b => ({ id: b, label: b })),
+        modes: modes.map(m => ({ id: m, label: MODE_LABEL[m] ?? m })),
+        modeBody: id => ({ mode: id }),
+        hasLevels: true,
+        // One volume, RF gain and squelch for the radio, whichever VFO is in use.
+        oneSetOfLevels: true,
+        squelchMax: 255,
+        widths: mode => window.IfWidth.widthsForMode(mode)?.map(hz => ({ value: hz, label: widthLabel(hz) })) ?? null,
+        widthIndex: (list, hz) => list.findIndex(o => o.value === Number(hz)),
+        widthWrite: (rx, hz) => ({ url: `/api/radio/ifwidth/${rx}`, body: { hz } }),
+    });
+}
