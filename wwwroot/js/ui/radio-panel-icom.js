@@ -30,7 +30,7 @@ import { addScopeSpeedTo } from './scope-speed.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
 import { scanPlace, goToPlace } from '/js/ui/list-scan.js';
 import { scopeCentre } from '/js/ui/scope-centre.js';
-import { rfSqlStep, rfSqlFraction, rfSqlPosition, rfSqlTo, REST_MS } from '/js/ui/rf-sql-knob.js';
+import { rfSqlStep, rfSqlFraction, REST_MS } from '/js/ui/rf-sql-knob.js';
 import { alignBins, txMeterFraction, rangeLegends, pbtShiftHz } from '/js/radio-panel/panel-math.js';
 import { BAND_PLANS, BAND_EDGES, nearestBandForHz, loadBandPlanFromServer, getSegments, segmentForHz } from '/js/ui/band-plan.js';
 import { calibrateNumeric, loadFromBackend } from '/js/calibration/calibration-engine.js';
@@ -125,10 +125,9 @@ export function startIcomRadioPanel(root, cfg) {
     const pcText = x => pct(x), offText = x => (x > 128 ? '+' : '') + (x - 128);
     const sliders = !cfg.sliders ? null : {
         rx: [
-            { id: 'afrf:inner', label: 'AF GAIN', min: 0, max: 255, step: 5, fmt: pcText, title: 'AF gain (volume)' },
-            { id: 'afrf:outer', label: 'RF · SQL', min: -255, max: 255, step: 5, mid: 0, stop: true,
-                fmt: x => (x > 0 ? 'SQL ' + pct(x) : 'RF ' + pct(255 + x)),
-                title: 'RF gain to the left of the centre mark, squelch to the right. The wheel and keys stop at the centre: pause, then go on' },
+            { id: 'afrf:inner', label: 'AF GAIN', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'AF gain (volume)' },
+            { id: 'rf', label: 'RF GAIN', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'RF gain' },
+            { id: 'sql', label: 'SQUELCH', third: true, min: 0, max: 255, step: 5, fmt: pcText, title: 'Squelch: 0 is open. Any higher silences the receiver until a signal is strong enough' },
             { id: 'pbt:inner', label: 'PBT INNER', min: 0, max: 255, step: 1, mid: 128, fmt: offText, title: 'Twin PBT, inner filter. The centre is no shift' },
             { id: 'pbt:outer', label: 'PBT OUTER', min: 0, max: 255, step: 1, mid: 128, fmt: offText, title: 'Twin PBT, outer filter. The centre is no shift' },
             { id: 'notchnr:inner', label: 'NOTCH', min: 0, max: 255, step: 1, mid: 128, fmt: offText, title: 'Manual notch position; the MN key switches the notch on' },
@@ -420,7 +419,7 @@ export function startIcomRadioPanel(root, cfg) {
     const pbtText = x => (x == null ? '--' : (x >= 128 ? '+' : '') + (x - 128));
     // The Radio-S sliders, which show the same values; no-ops on Radio.
     function refreshSliders() {
-        const rx = { 'afrf:inner': r.af, 'afrf:outer': rfSqlPosition(r.rf, r.sql), 'pbt:inner': r.pbtIn, 'pbt:outer': r.pbtOut,
+        const rx = { 'afrf:inner': r.af, rf: r.rf, sql: r.sql, 'pbt:inner': r.pbtIn, 'pbt:outer': r.pbtOut,
             'notchnr:inner': r.notchPos, 'notchnr:outer': r.nrLevel };
         for (const [id, x] of Object.entries(rx)) panel.setSlider('A', id, x);
         const tx = { 'micproc:inner': r.mic, 'micproc:outer': r.procl, 'powermon:outer': r.mon, 'speedpitch:inner': r.speed, 'speedpitch:outer': r.pitch };
@@ -430,6 +429,7 @@ export function startIcomRadioPanel(root, cfg) {
     // One receiver, one group ('A'), showing the selected VFO.
     function refreshRxKnobs() {
         if (sliders) refreshSliders();
+        panel.setGroupNote('A', r.sql > 0 ? `SQL ${Math.max(1, Math.round(r.sql / 2.55))}%` : '', 'Squelch is on: weak signals and band noise are silent. Set it to 0 to hear everything');
         panel.setGroupKnob('A', 'afrf', {
             inner: frac(r.af, 255), outer: rfSqlFraction(r.rf, r.sql),
             text: pct(r.af) + ' · ' + (r.sql > 0 ? 'SQL' + pct(r.sql).replace('%', '') : pct(r.rf)),
@@ -1228,14 +1228,6 @@ export function startIcomRadioPanel(root, cfg) {
         const path = next.knob === 'rf' ? 'rfgain' : 'squelch';
         return knobSend(next.knob, next.to, x => post(`/api/cat/${path}/${rx}`, { value: x }));
     }
-    // The same control as Radio-S's slider: goes straight to a place.
-    function rfSqlSlide(rx, to) {
-        const send = rfSqlTo(to, knobFrom('rf', r.rf), knobFrom('sql', r.sql));
-        Object.assign(r, send);
-        refreshRxKnobs();
-        return Promise.all(Object.entries(send).map(([k, value]) =>
-            knobSend(k, value, x => post(`/api/cat/${k === 'rf' ? 'rfgain' : 'squelch'}/${rx}`, { value: x }))));
-    }
     // One notch in `dir`, or straight to `at` when a slider gives it.
     function knobTurn(id, v, dir, at) {
         const rx = v.toLowerCase();
@@ -1253,7 +1245,13 @@ export function startIcomRadioPanel(root, cfg) {
                 return turn('af', r.af, 5, 0, 255, x => { r.af = x; refreshRxKnobs(); },
                     x => post(`/api/cat/afgain/${rx}`, x));
             case 'afrf:outer':
-                return at == null ? rfSqlTurn(rx, dir) : rfSqlSlide(rx, at);
+                return rfSqlTurn(rx, dir);
+            case 'rf':          // Radio-S has these two apart
+                return turn('rf', r.rf, 5, 0, 255, x => { r.rf = x; refreshRxKnobs(); },
+                    x => post(`/api/cat/rfgain/${rx}`, { value: x }));
+            case 'sql':
+                return turn('sql', r.sql, 5, 0, 255, x => { r.sql = x; refreshRxKnobs(); },
+                    x => post(`/api/cat/squelch/${rx}`, { value: x }));
             case 'pbt:inner':
                 return turn('pbtin', r.pbtIn, 1, 0, 255, x => { r.pbtIn = x; refreshRxKnobs(); },
                     x => post('/api/cat/pbt/inner', { value: x }));
