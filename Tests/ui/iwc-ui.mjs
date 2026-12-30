@@ -1254,7 +1254,7 @@ test('/radio: while M▸SCAN is in use the M.CH keys step through its list', asy
     } finally { await page.close(); }
 });
 
-// Toine, D#318: after flrig had the radio, IWC still took it to be on the channel.
+// D#318: after flrig had the radio, IWC still took it to be on the channel.
 test('/radio: a lost connection forgets memory mode and the channel a VFO was on', async () => {
     const page = await radioPage();
     try {
