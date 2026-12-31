@@ -10,6 +10,14 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre32 (2026-12-31)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre31 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **Fixed: POWER did not turn the radio on if it had been off since IWC started.** This affected every radio except the IC-7300MK2. IWC learns the radio's CI-V address from its first answer, and until then it sent "turn on" to the IC-7300MK2's address, which other radios ignore. It now uses the address of the radio you chose in **Settings**, so check that the right model is chosen there. On Windows this also fixes **Turn the radio on when Icom Web Control starts**. If you have changed the CI-V address in the radio's own menu, turn the radio on by hand the first time. (Reported by a user.)
+
+**Tested** with automatic tests only, for the IC-7100, IC-7300 and IC-7300MK2 addresses. **Not tested yet:** turning on a real radio.
+
 ### v1.7.2-pre31 (2026-12-30)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre30 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
