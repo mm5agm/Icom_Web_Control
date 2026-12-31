@@ -120,7 +120,7 @@ static bool IsPortFree(int port)
         if (endpoint.Port == port)
             return false;
     }
-    return true;
+    return !RadioWebControl.Core.Services.TcpPorts.Refused(port);
 }
 
 // Pre-startup helper: read the user's configured HTTP port from
@@ -421,23 +421,18 @@ if (HostRuntime.IsContainer && bindAddress.Mode == WebBindMode.Localhost)
 // ── HTTP port resolution ────────────────────────────────────────────────────
 // Pick the port BEFORE Kestrel binds, so we can fall back gracefully if the
 // user's configured port (default 8080) is held by another program. We try
-// the configured port plus the nine above it; whichever is free first wins.
+// the configured port, then up to nine more above it; the first free one wins.
+// Ports that Windows has reserved are passed over.
 // The chosen port is published as a singleton HttpPortInfo so the browser
 // launcher, system tray, and Settings UI all read the same value (Issue #13).
 int basePort = LoadConfiguredHttpPort();
-int chosenPort = -1;
 var triedPorts = new List<int>();
-for (int candidate = basePort; candidate < basePort + 10 && candidate <= 65535; candidate++)
-{
-    triedPorts.Add(candidate);
-    if (IsPortFree(candidate))
-    {
-        chosenPort = candidate;
-        break;
-    }
-}
+int chosenPort = RadioWebControl.Core.Services.TcpPorts.FirstFree(basePort, IsPortFree, triedPorts) ?? -1;
+if (chosenPort != basePort && RadioWebControl.Core.Services.TcpPorts.Refused(basePort))
+    Log.Warning("The system won't let this app use port {Port} (Windows reserves some for WSL and Hyper-V), so another was looked for", basePort);
 if (chosenPort < 0)
 {
+    if (triedPorts.Count == 0) triedPorts.Add(basePort);
 #if WINDOWS
 #pragma warning disable CA1416
     var diag = string.Join("\n",
