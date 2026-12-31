@@ -622,10 +622,13 @@ namespace Icom_Web_Control.Services
         // property not server-rendered in Index.cshtml — most visibly
         // ActiveVfo/TxVfo/SplitMode, which made VFO A always look active on
         // late-joining clients. Property names must match the handlers in
-        // wwwroot/js/ui/site.js. Meters are excluded (they stream at ~10 Hz).
+        // wwwroot/js/ui/site.js. Meters are excluded (they stream at ~10 Hz),
+        // except those that can hold one value for minutes, once they have
+        // been read: the supply voltage and current, and the S-meter on a
+        // quiet band.
         public IReadOnlyList<KeyValuePair<string, object>> GetClientStateSnapshot()
         {
-            return new List<KeyValuePair<string, object>>
+            var snapshot = new List<KeyValuePair<string, object>>
             {
                 new("IsConnected", IsConnected),
                 new("ConnectionStatusText", ConnectionStatusText ?? ""),
@@ -713,6 +716,10 @@ namespace Icom_Web_Control.Services
                 new("CtcssMode", CtcssMode),
                 new("CtcssTone", CtcssTone),
             };
+            if (SMeterA is int s) snapshot.Add(new("SMeterA", s));
+            if (IDDMeter is int amps) snapshot.Add(new("IDDMeter", amps));
+            if (VDDMeter is int volts) snapshot.Add(new("VDDMeter", volts));
+            return snapshot;
         }
 
         public RadioState GetState()
