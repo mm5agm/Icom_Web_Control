@@ -90,6 +90,30 @@ public class CivRadioControllerReplayTests
         Assert.Equal(state.AgcA, state.AgcB);
     }
 
+    // A turn of MIC or COMP on the radio itself reaches the screen, and a missed
+    // reply leaves the last reading alone.
+    [Fact]
+    public async Task ThePollFollowsMicGainAndTheCompressor()
+    {
+        var (c, bus, state) = await Connected();
+        async Task Sweep() { for (int i = 0; i < 24; i++) await c.PollNextRxControlAsync(default); }
+        const string mic = "FE FE B6 E0 14 0B FD", comp = "FE FE B6 E0 16 44 FD", level = "FE FE B6 E0 14 0E FD";
+
+        bus.Answer(mic, FromRadio(0x14, 0x0B, 0x00, 0x94));
+        bus.Answer(comp, FromRadio(0x16, 0x44, 0x01));
+        bus.Answer(level, FromRadio(0x14, 0x0E, 0x00, 0x48));
+        await Sweep();
+        Assert.Equal(37, state.MicGain);
+        Assert.True(state.ProcEnabled);
+        Assert.Equal(19, state.ProcLevel);
+
+        foreach (var frame in new[] { mic, comp, level }) bus.Answer(frame, FromRadio(CivProtocol.AckNg));
+        await Sweep();
+        Assert.Equal(37, state.MicGain);
+        Assert.True(state.ProcEnabled);
+        Assert.Equal(19, state.ProcLevel);
+    }
+
     [Fact]
     public async Task ASilentRadioIsNotConnected()
     {

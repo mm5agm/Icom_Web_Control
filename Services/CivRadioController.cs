@@ -1488,10 +1488,10 @@ namespace Icom_Web_Control.Services
         // control to OFF. The state setters broadcast only on change, so a
         // steady radio produces no SignalR traffic here.
         private int _rxPollIndex;
-        private const int RxControlCount = 21;
-        private const int RxControlsPerLoop = 2;   // ~1.5 s to sweep all 21
+        private const int RxControlCount = 24;
+        private const int RxControlsPerLoop = 2;   // under 2 s to sweep them all
 
-        private async Task PollNextRxControlAsync(CancellationToken ct)
+        internal async Task PollNextRxControlAsync(CancellationToken ct)
         {
             switch (_rxPollIndex % RxControlCount)
             {
@@ -1532,6 +1532,11 @@ namespace Icom_Web_Control.Services
                 case 19: { int v = await GetPbtOuterAsync(ct); if (v >= 0) _state.PbtOuter = v; break; }
                 // Why TX is refused over the network, kept right for the buttons. Asks nothing over USB.
                 case 20: await _netTransmit.RefreshAsync(_radioAddress, ct); break;
+                // Mic gain and the speech compressor (14 0B, 16 44, 14 0E): until
+                // these were read, only a change made in IWC was ever shown.
+                case 21: { int v = await GetMicGainPercentAsync(ct); if (v >= 0) _state.MicGain = v; break; }
+                case 22: { int v = await ReadFunc16Async(CivProtocol.SubSpeechComp, ct); if (v >= 0) _state.ProcEnabled = v == 1; break; }
+                case 23: { int v = await GetCompressorLevelPercentAsync(ct); if (v >= 0) _state.ProcLevel = v; break; }
             }
             _rxPollIndex++;
         }

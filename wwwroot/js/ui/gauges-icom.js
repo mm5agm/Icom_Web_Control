@@ -7,6 +7,9 @@ import { sMeterText, txMeterFraction } from '/js/radio-panel/panel-math.js';
 
 const MODE_LABEL = { 'CW-U': 'CW', 'CW-L': 'CW-R', 'RTTY-L': 'RTTY', 'RTTY-U': 'RTTY-R', 'DATA-L': 'LSB-D', 'DATA-U': 'USB-D', 'DATA-FM': 'FM-D' };
 
+// Mic gain and the speech compressor act on speech only.
+const VOICE = ['LSB', 'USB', 'AM', 'FM'], SSB = ['LSB', 'USB'];
+
 /** cfg: { conn, model, txRanges: [{ LoHz, HiHz, MaxWatts }] } */
 export function startIcomGauges(root, cfg) {
     // The radio reports power as a percent of the most it gives on the band.
@@ -20,6 +23,7 @@ export function startIcomGauges(root, cfg) {
         },
         {
             id: 'po', name: 'Power', prop: 'PowerMeter', tx: true, average: 4, rest: '0 W',
+            note: ({ set }) => (set.Power > 0 ? `Set ${set.Power} W` : ''),
             labels: ({ hz }) => [0, 1, 2, 3, 4].map(i => i * fullPower(hz) / 4), zones: [[0, 'g'], [0.9, 'y']],
             read: (raw, { hz }) => {
                 const part = Math.min(100, calibrateNumeric('PWR', raw)) / 100, w = part * fullPower(hz);
@@ -34,6 +38,7 @@ export function startIcomGauges(root, cfg) {
         },
         {
             id: 'alc', name: 'ALC', prop: 'ALCMeter', tx: true, rest: '0 %',
+            note: ({ set, mode }) => (VOICE.includes(mode) && set.MicGain != null ? `MIC ${set.MicGain}` : ''),
             labels: [0, 20, 40, 60, 80, 100], zones: [[0, 'g'], [0.8, 'y'], [0.95, 'r']],
             read: raw => { const p = Math.max(0, Math.min(100, calibrateNumeric('ALC', raw))); return { f: p / 100, text: Math.round(p) + ' %' }; },
         },
@@ -50,6 +55,7 @@ export function startIcomGauges(root, cfg) {
         },
         {
             id: 'comp', name: 'Compression', prop: 'CompressionMeter', tx: true, rest: '0 dB',
+            note: ({ set, mode }) => (!SSB.includes(mode) || set.ProcEnabled == null ? '' : set.ProcEnabled ? `COMP ${set.ProcLevel}` : 'COMP off'),
             labels: [0, 5, 10, 15, 20], zones: [[0, 'g'], [0.5, 'y']],
             read: raw => { const db = Math.max(0, Math.min(20, calibrateNumeric('Compression', raw))); return { f: db / 20, text: Math.round(db) + ' dB' }; },
         },
@@ -61,6 +67,7 @@ export function startIcomGauges(root, cfg) {
         title: cfg.model,
         names: { A: 'A', B: 'B' },
         modeLabel: m => MODE_LABEL[m] ?? m,
+        settings: ['Power', 'MicGain', 'ProcEnabled', 'ProcLevel'],
         gauges,
     });
 }
