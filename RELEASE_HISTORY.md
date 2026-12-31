@@ -10,6 +10,24 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre32 (2026-12-31)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre31 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **Fixed: POWER did not turn the radio on if it had been off since IWC started.** This affected every radio except the IC-7300MK2. IWC learns the radio's CI-V address from its first answer, and until then it sent "turn on" to the IC-7300MK2's address, which other radios ignore. It now uses the address of the radio you chose in **Settings**, so check that the right model is chosen there. On Windows this also fixes **Turn the radio on when Icom Web Control starts**. If you have changed the CI-V address in the radio's own menu, turn the radio on by hand the first time. (Reported by a user.)
+
+**Tested** with automatic tests only, for the IC-7100, IC-7300 and IC-7300MK2 addresses. **Not tested yet:** turning on a real radio.
+
+### v1.7.2-pre31 (2026-12-30)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre30 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **◂M.CH and M.CH▸ step through the M▸SCAN list.** While you are using that list, these keys go to the memory before or after the one you are on. Before, they jumped to the radio's own memory channels. **MEMO**, **VFO**, **BANK** or tuning away puts them back on the radio's own channels. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/how-to/memories.html#going-to-a-memory-by-its-number). (Reported by a user.)
+- **Fixed: an old memory channel could show after the connection was lost.** If another program, such as flrig, used the radio in between, IWC could still think the radio was in memory mode, and show **MEMO** and a channel on a VFO when you changed VFO. IWC now forgets this when the connection closes. (Reported by a user.)
+- **Fixed: clicking a spot in Ham Radio Deluxe Logbook did not tune the radio.** HRD Logbook version 6 sends a command for spots that IWC did not know. IWC now sets the frequency and the mode from it. (Reported by a user.)
+
+**Tested** on Windows with simulated radios only. **Not tested yet:** any of these on a real radio, spots with HRD Logbook itself, macOS and Linux.
+
 ### v1.7.2-pre30 (2026-12-30)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre29 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).

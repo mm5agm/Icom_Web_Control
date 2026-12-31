@@ -28,7 +28,7 @@ import { mountRadioPanel } from '/js/radio-panel/radio-panel.js';
 import { addRefineTo } from '/js/radio-panel/spectrum-refine.js';
 import { addScopeSpeedTo } from './scope-speed.js';
 import { scanKeyDefs, scanKeys } from '/js/radio-panel/scan-keys.js';
-import { scanPlace, goToPlace, samePlace } from '/js/ui/list-scan.js';
+import { scanPlace, goToPlace, stepPlace, samePlace } from '/js/ui/list-scan.js';
 import { scopeCentre } from '/js/ui/scope-centre.js';
 import { rfSqlStep, rfSqlFraction, REST_MS } from '/js/ui/rf-sql-knob.js';
 import { alignBins, txMeterFraction, rangeLegends, pbtShiftHz } from '/js/radio-panel/panel-math.js';
@@ -232,8 +232,8 @@ export function startIcomRadioPanel(root, cfg) {
             { id: 'mclr', label: 'M.CLR', title: "Pick one of the radio's own memory channels, then press again to empty it (not IWC's Memories)" },
             // Like turning the radio's M-CH knob. In VFO mode the VFO tunes; after
             // MEMO the radio itself moves to the channel (IWC D#318).
-            { id: 'mchdn', label: '\u25C2M.CH', title: "The radio's previous programmed memory channel (empty ones are skipped). In VFO mode the selected VFO tunes to it; after MEMO the radio selects it" },
-            { id: 'mchup', label: 'M.CH\u25B8', title: "The radio's next programmed memory channel (empty ones are skipped). In VFO mode the selected VFO tunes to it; after MEMO the radio selects it" },
+            { id: 'mchdn', label: '\u25C2M.CH', title: "The radio's previous programmed memory channel (empty ones are skipped). In VFO mode the selected VFO tunes to it; after MEMO the radio selects it. While M▸SCAN's list is in use, the memory before this one in the list" },
+            { id: 'mchup', label: 'M.CH\u25B8', title: "The radio's next programmed memory channel (empty ones are skipped). In VFO mode the selected VFO tunes to it; after MEMO the radio selects it. While M▸SCAN's list is in use, the memory after this one in the list" },
             // The radio's own memory mode and scans (CI-V 07, 08, 0E): IC-7100 and IC-7300 family.
             ...(cfg.hasMemoryMode ? [
                 { id: 'vfomode', label: 'VFO', title: 'Put the radio in VFO mode' },
@@ -242,7 +242,7 @@ export function startIcomRadioPanel(root, cfg) {
             ...(cfg.hasMemoryMode && cfg.memoryBanks ? [
                 { id: 'bank', label: 'BANK', title: 'Pick memory bank A to E: the radio goes to memory mode, and the M.CH keys stay in that bank. ALL BANKS lets them go through all five. The letter is the bank IWC last used' },
             ] : []),
-            // The MEMORIES window's key, with the other memory keys (Toine, D#318).
+            // The MEMORIES window's key, with the other memory keys (D#318).
             { window: 'mem' },
             // M▸SCAN scans IWC's memories or a bank, RADIO SCAN lists the radio's
             // own scans (core scan-keys.js, as YWC). S.SCAN is a one-press select memory scan.
@@ -260,7 +260,7 @@ export function startIcomRadioPanel(root, cfg) {
         bands: bands.map(b => ({ id: b, label: b.endsWith('cm') ? b : b.replace('m', '') })),
         modes: modes.map(m => ({ id: m, label: MODE_LABEL[m] ?? m })),
         spectrumPanes: [{ id: 'A', tab: 'VFO-A', name: 'VFO-A · SCOPE' }, { id: 'B', tab: 'VFO-B', name: 'VFO-B · SCOPE' }],
-        // A radio with no scope can show its S-meter history there instead (Toine, D#318).
+        // A radio with no scope can show its S-meter history there instead (D#318).
         screenViews: cfg.hasScope === false ? [{ id: 'smeter', label: 'S-meter' }] : [],
         spectrumSpans: SPANS_HZ.map(hz => ({ hz })),
         frequencyEntry: true,
@@ -475,10 +475,10 @@ export function startIcomRadioPanel(root, cfg) {
     const memHeld = { A: null, B: null };     // { ch, hz, radio }
     let memShown = '|';
     // While the radio's own memory scan runs the channel is looked up from the
-    // frequency, in the list IWC keeps (Toine, D#318). scanLook: the scan's kind.
+    // frequency, in the list IWC keeps (D#318). scanLook: the scan's kind.
     let scanLook = null;
     const scanFound = () => (scanLook ? channelsAt(chCache, r.freq[r.sel], { select: scanLook === 'select', bank: cfg.memoryBanks ? bank : 0 }) : []);
-    // The place in the list or bank M▸SCAN is on, or stopped on (Toine, D#318).
+    // The place in the list or bank M▸SCAN is on, or stopped on (D#318).
     let listPlace = null;
     function memText(v) {
         if (listPlace && v === r.sel && samePlace(listPlace, r.freq[v])) return listPlace.text;
@@ -500,7 +500,7 @@ export function startIcomRadioPanel(root, cfg) {
     }
 
     // A VFO left while the radio was in memory mode goes back to its channel
-    // when it is selected again (Toine, D#318). Selecting a VFO (07 00/01) puts
+    // when it is selected again (D#318). Selecting a VFO (07 00/01) puts
     // the radio in VFO mode, so IWC sends it back. ch 0: the channel isn't
     // known, and the radio returns to the one it last used.
     const memKeep = { A: null, B: null };     // { ch, hz }
@@ -543,7 +543,7 @@ export function startIcomRadioPanel(root, cfg) {
             const res = await post(`/api/cat/active-vfo/${to}`);
             if (!res?.ok) {
                 // Still where it was.
-                if (wasMemory) { memKeep[from] = null; memMode = true; showMemMode(); }
+                if (wasMemory && r.catOn) { memKeep[from] = null; memMode = true; showMemMode(); }
                 return;
             }
             showSelected(to);
@@ -762,7 +762,7 @@ export function startIcomRadioPanel(root, cfg) {
     }
 
     // ◂M.CH / M.CH▸ step the selected VFO through the radio's programmed
-    // channels, skipping empty ones, and wrap at the ends (Toine, IWC D#318).
+    // channels, skipping empty ones, and wrap at the ends (IWC D#318).
     // The list is fetched on the first press and kept; opening M▸VFO renews it.
     // VFO▸M and M.CLR drop it, as does a channel that turns out to be empty. Each step tunes the VFO
     // as M▸VFO does, so the radio stays in VFO mode.
@@ -786,6 +786,17 @@ export function startIcomRadioPanel(root, cfg) {
         memKeySays('bank', allBanks && letter ? letter + ' · ALL' : letter, memMode === true && !!letter, 0);
     }
     showBank();
+    // The connection dropped. Another program or the front panel may move the
+    // radio before it is back, so nothing IWC remembers of its memory mode
+    // holds any more (D#318: MEMO A-01 on VFO A after using flrig).
+    function forgetMemory() {
+        memMode = null;
+        scanLook = null;
+        for (const v of ['A', 'B']) memHeld[v] = memKeep[v] = null;
+        memKeySays('mchup', ''); memKeySays('mchdn', '');
+        showMemMode();
+        refreshFlags();
+    }
     async function setMemMode(memory) {
         const res = await post(`/api/memory/radio-mode/${memory ? 'memory' : 'vfo'}`);
         if (res?.ok) { memMode = memory; scanLook = null; scanStopped(); showMemMode(); }
@@ -886,6 +897,19 @@ export function startIcomRadioPanel(root, cfg) {
         if (chStepping || memReading) return;
         chStepping = true;
         try {
+            // While M▸SCAN's list is in use the keys step through that instead.
+            // MEMO, VFO or BANK, or tuning away, goes back to the radio's channels.
+            const v = rx.toUpperCase();
+            const step = v === r.sel ? await stepPlace(dir) : null;
+            if (step) {
+                memKeySays(other, '');
+                if (!step.res.ok) return memKeySays(id, 'FAILED');
+                forgetKeep(v);
+                holdMem(v, 0, 0);
+                scanStopped();
+                scan.look();
+                return memKeySays(id, 'SCAN ' + step.n, true);
+            }
             if (!chCache) {
                 const list = await radioChannels(id);
                 if (!list) return;
@@ -1559,6 +1583,7 @@ export function startIcomRadioPanel(root, cfg) {
             linkSays('connect', null);
             historyLive();
             if (r.catOn) { linkSays('power', null); readPbt(); readModIn(); }
+            else forgetMemory();
         },
         // Connected, but with no frequency to give: the one shown is the last it had.
         EmptyMemoryChannel: v => {
