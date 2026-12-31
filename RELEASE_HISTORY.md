@@ -10,6 +10,17 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre33 (2026-12-31)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre32 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **New: a Controls page for a tablet or phone.** It is made for fingers, with a big tuning dial, **−**, **+** and **Lock** under it, and large controls for the tuning step, band, mode, volume, squelch, RF gain and filter width. It has no transmit controls. Open it on the tablet or phone by putting `/controls` on the end of the address. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/how-to/tablet-or-phone.html#the-controls-page).
+- **New: a Gauges page.** One to six large gauges, round or linear, with a dark or lit face. Tap a gauge to choose what it shows. Choose **Gauges** in the menu, or put `/gauges` on the end of the address on a tablet. The power gauge also shows the power you have set, ALC shows the mic gain, and compression shows the compressor level. **Open in its own window** puts gauges on a second monitor, and **Full screen** hides everything else. The page only shows readings and changes nothing on the radio. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/how-to/tablet-or-phone.html#the-gauges-page).
+- **Mic gain and the speech compressor follow the radio.** IWC now reads them from the radio, so a change made on its front panel shows on the pages.
+- **Fixed: the bars in the audio filter display dropped when Remote Audio started.** This changes the display only, not the sound. This fix was already in v1.7.2-pre32, but its notes left it out.
+
+**Tested** on Windows. Colin tried both new pages on a real radio and they worked well. The rest was tested with a simulated radio and automatic tests only. **Not tested yet:** the new pages on other radio models, on a phone and on a second monitor, the audio filter display on a real radio, macOS and Linux.
+
 ### v1.7.2-pre32 (2026-12-31)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre31 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
