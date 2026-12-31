@@ -10,6 +10,16 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre34 (2026-12-31)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre33 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **New: make your own CAT buttons.** Up to 34 named buttons, each sending CI-V commands you choose, such as a set of filter, noise reduction and attenuator settings. A button can have second commands, sent by Shift+click, a right-click or a long press, and lines for one band only. Set them up in **Settings**, **Radio** tab, **CAT Buttons**, then use them from **CAT BUTTONS** on the Radio page or **CAT** on the RTTY Contest page. Anything that could transmit, or change the radio's memories or SET menu, is refused. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/how-to/cat-buttons.html).
+- **New: button banks.** Group the buttons under names of your own, such as SSB, WSJT-X and VarAC, and choose which bank to see. A button can be in more than one bank. IWC never changes the bank for you.
+- **New: NR on the Controls page.** An **NR** button, lit when noise reduction is on, and a slider for its level. Both follow the radio; a change made on the radio itself can take about two seconds to show. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/how-to/tablet-or-phone.html#the-controls-page).
+
+**Tested:** NR on the Controls page, from a tablet with an IC-7300MK2. The CAT buttons and their banks were tested on Windows with a simulated radio and automatic tests only. **Not tested yet:** the CAT buttons and banks on a real radio, NR on the Controls page with other radios, macOS and Linux.
+
 ### v1.7.2-pre33 (2026-12-31)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre32 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
