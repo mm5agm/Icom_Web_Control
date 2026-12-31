@@ -1,7 +1,7 @@
-// pocket-icom.js - what an Icom has for the Pocket page (core/js/pocket): its
+// controls-icom.js - what an Icom has for the Controls page (core/js/controls-page): its
 // bands, modes and filter widths, and how its endpoints take them.
 
-import { startPocket } from '/js/pocket/pocket.js';
+import { startControls } from '/js/controls-page/controls-page.js';
 import { BAND_EDGES } from '/js/ui/band-plan.js';
 import { MODES } from '/js/ui/spectrum-tune-icom.js';
 
@@ -9,12 +9,12 @@ const MODE_LABEL = { 'CW-U': 'CW', 'CW-L': 'CW-R', 'RTTY-L': 'RTTY', 'RTTY-U': '
 const widthLabel = hz => hz < 1000 ? hz + ' Hz' : (hz % 1000 ? hz / 1000 : (hz / 1000).toFixed(1)) + ' kHz';
 
 /** cfg: { conn, model, minHz, maxHz, bandPlan, bands, extraModes } */
-export function startIcomPocket(root, cfg) {
+export function startIcomControls(root, cfg) {
     const modes = [...MODES, ...(cfg.extraModes ?? []).filter(m => !MODES.includes(m))];
     // 4 m only where the region has it.
     const edges = BAND_EDGES[cfg.bandPlan] || BAND_EDGES.Region1;
     const bands = cfg.bands.filter(b => b !== '4m' || edges.some(e => e.name === '4m'));
-    startPocket(root, {
+    startControls(root, {
         conn: cfg.conn,
         title: cfg.model,
         names: { A: 'A', B: 'B' },
