@@ -372,6 +372,12 @@
         // CW keyer message memories M1-M5 (sent via KY command)
         public List<string> CwMessages { get; set; } = new() { "CQ CQ DE {CALL}", "TU 73", "QRZ?", "UR 5NN", "DE {CALL}" };
 
+        // The operator's CAT buttons: up to 34, each a name and CI-V commands in
+        // hex (a line starting "20m:" is for that band only) and, if wanted,
+        // second commands for Shift+click. Only commands on a short list of
+        // receive and operating settings are taken (CatButtonCommands).
+        public List<CatButton> CatButtons { get; set; } = new();
+
         // ── CW Reader ─────────────────────────────────────────────────────
         // The WinMM recording device the reader listens to - normally the
         // radio's own USB codec. Stored by name rather than index because
@@ -731,5 +737,17 @@
         public string IfWidthCode { get; set; } = "";
         public int IfShiftHz { get; set; } = 0;
         public string Antenna { get; set; } = "";
+    }
+
+    /// <summary>One of the operator's CAT buttons (Settings, CAT Buttons).</summary>
+    public sealed class CatButton
+    {
+        public string Name { get; set; } = "";
+        /// <summary>CI-V commands in hex, such as "16 40 01;".</summary>
+        public string Commands { get; set; } = "";
+        /// <summary>Sent instead on Shift+click, right-click or a long press; empty for none.</summary>
+        public string Second { get; set; } = "";
+        /// <summary>The banks this button is in, by name. It is always in All.</summary>
+        public List<string> Banks { get; set; } = new();
     }
 }

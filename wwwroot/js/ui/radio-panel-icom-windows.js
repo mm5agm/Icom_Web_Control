@@ -31,6 +31,7 @@ import {
     num, h, note, row, keys, framed, windowPopouts, openPopout, launchWithPopouts, meterBars,
     memoriesWindow, dxWatchWindow, frequencyEntryWindow, wheelSteps,
 } from '/js/radio-panel/window-kit.js';
+import { catButtons } from '/js/radio-panel/cat-buttons.js';
 
 // Bootstrap Icons' headphones: this page doesn't load the icon font.
 const HEADPHONES = 'M8 3a5 5 0 0 0-5 5v1h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a6 6 0 1 1 12 0v5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1V8a5 5 0 0 0-5-5';
@@ -53,6 +54,9 @@ export const ICOM_WINDOWS = [
         { id: 'memTiles', title: 'CHANNELS' },
         { id: 'memScan', title: 'M▸SCAN', w: 215 },
         { id: 'memRadio', title: 'RADIO', w: 190 },
+    ] },
+    { id: 'catb', key: 'CAT BUTTONS', title: 'CAT BUTTONS', tip: 'Open or close your own CAT buttons', pos: [420, 260, 760, 300], popout: { width: 780, height: 320 }, panels: [
+        { id: 'catKeys', title: 'BUTTONS' },
     ] },
     { id: 'dx', key: 'DX', title: 'DX CLUSTER', tip: 'Open or close the DX cluster spots', pos: [700, 150, 860, 480], panels: [
         { id: 'dxSpots', title: 'SPOTS',
@@ -233,6 +237,18 @@ export function startIcomWindows(windows, ctx) {
     const memories = memoriesWindow(kit, { post: ctx.post, selected: ctx.selected, freq: ctx.freq, dual: false, appShort: 'IWC' });
     dxWatchWindow(kit);
 
+    // ---- CAT buttons -----------------------------------------------------
+    // Read when the window shows, and again when the band changes, as a
+    // button with a line for the band the radio is on is lit.
+    const catKeys = (() => {
+        const body = slot('catb', 'catKeys');
+        if (!body) return null;
+        const list = catButtons(body, { keyClass: 'rp-wkey', noteClass: 'rp-wnote', editHref: '/Settings#catButtonsCard' });
+        list.shown(false);
+        shows['catb/catKeys'] = shown => list.shown(shown);
+        return list;
+    })();
+
     // ---- RX setup: squelch, NB and NR levels -------------------------------
     // The radio's, not a VFO's: the IC-7300 has one receiver. Each value
     // changes as soon as a key is pressed and is put right by the radio's own
@@ -299,7 +315,11 @@ export function startIcomWindows(windows, ctx) {
                 const fn = hset[prop];
                 if (fn) try { fn(msg.value); } catch (e) { console.warn('radio panel window:', prop, e); }
             }
-            if (prop === 'FrequencyA' || prop === 'FrequencyB' || prop === 'ActiveVfo') { memories.mark(); entry.draw(); }
+            if (prop === 'FrequencyA' || prop === 'FrequencyB' || prop === 'ActiveVfo') {
+                memories.mark();
+                entry.draw();
+                catKeys?.frequency(num(state[ctx.selected() === 'B' ? 'FrequencyB' : 'FrequencyA']));
+            }
             if (prop === 'ActiveVfo') rxFollow();
         },
         entry: vfo => entry.open(vfo),

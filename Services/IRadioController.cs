@@ -746,7 +746,8 @@ namespace Icom_Web_Control.Services
         // sends it. Giving that a home on the seam keeps the rule intact that
         // only the concrete controller builds frames and touches the port: the
         // caller supplies a command body, never a framed, addressed message.
-        // Nothing else in the app should use this; add a semantic member instead.
+        // The operator's CAT buttons use it too, after CatButtonCommands has passed
+        // the command. Nothing else should; add a semantic member instead.
 
         /// <summary>
         /// Send one raw command body — command byte, optional sub-command byte,

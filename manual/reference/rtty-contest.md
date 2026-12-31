@@ -35,6 +35,8 @@ Under the strip is a row of band keys. A key tunes the radio to the RTTY part of
 
 **MEM**, next to BANDS, opens a list of your memories, the same ones the Memories page keeps ([Use radio memories](../how-to/memories.md)). Click one to tune the VFO on screen, A or B, to it. The list stays open while you work, so you can hop between your spots. **EDIT** opens the Memories page in a new tab, to add, change or delete them; the list catches up when you come back. **×**, Escape or MEM again closes it. With more memories than fit on the screen, the list scrolls. *As Bruce VK2RT asked for Yaesu Web Control.*
 
+**CAT**, next to MEM, drops down your own CAT buttons ([Make your own CAT buttons](../how-to/cat-buttons.md)). If you have made [banks](../how-to/cat-buttons.md#banks), **BANK** chooses which to show. **EDIT** in its title bar changes them, and **⇱ WINDOW** opens them in a browser window of their own. *New in v1.7.2.*
+
 **The scope row**
 
 - **REF** moves the bottom of the trace up or down from the noise floor. **AUTO** lets the floor follow the noise; off, it stays where it is.

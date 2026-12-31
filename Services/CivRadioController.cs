@@ -3846,7 +3846,7 @@ namespace Icom_Web_Control.Services
             return ok;
         }
 
-        // -- Raw command escape hatch (voice macros only) ----------------------
+        // -- Raw command escape hatch (voice macros and CAT buttons) -----------
         // See IRadioController.SendRawCommandAsync. The body comes from a user's
         // Custom Command; framing and address stay ours, so a macro chooses the
         // command but never the frame. Set commands answer FB/FA — a read
