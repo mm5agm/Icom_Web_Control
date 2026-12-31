@@ -84,6 +84,7 @@ namespace Icom_Web_Control.Services
         // The radio's CI-V address. Starts at the IC-7300 MkII default and is
         // replaced with whatever actually answers (reply From byte) on connect.
         private byte _radioAddress = CivProtocol.DefaultRadioAddress;
+        private bool _radioAddressLearned;   // a radio has answered in this run
         private int _noAnswerCount; // connects in a row with no answer; see ConnectAsync
 
         // Spectrum scope (block 6): reassembles the unsolicited 27 00 waveform
@@ -3494,8 +3495,13 @@ namespace Icom_Web_Control.Services
                 return why;
             }
 
+            // A radio that has been off since IWC started hasn't told us its address, and
+            // the default is the MkII's: an IC-7100 (88) ignored POWER sent to B6 (Toine, D#318).
+            var address = _radioAddressLearned
+                ? _radioAddress
+                : RadioProfile.OrDefault(settings.RadioModel).CivAddress;
             int wake = CivProtocol.PowerOnWakePreambleCount(settings.BaudRate);
-            var frame = CivProtocol.BuildFrame(_radioAddress, CivProtocol.ControllerAddress,
+            var frame = CivProtocol.BuildFrame(address, CivProtocol.ControllerAddress,
                 CivProtocol.CmdPower, CivProtocol.PowerOn);
             var burst = new byte[wake + frame.Length];
             for (int i = 0; i < wake; i++) burst[i] = CivProtocol.Preamble; // 0xFE
@@ -3503,7 +3509,7 @@ namespace Icom_Web_Control.Services
 
             await _bus.SendRawAsync(burst, ct);
             _state.RadioPowerOn = true;
-            _logger.LogInformation("[CivRadioController] Power ON (18 01) sent with {Wake}× FE wake preamble", wake);
+            _logger.LogInformation("[CivRadioController] Power ON (18 01) sent to {Addr:X2} with {Wake}× FE wake preamble", address, wake);
             return null;
         }
 
@@ -3947,7 +3953,10 @@ namespace Icom_Web_Control.Services
             }
 
             if (reply.From != 0x00)
+            {
                 _radioAddress = reply.From;
+                _radioAddressLearned = true;
+            }
 
             byte idByte = _radioAddress;
             if (reply.Data.Length >= 2)
@@ -3992,6 +4001,7 @@ namespace Icom_Web_Control.Services
                 if (reply == null || reply.Cmd != CivProtocol.CmdReadId || reply.From != address)
                     continue;
                 _radioAddress = address;
+                _radioAddressLearned = true;
                 ModelId = MapModel(reply.Data.Length >= 2 ? reply.Data[^1] : address);
                 _state.RadioModel = ModelId;
                 _logger.LogInformation("[CivRadioController] Radio identified: {Model} (CI-V address {Addr:X2}); " +
@@ -4007,6 +4017,7 @@ namespace Icom_Web_Control.Services
                 if (reply == null || reply.Cmd != CivProtocol.CmdReadFrequency || reply.From != address)
                     continue;
                 _radioAddress = address;
+                _radioAddressLearned = true;
                 ModelId = MapModel(address);
                 _state.RadioModel = ModelId;
                 _logger.LogInformation("[CivRadioController] Radio identified: {Model} (CI-V address {Addr:X2}); " +

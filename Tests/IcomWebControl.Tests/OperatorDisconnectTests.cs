@@ -86,4 +86,37 @@ public class OperatorDisconnectTests
         Assert.True(state.RadioPowerOn);
         Assert.Contains(bus.Sent, f => f.TakeLast(3).SequenceEqual(new byte[] { 0x18, 0x01, 0xFD }));
     }
+
+    private static byte PowerOnSentTo(ReplayCivClient bus) =>
+        bus.Sent.Last(f => f.TakeLast(3).SequenceEqual(new byte[] { 0x18, 0x01, 0xFD }))[^5];
+
+    /// <summary>D#318: with the radio off since IWC started, POWER went to the MkII's address whatever the radio was.</summary>
+    [Theory]
+    [InlineData("IC-7100", 0x88)]
+    [InlineData("IC-7300", 0x94)]
+    [InlineData("IC-7300MK2", 0xB6)]
+    public async Task Power_on_goes_to_the_radio_in_Settings_until_one_has_answered(string model, byte address)
+    {
+        var bus = new ReplayCivClient(CivRecording.Load());
+        var (controller, _, settings, _) = TestHost.NewControllerWithHub(bus);
+        settings.Settings.RadioModel = model;
+        Assert.Null(await controller.SetPowerAsync(true));
+        Assert.Equal(address, PowerOnSentTo(bus));
+    }
+
+    [Fact]
+    public async Task Power_on_goes_to_the_radio_that_answered()
+    {
+        var bus = new ReplayCivClient(CivRecording.Load());
+        var (controller, state, settings, _) = TestHost.NewControllerWithHub(bus);
+        settings.Settings.RadioModel = "IC-7100";   // the recording is an IC-7300MK2
+        await controller.StartAsync(default);
+        try
+        {
+            Assert.True(await Until(() => state.IsConnected));
+            Assert.Null(await controller.SetPowerAsync(true));
+            Assert.Equal(0xB6, PowerOnSentTo(bus));
+        }
+        finally { await controller.StopAsync(default); }
+    }
 }
