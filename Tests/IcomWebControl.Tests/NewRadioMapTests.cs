@@ -39,7 +39,7 @@ public class NewRadioMapTests
 
     [Fact]
     public void WhatMayNotSuitTheNewRadioStartsUnticked()
-        => Assert.Equal(["memories"], Map.Groups.Where(g => !g.Ticked).Select(g => g.Id));
+        => Assert.Equal(["memories", "buttons"], Map.Groups.Where(g => !g.Ticked).Select(g => g.Id));
 
     [Fact]
     public void ThePageComesAfterTheOneCopyCheckAndBeforeTheSettingsAreRead()
