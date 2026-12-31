@@ -28,6 +28,7 @@ export function startIcomControls(root, cfg) {
         // One volume, RF gain and squelch for the radio, whichever VFO is in use.
         oneSetOfLevels: true,
         squelchMax: 255,
+        nr: { label: 'NR', levelLabel: 'NR level', min: 0, max: 255, step: 5, fmt: v => Math.round(v / 255 * 100) + '%' },
         widths: mode => window.IfWidth.widthsForMode(mode)?.map(hz => ({ value: hz, label: widthLabel(hz) })) ?? null,
         widthIndex: (list, hz) => list.findIndex(o => o.value === Number(hz)),
         widthWrite: (rx, hz) => ({ url: `/api/radio/ifwidth/${rx}`, body: { hz } }),
