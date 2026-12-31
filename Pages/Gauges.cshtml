@@ -1,0 +1,31 @@
+@page "/gauges"
+@model Icom_Web_Control.Pages.GaugesModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en" data-app="iwc">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#17191b">
+    <title>Gauges - @(Icom_Web_Control.Services.AppFolder.Title)</title>
+    <link rel="icon" href="~/favicon.ico" />
+    <style>html, body { margin: 0; background: #17191b; color-scheme: dark; }</style>
+    <script src="~/js/ui/other-radios.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/txalert/tx-alert.js" asp-append-version="true"></script>
+</head>
+<body>
+    <div id="gauges"></div>
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script type="module">
+        import { startIcomGauges } from '/js/ui/gauges-icom.js?v=@Icom_Web_Control.AppVersion.Current';
+        startIcomGauges(document.getElementById('gauges'), {
+            conn: window.rwcHubConnection('/radioHub'),
+            model: '@Model.Profile.Model',
+            txRanges: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Profile.Frequencies.Transmit)),
+        });
+    </script>
+</body>
+</html>

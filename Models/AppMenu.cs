@@ -29,6 +29,7 @@ namespace Icom_Web_Control.Models
                 new Page("Spot Map", "/spot-map", "bi-globe-europe-africa"),
                 new Page("QSO Recorder", "/recorder", "bi-record-circle"),
                 new Page("Remote Audio", "/remote-audio", "bi-headphones"),
+                new Page("Gauges", "/gauges", "bi-speedometer"),
             }),
             new Group("Voice", new[]
             {
