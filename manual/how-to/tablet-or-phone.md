@@ -21,6 +21,7 @@ A small page with big controls for a finger: a tuning dial, and the settings you
 2. Turn the dial with one finger, anywhere on it. **−** and **+** under it move one step.
 3. Tap a frequency at the top to choose VFO A or B.
 4. Choose the tuning step, band and mode, and set the volume, squelch, RF gain and filter width.
+5. **NR** turns noise reduction on and off; it is lit when on. The slider under it sets the level, 0 to 100%.
 
 **Lock** stops the dial and the **−** and **+** buttons, so a stray finger can't change the frequency.
 

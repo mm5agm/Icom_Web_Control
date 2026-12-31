@@ -2717,7 +2717,8 @@ test('Every view says when there is a new release', async () => {
 // ---------------------------------------------------------------- the Controls page
 // core/js/controls-page, shared with YWC: a dial for a phone or tablet.
 const CONTROLS_STATE = [['IsConnected', true], ['ActiveVfo', 0], ['FrequencyA', 14200000], ['FrequencyB', 7100000], ['ModeA', 'USB'], ['ModeB', 'LSB'],
-    ['BandA', '20m'], ['BandB', '40m'], ['AfGainA', 100], ['AfGainB', 50], ['RfGainA', 200], ['RfGainB', 255], ['SquelchA', 0], ['SquelchB', 0], ['IfWidthA', '2400'], ['IfWidthB', '2400']];
+    ['BandA', '20m'], ['BandB', '40m'], ['AfGainA', 100], ['AfGainB', 50], ['RfGainA', 200], ['RfGainB', 255], ['SquelchA', 0], ['SquelchB', 0], ['IfWidthA', '2400'], ['IfWidthB', '2400'],
+    ['NrA', '0'], ['NrB', '0'], ['NrLevelA', 100], ['NrLevelB', 100]];
 async function openControls() {
     const page = await open('/controls', { settleMs: 1500 });
     await page.waitFor('__rwcTest.started > 0', { what: 'the hub' });
@@ -2786,9 +2787,18 @@ test('/controls: VFO, band, mode and levels send their own setting, and nothing 
         await check('RF gain', level('rf', 'ArrowLeft'), '/api/cat/rfgain/a {"value":195}');
         await check('Squelch', level('sql', 'ArrowRight'), '/api/cat/squelch/a {"value":5}');
         await check('Width', level('width', 'ArrowRight'), '/api/radio/ifwidth/a {"hz":2500}');
+        const nrLit = () => page.eval(`document.querySelector('.pk-side [data-id="nr"]').getAttribute('aria-pressed')`);
+        expect(await nrLit() === 'false', 'NR lit while off');
+        await check('NR on', key('nr'), '/api/cat/nr/a {"code":"1"}');
+        await page.state('NrA', '1');
+        await page.state('NrB', '1');
+        expect(await nrLit() === 'true', 'NR not lit while on');
+        await check('NR off', key('nr'), '/api/cat/nr/a {"code":"0"}');
+        await check('NR level', level('nrLevel', 'ArrowRight'), '/api/cat/nrlevel/a {"level":105}');
         await check('VFO B', () => page.click('#pkVfoB'), '/api/cat/active-vfo/b null');
         // One volume for the radio, whichever VFO is in use: it still shows A's level.
         await check('Volume on B', level('af', 'ArrowRight'), '/api/cat/afgain/b 105');
+        expect(await nrLit() === 'true', 'NR is not shown on B');
         // A press on a volume track must not jump to where it was pressed.
         await sleep(800);
         await page.clearWrites();
