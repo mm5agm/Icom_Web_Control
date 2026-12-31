@@ -435,6 +435,10 @@ namespace Icom_Web_Control.Services.Civ
             return rule.Allows(hasData, hasData ? frame[cmdAt + 1] : (byte)0);
         }
 
+        /// <summary>True when this command body, without framing, may go to this radio.</summary>
+        public bool AllowsBody(byte[] body) =>
+            Allows(CivProtocol.BuildFrame(CivAddress, CivProtocol.ControllerAddress, body));
+
         /// <summary>True when this whole frame (FE FE to from cmd ... FD) makes the radio transmit.</summary>
         public static bool IsTransmitFrame(byte[] frame)
         {

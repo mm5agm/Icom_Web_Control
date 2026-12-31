@@ -41,6 +41,7 @@ Copying doesn't change the other radio's settings. These are ticked to start wit
 These are not, so tick them only if they suit the new radio:
 
 - **Memories and memory banks**: some channels may not suit it.
+- **CAT buttons**: commands differ between radios. Check each one before you use it.
 
 These are never copied:
 

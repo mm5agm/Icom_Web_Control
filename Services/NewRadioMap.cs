@@ -55,6 +55,9 @@ namespace Icom_Web_Control.Services
                 new("memories", "Memories and memory banks", "Some channels may not suit this radio", false,
                     [],
                     ["memories.json", "memory-banks.json"]),
+                new("buttons", "CAT buttons", "Commands differ between radios", false,
+                    [nameof(S.CatButtons)],
+                    []),
             ],
             // The SWR that stops transmitting; never that the stop was switched off.
             Always: [nameof(S.SwrStopLimit)],

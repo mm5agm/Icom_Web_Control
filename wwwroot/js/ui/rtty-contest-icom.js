@@ -133,6 +133,11 @@ export function startIcomRttyContest(root, cfg) {
             recall: m => post(`/api/memory/${m.id}/recall?vfo=${view.receiver}`),
             editHref: '/Memories',
         },
+        // CAT next to MEM: the operator's own CAT buttons, and their own window.
+        catButtons: {
+            editHref: '/Settings#catButtonsCard',
+            window: { name: 'radio-win-catb', url: '/RadioWindow?g=catb', size: { width: 780, height: 320 } },
+        },
     });
 
     // REFINE in each pane's bar: how much the scope is averaged
