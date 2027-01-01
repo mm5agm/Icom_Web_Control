@@ -41,6 +41,8 @@ Open it in whichever place suits you:
 
 On the Radio panel and the Classic page it opens as a panel you can drag about, so you can see the meters while you talk. To move it to another screen, press **⇱** on the Radio panel or **Pop out** on Classic. **Reattach** puts it back. Moving it either way stops the sound, so press **Start audio** again. **Closing the panel, or leaving the page it is on, stops the audio too.**
 
+**On a tablet or phone**, the [Controls page](tablet-or-phone.md#the-controls-page) has a **Listen** key beside its tuning dial.
+
 **Just want to listen?** Tick **Listen only (no microphone)**, then press **Start audio**. The browser doesn't ask for a microphone, so you don't need to have one, and **TX** stays off. *New in v1.7.2-pre22.*
 
 To talk as well:

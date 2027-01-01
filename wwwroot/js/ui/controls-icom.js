@@ -27,6 +27,8 @@ export function startIcomControls(root, cfg) {
         hasLevels: true,
         // One volume, RF gain and squelch for the radio, whichever VFO is in use.
         oneSetOfLevels: true,
+        // IWC's sound capture arrives 50 ms at a time, as on the Remote Audio page.
+        jitter: { maxFrames: 16, prefillFrames: 8 },
         squelchMax: 255,
         nr: { label: 'NR', levelLabel: 'NR level', min: 0, max: 255, step: 5, fmt: v => Math.round(v / 255 * 100) + '%' },
         widths: mode => window.IfWidth.widthsForMode(mode)?.map(hz => ({ value: hz, label: widthLabel(hz) })) ?? null,
