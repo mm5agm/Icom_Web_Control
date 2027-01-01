@@ -70,8 +70,8 @@
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex align-items-center">
-                    <ul class="navbar-nav">
+                <div class="navbar-collapse collapse d-sm-inline-flex flex-wrap align-items-center">
+                    <ul class="navbar-nav flex-wrap">
                         <li class="nav-item dropdown">
                             <partial name="_ViewPickerPartial" model='"nav-link text-dark"' />
                         </li>
@@ -126,7 +126,7 @@
                             </a>
                         </li>
                     </ul>
-                    <ul class="navbar-nav ms-sm-auto">
+                    <ul class="navbar-nav flex-wrap ms-sm-auto">
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/UserManual">
                                 <i class="bi bi-book-fill" aria-hidden="true"></i> User Manual
@@ -143,7 +143,7 @@
                             </a>
                         </li>
                     </ul>
-                    <ul class="navbar-nav ms-sm-2 ps-sm-2">
+                    <ul class="navbar-nav flex-wrap ms-sm-2 ps-sm-2">
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-page="/ApplicationSetup">
                                 <i class="bi bi-sliders" aria-hidden="true"></i> Application Setup
