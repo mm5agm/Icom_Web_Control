@@ -1155,6 +1155,40 @@ test('/radio: M.CH down from the start goes to the last programmed channel', asy
     } finally { await page.close(); }
 });
 
+// A key's lamp and the small text under its label, by the label's own text.
+const keyState = (page, scope, label) => page.eval(`(() => {
+    const own = b => b.textContent.trim().slice(0, b.textContent.trim().length - (b.querySelector('.rp-sub')?.textContent.length ?? 0)).trim();
+    const b = [...document.querySelectorAll(${JSON.stringify(scope + ' button')})].find(b => own(b) === ${JSON.stringify(label)});
+    return b ? (b.getAttribute('aria-pressed') === 'true' ? 'lit ' : 'out ') + (b.querySelector('.rp-sub')?.textContent ?? '') : 'no such key';
+})()`);
+
+for (const path of ['/radio', '/radio-s']) test(`${path}: VFO and MEMO say NOT KNOWN until one is pressed, and the VFO A / B lamp is out when disconnected (D#318)`, async () => {
+    const page = await radioPage(RADIO_CHANNELS, path);
+    try {
+        const is = async (scope, label, want) => { const got = await keyState(page, scope, label); expect(got === want, `${label} is "${got}", not "${want}"`); };
+        await is('.rp-mem-keys', 'VFO', 'out NOT KNOWN');
+        await is('.rp-mem-keys', 'MEMO', 'out NOT KNOWN');
+        await is('', 'VFO A / B', 'lit VFO-A');
+        const cut = await page.eval(`[...document.querySelectorAll('.rp-mem-keys .rp-sub')].filter(s => s.textContent === 'NOT KNOWN' && (s.scrollWidth > s.parentElement.clientWidth || s.offsetHeight > 20)).length`);
+        expect(cut === 0, 'NOT KNOWN does not fit its key');
+        await clickButton(page, '.rp-mem-keys', 'MEMO');
+        await waitForPaths(page, 1, 'memory mode');
+        await sleep(200);
+        await is('.rp-mem-keys', 'VFO', 'out ');
+        await is('.rp-mem-keys', 'MEMO', 'lit ');
+        await page.state('IsConnected', false);
+        await sleep(200);
+        await is('.rp-mem-keys', 'VFO', 'out ');
+        await is('.rp-mem-keys', 'MEMO', 'out ');
+        await is('', 'VFO A / B', 'out VFO-A');
+        await page.state('IsConnected', true);
+        await sleep(200);
+        await is('.rp-mem-keys', 'MEMO', 'out NOT KNOWN');
+        await is('', 'VFO A / B', 'lit VFO-A');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 // The radio's own memory mode and scans (IWC D#318). Writes are stubbed, so
 // these check what the keys send, not what a radio does with it.
 const memPaths = async page => (await page.writes()).map(w => w.path).filter(x => /radio-(mode|select|scan|bank|channel)/.test(x));

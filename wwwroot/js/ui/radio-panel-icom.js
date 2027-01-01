@@ -591,8 +591,10 @@ export function startIcomRadioPanel(root, cfg) {
         panel.setKey('anf', { on: on(r.anf) }, 'A');
         panel.setKey('notch', { on: on(r.notch), sub: on(r.notch) ? NOTCH_WIDTH[r.notchWidth] ?? '' : '' }, 'A');
         panel.setKey('apf', { on: r.apf > 0, sub: r.apf > 0 ? APF[r.apf] : '' }, 'A');
-        panel.setKey('mainsub', { on: true, sub: 'VFO-' + r.sel });
+        showVfoKey();
     }
+    // Lit only while connected: a lit lamp says the radio is there (D#318).
+    function showVfoKey() { panel.setKey('mainsub', { on: r.catOn, sub: 'VFO-' + r.sel }); }
 
     function refreshWidth(vfo) {
         panel.setWidth(vfo, r.widthHz[vfo]);
@@ -652,11 +654,11 @@ export function startIcomRadioPanel(root, cfg) {
     // VFO▸M is two presses: pick a channel from the list, then press VFO▸M
     // again within 4 s. The server re-reads the channel and refuses if it no
     // longer holds what the list showed.
-    const memSays = {};
+    const memSays = {}, MODE_KEYS = ['vfomode', 'memomode'];
     function memKeySays(id, text, lit = !!text, holdMs = 4000) {
         clearTimeout(memSays[id]);
         panel.setKey(id, { on: lit, sub: text }, 'mem');
-        if (text && holdMs) memSays[id] = setTimeout(() => memKeySays(id, ''), holdMs);
+        if (text && holdMs) memSays[id] = setTimeout(() => (MODE_KEYS.includes(id) ? showMemMode() : memKeySays(id, '')), holdMs);
     }
     // With banks, channel 100 is the first of bank B: B-01.
     const chName = ch => (cfg.memoryBanks
@@ -769,11 +771,14 @@ export function startIcomRadioPanel(root, cfg) {
     let chCache = null, chAt = 0, chStepping = false;
     // memMode is what IWC last put the radio in: the radio doesn't say, and
     // a turn of its own VFO/MEMO key goes unseen, so VFO and MEMO are always
-    // there to set it again. null means not known yet.
+    // there to set it again. null means not known yet, and both keys say so
+    // while the radio is connected (D#318).
     let memMode = null;
     function showMemMode() {
-        panel.setKey('vfomode', { on: memMode === false }, 'mem');
-        panel.setKey('memomode', { on: memMode === true }, 'mem');
+        for (const id of MODE_KEYS) clearTimeout(memSays[id]);
+        const sub = cfg.hasMemoryMode && r.catOn && memMode === null ? 'NOT KNOWN' : '';
+        panel.setKey('vfomode', { on: memMode === false, sub }, 'mem');
+        panel.setKey('memomode', { on: memMode === true, sub }, 'mem');
         showBank();
         refreshMemChip();
     }
@@ -1582,7 +1587,8 @@ export function startIcomRadioPanel(root, cfg) {
             panel.setLamp('cat', r.catOn ? 'on' : 'bad');
             linkSays('connect', null);
             historyLive();
-            if (r.catOn) { linkSays('power', null); readPbt(); readModIn(); }
+            showVfoKey();
+            if (r.catOn) { linkSays('power', null); readPbt(); readModIn(); showMemMode(); }
             else forgetMemory();
         },
         // Connected, but with no frequency to give: the one shown is the last it had.
