@@ -10,6 +10,15 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre35 (2027-01-01)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre34 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **Fixed: spots clicked in Ham Radio Deluxe Logbook could leave the radio off frequency.** This was reported on a Yaesu radio with Yaesu Web Control, when the spot also changed the mode. IWC worked the same way, so it now sets the frequency again after the mode.
+- **Fixed: IWC could fail to start because of a port Windows had reserved.** Windows sometimes reserves blocks of network ports for its own use. If the port for IWC's web page was in one, IWC did not start. It now uses the next free port.
+
+**Tested** on Windows with a simulated radio and automatic tests only. **Not tested yet:** the spot fix with HRD Logbook itself and on a real radio, macOS and Linux.
+
 ### v1.7.2-pre34 (2026-12-31)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre33 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
