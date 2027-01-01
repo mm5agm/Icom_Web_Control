@@ -137,6 +137,13 @@ namespace Icom_Web_Control.Services
             // Do NOT call Save() here!
         }
 
+        /// <summary>
+        /// Tell every open page something that is an event, not radio state:
+        /// nothing is kept, and a page opened later isn't told.
+        /// </summary>
+        public void BroadcastTransient(string property, object value) =>
+            BroadcastUpdate(property, value);
+
         private void BroadcastUpdate(string property, object value)
         {
             _logger.LogDebug("[BroadcastUpdate] Broadcasting {Property} = {Value}", property, value);

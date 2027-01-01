@@ -26,6 +26,8 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
 {
     /// <summary>How long Auto waits for the radio's network port before using USB.</summary>
     internal const int ProbeMs = 500;
+    /// <summary>Tests whose radio does answer allow longer, for a busy build machine.</summary>
+    internal int ProbeWaitMs { get; set; } = ProbeMs;
 
     private readonly ISettingsService _settings;
     private readonly RadioNetworkLoginStore _login;
@@ -160,11 +162,11 @@ public sealed class CivLinkSelector : ICivClient, IDisposable
 
     private CivNetworkBusService Lan(LanLink link) => new(link, _loggers.CreateLogger<CivNetworkBusService>());
 
-    private static async Task<bool> AnswersAsync(string host, int port)
+    private async Task<bool> AnswersAsync(string host, int port)
     {
         var address = await CivNetworkBusService.ResolveAsync(host);
         return address != null && HomeNetwork.Contains(address)
-            && (await IcomFinder.AskAsync([address], port, rounds: 2, TimeSpan.FromMilliseconds(ProbeMs), stopAtFirst: true)).Count > 0;
+            && (await IcomFinder.AskAsync([address], port, rounds: 2, TimeSpan.FromMilliseconds(ProbeWaitMs), stopAtFirst: true)).Count > 0;
     }
 
     public async Task<bool> OpenAsync(string portName, int baudRate)

@@ -42,6 +42,7 @@ namespace Icom_Web_Control.Models
             new Group("Help", new[]
             {
                 new Page("User Manual", "/UserManual", "bi-book-fill"),
+                new Page("Tell us how it's going", "/feedback", "bi-chat-dots"),
                 new Page("About", "/About", "bi-info-circle-fill"),
             }),
         };

@@ -68,6 +68,8 @@ To talk as well:
 
 Opus is used if your browser has it. The choice takes effect the next time you press **Start audio**.
 
+**The delay looks after itself.** The browser holds a little sound back so that an uneven network isn't heard: about 80 ms to begin with. If Wi-Fi pauses for longer than that, you hear one gap, and from then on it holds enough to cover a pause of that length, up to half a second. When the network has been steady for a while the delay comes back down, a little at a time. There is nothing to set.
+
 ## If something is wrong
 
 | What you see | What to do |
@@ -80,4 +82,4 @@ Opus is used if your browser has it. The choice takes effect the next time you p
 | TX works but there is no power on SSB | Look at **Microphone level** while you speak. If the bar hardly moves, turn **Microphone gain** up, past 100% if need be: a webcam's microphone is quiet. Then check **DATA OFF MOD**, and over USB the radio's volume in Windows' Sound settings. |
 | *Remote Audio is already open in another window or browser* | Press **Stop audio** there first. |
 | ALC is at full scale, or you are told you sound distorted | Turn **Microphone gain** down. If it is still too high at 20%, turn down the radio's volume in Windows' Sound settings, then check the ALC in your FT8 program, which uses the same volume. |
-| The sound breaks up | Choose **Opus**. Use a network cable in place of Wi-Fi if you can. |
+| The sound breaks up | A gap now and then in the first minutes is the delay finding its size. If it goes on, choose **Opus**. Use a network cable in place of Wi-Fi if you can. |

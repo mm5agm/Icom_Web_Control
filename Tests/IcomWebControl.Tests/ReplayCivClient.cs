@@ -13,11 +13,11 @@ namespace IcomWebControl.Tests;
 internal sealed class ReplayCivClient : ICivClient
 {
     private readonly CivRecording _recording;
-    private readonly Dictionary<string, CivFrame> _scripted = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, CivFrame> _scripted = new();
 
     public ReplayCivClient(CivRecording recording) => _recording = recording;
 
-    public List<byte[]> Sent { get; } = new();
+    public SentFrames Sent { get; } = new();
     public bool IsOpen { get; private set; }
 
     public event EventHandler<CivFrame>? UnsolicitedFrame;

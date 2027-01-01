@@ -18,7 +18,7 @@ const ONLY = arg('--only', '');
 const SETTLE = 2000 + 700; // core's MODE_SETTLE_MS, plus margin
 
 const PAGES = [
-    '/', '/About', '/ApplicationSetup', '/AudioFilter', '/Calibrations',
+    '/', '/About', '/feedback', '/ApplicationSetup', '/AudioFilter', '/Calibrations',
     '/Calibration/MeterCalibration',
     '/CwReader', '/CwSend', '/Diagnostics', '/DxSpots', '/Labels', '/Memories',
     '/Ports', '/RttyTuner', '/Settings', '/UserManual', '/radio', '/radio-s', '/controls', '/gauges', '/flexui',
