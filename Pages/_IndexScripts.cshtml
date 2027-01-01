@@ -1,0 +1,3552 @@
+﻿@model Icom_Web_Control.Pages.IndexModel
+@* The scripts of the Classic page, Index.cshtml, which draws this at its end.
+   Kept in a file of their own only for size: the page is the same. *@
+    <!-- Cache-busted JS reference, placed BEFORE your inline script if you use window.radioControl, etc. -->
+    <script>window.bandPlan = '@Model.BandPlan';</script>
+    <script>
+        window.iwcTxToggleKey = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TxToggleKey));
+        window.iwcVoiceNudgeStepHzA = @Model.VoiceNudgeStepHzA;
+        window.iwcVoiceNudgeStepHzB = @Model.VoiceNudgeStepHzB;
+        window.iwcAutoModeChangeOnTune = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AutoModeChangeOnTune));
+    </script>
+    @* ?v= is the app version, not a hand-kept number.
+       These used to carry counters that had to be bumped by hand whenever the
+       module changed, and v1.0.6 proved that does not work: spectrum-panel.js
+       gained the Fixed-mode fix and sat on ?v=7 regardless, so upgrading users
+       kept running the old file. Tying the query to the version means every
+       release busts every module once, for free, and there is nothing left to
+       forget. Program.cs also sends no-cache on static files, which is the
+       belt to this pair of braces. *@
+@* The CW reader: the same markup in this page's dialog and in the /CwReader
+   pop-out window. *@
+<partial name="_CwReaderPartial" model="false" />
+
+@* The RTTY tuner: the same markup in this page's dialog and in the
+   /RttyTuner pop-out window. *@
+<partial name="_RttyTunerPartial" model="false" />
+
+@* Remote Audio: the /remote-audio page in a frame. Closing the dialog unloads it, which stops the audio. *@
+<style>
+    #remoteAudioDialog { width:760px; height:600px; min-width:300px; min-height:240px; max-width:95vw; max-height:90vh; resize:both; overflow:hidden; }
+    #remoteAudioDialog[open] { display:flex; flex-direction:column; }
+    #remoteAudioFrame { flex:1 1 auto; min-height:0; width:100%; border:0; background:#14181d; }
+</style>
+<dialog id="remoteAudioDialog" class="rounded p-0 border-0 shadow-lg" aria-labelledby="remoteAudioTitle" style="position:fixed;z-index:1060;margin:0;background:#222;color:#eee">
+    <div class="d-flex justify-content-between align-items-center px-3 py-2 gap-2" style="background:#333;flex:0 0 auto;cursor:move">
+        <strong id="remoteAudioTitle">Remote Audio</strong>
+        <span class="d-flex align-items-center gap-2">
+            <button type="button" id="remoteAudioPopoutBtn" class="btn btn-sm btn-outline-secondary" title="Open Remote Audio in a window of its own. The sound stops; press Start audio there.">Pop out</button>
+            <button type="button" id="remoteAudioCloseBtn" class="btn-close btn-close-white" aria-label="Close Remote Audio and stop the audio" title="Close - this stops the audio"></button>
+        </span>
+    </div>
+    <iframe id="remoteAudioFrame" title="Remote Audio" allow="microphone; autoplay"></iframe>
+</dialog>
+
+    <script type="module">
+        import "/js/apps/logger-apps.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { MeterPanel }           from "/js/guages/meter-panel.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { SMeterHistoryPanel }   from "/js/guages/smeter-history-panel.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { Ic7300Meters }         from "/js/orchestrators/Ic7300Meters.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { SdrSpectrumPipeline }  from "/js/sdr/sdr-spectrum-pipeline.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { SpectrumPanel }        from "/js/sdr/spectrum-panel.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { tuningStep }           from "/js/ui/tuning-step.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { BAND_PLANS, BAND_EDGES, getSegments, segmentForHz, nearestBandForHz, loadBandPlanFromServer, autoModeForHz, autoModeForSpot } from "/js/ui/band-plan.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { loadLabels }           from "/js/ui/a11y-labels.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { initFreqKeyboard }     from "/js/ui/freq-keyboard.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { initMemoriesPanel }   from "/js/ui/memories.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { initKeyboardShortcuts } from "/js/ui/keyboard-shortcuts.js?v=@Icom_Web_Control.AppVersion.Display";
+        // Side-effect import: publishes window.radioFeatureSetup, the "set it up"
+        // pop-outs the CW reader and DX spots panels offer. Loaded before them.
+        import "/js/dialogs/feature-setup.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { DxSpotsPanel }         from "/js/dx/dx-spots-panel.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { ModePanelGuard }       from "/js/modes/mode-panel-guard.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { attachPopout, screenShare } from "/js/popout/popout.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { attachFold }         from "/js/layout/fold-panel.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { watchInView }        from "/js/dialogs/place-in-view.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { AudioFilterPanel }     from "/js/ui/audio-filter-panel.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { CwReaderPanel }        from "/js/cw/cw-reader-panel.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { RttyTuner }            from "/js/rtty/rtty-tuner.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { RttyReader }           from "/js/rtty/rtty-reader.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { CwQsoForm }            from "/js/cw/cw-qso-form.js?v=@Icom_Web_Control.AppVersion.Display";
+        import { CwSendPanel }          from "/js/ui/cw-send-panel.js?v=@Icom_Web_Control.AppVersion.Display";
+        window.bandPlanData = BAND_PLANS;
+        window.getBandSegments = getSegments;
+        window.getBandSegmentForHz = segmentForHz;
+        // site.js is a classic script, not a module, so it reaches the band
+        // tables through window. Used to mark the band button red when the
+        // radio is out of the operator's regional allocation.
+        //
+        // Resolves BAND_EDGES on every call rather than capturing the array:
+        // loadBandPlanFromServer() replaces the per-region arrays wholesale
+        // when it overlays bandplan.default.json, so anything holding a
+        // reference would keep answering from the pre-overlay table.
+        window.nearestBandForHz = hz =>
+            nearestBandForHz(hz, BAND_EDGES['@Model.BandPlan'] || BAND_EDGES.Region1);
+        // loadLabels rewrites every data-a11y-key title from labels.json, which
+        // wipes the "out of band" suffix on a band button. Put it back after.
+        const reapplyLabels = () => loadLabels().finally(() => {
+            if (typeof window.refreshBandOutOfBand === 'function') window.refreshBandOutOfBand();
+        });
+        reapplyLabels();
+        window.addEventListener('focus', reapplyLabels);
+        document.addEventListener('DOMContentLoaded', function () {
+            initFreqKeyboard();
+            initMemoriesPanel({ appShort: 'IWC', appName: 'Icom Web Control' });
+            initKeyboardShortcuts({ autoModeForHz });
+
+            // Fold the meter gauges and the Clarifier strip away (YWC
+            // Discussion #171). The choice is kept per browser, and what is
+            // hidden keeps updating - folding the gauges away does not stop
+            // the poll loop, so nothing has to be re-read when they come
+            // back. The Power/MIC row sits under the gauges with an inline
+            // !important pull-up and a 280px indent that reserves the
+            // S-meter history strip width, so both are reset by hand when
+            // the gauges go; a resize afterwards lets the canvases that are
+            // sized from their box redraw at the width they've got back.
+            const powerRow = document.querySelector('#meterCard .closer-to-raw-power');
+            attachFold({
+                name: 'meters',
+                button: document.getElementById('meterFoldBtn'),
+                targets: [document.getElementById('meterGaugesRow')],
+                root: document.getElementById('meterCard'),
+                shownLabel:  { text: 'Hide meters', title: 'Hide the meter gauges (Power, MIC and the toolbar stay)', aria: 'Hide the meter gauges' },
+                foldedLabel: { text: 'Show meters', title: 'Show the meter gauges again', aria: 'Show the meter gauges' },
+                onChange: folded => {
+                    if (powerRow) {
+                        powerRow.style.setProperty('margin-top', folded ? '0' : '-18px', 'important');
+                        powerRow.style.paddingLeft  = folded ? '0' : '280px';
+                    }
+                    if (!folded) window.dispatchEvent(new Event('resize'));
+                },
+            });
+            attachFold({
+                name: 'clarifier',
+                button: document.getElementById('clarFoldBtn'),
+                targets: [document.getElementById('clarControls')],
+                shownLabel:  { text: 'Hide', title: 'Hide the clarifier controls', aria: 'Hide the clarifier controls' },
+                foldedLabel: { text: 'Show', title: 'Show the clarifier controls again', aria: 'Show the clarifier controls' },
+            });
+
+            // Fold both VFO panels away (YWC Discussion #171), so a contest
+            // page can be just the spectrum. Each spectrum card has the
+            // button, since either may be the only one showing; A's drives the
+            // fold and B's follows it. The panels only fold while the spectrum
+            // is on screen: with the scope off there is no button, so a choice
+            // saved earlier must not leave the page with no VFO panels and no
+            // way to bring them back.
+            //
+            // "On screen" has to mean #spectrumPanels, NOT #spectrumContainer.
+            // The container deliberately STAYS visible with the scope off —
+            // it carries the Scope switch, which is the way back on. Only the
+            // panels collapse, and the fold buttons are inside them. Watching
+            // the container therefore reported the spectrum as showing while
+            // the buttons were gone, which is the trap this guard exists to
+            // stop: folded + scope off left no VFO panels and no control.
+            // Found on the bench 2026-10-06.
+            //
+            // Both are tested because they fail differently: the container
+            // hides when no scope source is configured at all, and a
+            // descendant's computed display is NOT forced to none by a hidden
+            // ancestor, so the panels alone would still read as showing.
+            {
+                const vfoRow     = document.getElementById('vfoRow');
+                const specBox    = document.getElementById('spectrumContainer');
+                const specPanels = document.getElementById('spectrumPanels');
+                const btnB       = document.getElementById('vfoFoldBtnB');
+                const visible    = el => !!el && getComputedStyle(el).display !== 'none';
+                const specOn     = () => visible(specBox) && visible(specPanels);
+                const shown    = { text: 'VFOs', title: 'Hide the VFO A and VFO B panels, leaving the spectrum', aria: 'Hide the VFO panels' };
+                const hidden   = { text: 'VFOs', title: 'Show the VFO A and VFO B panels again', aria: 'Show the VFO panels' };
+                let fold = null;
+                // attachFold sets hidden itself before calling sync, so the row's
+                // own state can't say whether it just came back; this can.
+                let rowHidden = false;
+                const sync = folded => {
+                    const hide = folded && specOn();
+                    if (vfoRow) vfoRow.hidden = hide;
+                    if (btnB) {
+                        const l = folded ? hidden : shown;
+                        btnB.title = l.title;
+                        btnB.setAttribute('aria-label', l.aria);
+                        btnB.setAttribute('aria-expanded', String(!folded));
+                        const icon = btnB.querySelector('.bi');
+                        icon?.classList.toggle('bi-chevron-up', !folded);
+                        icon?.classList.toggle('bi-chevron-down', folded);
+                    }
+                    // Anything sized to its box redraws once the panels are back.
+                    if (rowHidden && !hide) window.dispatchEvent(new Event('resize'));
+                    rowHidden = hide;
+                };
+                fold = attachFold({
+                    name: 'vfoPanels',
+                    button: document.getElementById('vfoFoldBtnA'),
+                    targets: vfoRow ? [vfoRow] : [],
+                    shownLabel: shown,
+                    foldedLabel: hidden,
+                    onChange: sync,
+                });
+                if (fold) {
+                    btnB?.setAttribute('aria-controls', 'vfoRow');
+                    btnB?.addEventListener('click', () => fold.toggle());
+                    // The panels collapse with the scope (style, set !important by
+                    // applyScopeCollapsed); the container hides when no scope
+                    // source is configured. Either one changing can take the
+                    // fold buttons off screen, so watch both.
+                    const watch = new MutationObserver(() => sync(fold.folded));
+                    for (const el of [specBox, specPanels]) {
+                        if (el) watch.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+                    }
+                    // A choice restored from storage is applied before the scope
+                    // state is known, so settle it once the page has it.
+                    sync(fold.folded);
+                }
+            }
+
+            // ── UTC clock in the top bar ──────────────────────────────────────
+            const utcClockEl = document.getElementById('utcClock');
+            if (utcClockEl) {
+                const pad2 = n => String(n).padStart(2, '0');
+                const tick = () => {
+                    const d = new Date();
+                    utcClockEl.textContent =
+                        `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}Z`;
+                };
+                tick();
+                setInterval(tick, 1000);
+            }
+            window.meterPanel = new MeterPanel({
+                // v2.3.9 dropped SMeterB to a single shared gauge; v2.4.0
+                // restored it as a real VFO A / VFO B pair on dual-receiver
+                // radios (FTdx101MP/D each have an independently calibrated
+                // S-meter, SM0;/SM1;). smeterB's canvas doesn't exist on
+                // single-receiver radios, so MeterPanel._createGauges skips
+                // it automatically (config entries for missing canvases are
+                // no-ops) — no isSingleReceiver check needed here.
+                smeter:      { type: 'smeter', canvasId: 'sMeterCanvas' },
+                smeterB:     { type: 'smeter', canvasId: 'sMeterCanvasB', gaugeTitleId: 'sMeterValueB' },
+                power:       { canvasId: 'powerMeterCanvas' },
+                swr:         { canvasId: 'swrMeterCanvas' },
+                compression: { canvasId: 'compressionMeterCanvas' },
+                alc:         { canvasId: 'alcMeterCanvas' },
+                idd:         { canvasId: 'iddMeterCanvas' },
+                vdd:         { canvasId: 'vddMeterCanvas' },
+                // /flexui's bar meters (no canvas on Classic, so skipped there).
+                // update('power', v) also sets powerLinear, so each bar is set
+                // to its radial's scale here; SWR's 0-255 face is the default.
+                powerLinear:       { type: 'powerLinear', canvasId: 'powerLinearCanvas', maxValue: 100,
+                                     majorTicks: ['0', '25', '50', '75', '100'] },
+                swrLinear:         { type: 'swrLinear', canvasId: 'swrLinearCanvas' },
+                compressionLinear: { type: 'compressionLinear', canvasId: 'compressionLinearCanvas', maxValue: 30,
+                                     majorTicks: ['0', '5', '10', '15', '20', '25', '30'],
+                                     highlights: [{ from: 0, to: 10, color: 'rgba(0,255,0,.25)' },
+                                                  { from: 10, to: 20, color: 'rgba(255,255,0,.25)' },
+                                                  { from: 20, to: 30, color: 'rgba(255,0,0,.25)' }] },
+                alcLinear:         { type: 'alcLinear', canvasId: 'alcLinearCanvas', maxValue: 100,
+                                     majorTicks: ['0', '20', '40', '60', '80', '100'],
+                                     highlights: [{ from: 0, to: 70, color: 'rgba(0,255,0,.25)' },
+                                                  { from: 70, to: 90, color: 'rgba(255,255,0,.25)' },
+                                                  { from: 90, to: 100, color: 'rgba(255,0,0,.25)' }] },
+                iddLinear:         { type: 'iddLinear', canvasId: 'iddLinearCanvas' },
+                vddLinear:         { type: 'vddLinear', canvasId: 'vddLinearCanvas', minValue: 10, maxValue: 16, nominal: 13.8 },
+                // /flexui's per-VFO S bars. Not `smeterLinear`: site.js
+                // updateSMeter chooses which bar the one reading goes to.
+                smeterBarA:        { type: 'smeterLinear', canvasId: 'sMeterLinearCanvasA' },
+                smeterBarB:        { type: 'smeterLinear', canvasId: 'sMeterLinearCanvasB' }
+            });
+            window.ic7300Meters = new Ic7300Meters(window.meterPanel, window.calibrationEngine);
+
+            // ── S-meter history strips ───────────────────────────────────────
+            // Shown by default. Toggle via the "S-hist" button in the top
+            // toolbar; visibility persists in localStorage so the choice
+            // survives page reloads. An operator who has already made a
+            // choice keeps it — only an absent key falls back to the default,
+            // so flipping the default doesn't override anyone's "off".
+            // Both A and B strips (when B exists)
+            // share the one toggle — independent per-VFO toggles can be
+            // added later if wanted, but one button is the smaller change.
+            window.sMeterHistory  = new SMeterHistoryPanel('sMeterHistoryCanvas');
+            window.sMeterHistoryB = new SMeterHistoryPanel('sMeterHistoryCanvasB');
+            (function () {
+                const btn  = document.getElementById('sMeterHistoryToggleBtn');
+                const con  = document.getElementById('sMeterHistoryContainer');
+                const conB = document.getElementById('sMeterHistoryContainerB');
+                if (!btn || !con) return;
+
+                const KEY = 'iwc.sMeterHistoryVisible';
+                const apply = (visible) => {
+                    con.style.display = visible ? '' : 'none';
+                    if (conB) conB.style.display = visible ? '' : 'none';
+                    btn.classList.toggle('active', visible);
+                    btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+                };
+                let visible = true;
+                try {
+                    const saved = localStorage.getItem(KEY);
+                    if (saved !== null) visible = saved === '1';
+                } catch {}
+                apply(visible);
+
+                btn.addEventListener('click', () => {
+                    visible = !visible;
+                    try { localStorage.setItem(KEY, visible ? '1' : '0'); } catch {}
+                    apply(visible);
+                });
+            })();
+
+            // ── Spectrum display (dual-VFO, v2.3.0+) ─────────────────────────
+            // One SpectrumPanel per VFO. SdrSpectrumPipeline routes by sdrId.
+            // SdrManager will only spawn worker(s) for VFO(s) actually configured.
+            const spectrumPanelA = new SpectrumPanel(
+                'spectrumCanvasA',
+                'spectrumContainerA',
+                @Model.RadioState.FrequencyA,
+                'A'
+            );
+            const spectrumPanelB = new SpectrumPanel(
+                'spectrumCanvasB',
+                'spectrumContainerB',
+                @Model.RadioState.FrequencyB,
+                'B'
+            );
+
+            // Region-specific band plan for FT8/CW/SSB markers on both panels.
+            const _iwcRegion = '@Model.BandPlan';
+            if (BAND_PLANS[_iwcRegion]) {
+                spectrumPanelA.setBandPlan(BAND_PLANS[_iwcRegion]);
+                spectrumPanelB.setBandPlan(BAND_PLANS[_iwcRegion]);
+            }
+            // Region-specific band edges (red dashed guard rails). Falls back
+            // to the class-static worldwide envelope inside SpectrumPanel if
+            // the region key isn't found.
+            // First, overlay any updates from /bandplan.default.json so users
+            // who've dropped in a corrected band plan see them on next reload.
+            // This is fire-and-forget: if the fetch succeeds in time we apply
+            // the result; if not, the panels keep the hardcoded defaults and
+            // we re-apply once the fetch resolves. Net effect: hardcoded
+            // defaults always work; updated JSON applies as soon as it loads.
+            loadBandPlanFromServer().then(loaded => {
+                if (loaded && BAND_PLANS[_iwcRegion]) {
+                    spectrumPanelA.setBandPlan(BAND_PLANS[_iwcRegion]);
+                    spectrumPanelB.setBandPlan(BAND_PLANS[_iwcRegion]);
+                }
+                if (loaded && BAND_EDGES[_iwcRegion]) {
+                    spectrumPanelA.setBandEdges(BAND_EDGES[_iwcRegion]);
+                    spectrumPanelB.setBandEdges(BAND_EDGES[_iwcRegion]);
+                }
+            });
+            if (BAND_EDGES[_iwcRegion]) {
+                spectrumPanelA.setBandEdges(BAND_EDGES[_iwcRegion]);
+                spectrumPanelB.setBandEdges(BAND_EDGES[_iwcRegion]);
+            }
+
+            const spectrumPipeline = new SdrSpectrumPipeline();
+
+            // Per-VFO spectrum routing. Also keep the span buttons in step with
+            // the span the radio reports (data.spanHz is the full width; the
+            // buttons carry the ± half-width), so changing SPAN on the radio's
+            // own front panel lights the matching button here. Only touch the
+            // DOM when the span actually changes — frames arrive ~30×/s.
+            const _lastSpanHz = { A: 0, B: 0 };
+            function syncSpanButtons(vfo, data) {
+                const span = data && data.spanHz;
+                if (!span || span === _lastSpanHz[vfo]) return;
+                _lastSpanHz[vfo] = span;
+                if (window.__markActiveSpan) window.__markActiveSpan(vfo, Math.round(span / 2));
+            }
+            // What finally clears the start-up overlay: an SdrStatus of
+            // "streaming", NOT the first SpectrumUpdate. Frames arrive well
+            // before the panel is visible — #spectrumContainer starts at
+            // display:none and is only un-hidden by updateContainerVisibility,
+            // which runs off SdrStatus, and CivRadioController only announces
+            // that every 30th sweep (_scopeBroadcasts % 30). A client that
+            // connects mid-stream therefore gets bins for up to ~2 s before the
+            // card appears, so gating on the first frame cleared the overlay
+            // while the operator was still waiting for the spectrum. Called
+            // from the onStatusChange handlers below; markInitStage ignores
+            // repeats, so the 30-sweep re-announce costs nothing.
+            const markSpectrumReady = () => window.markInitStage && window.markInitStage('spectrum');
+
+            // Scope switched off in an earlier page view: no sweep is coming, so
+            // release the overlay's spectrum stage now instead of making the
+            // operator wait out the timeout on every load.
+            const SCOPE_STATE_KEY = 'iwc.scopeEnabled';
+            let _scopeLastState = null;
+            try { _scopeLastState = localStorage.getItem(SCOPE_STATE_KEY); } catch { /* private mode */ }
+            if (_scopeLastState === 'off') markSpectrumReady();
+
+            spectrumPipeline.onSpectrumUpdate('A', data => { spectrumPanelA.update(data); syncSpanButtons('A', data); });
+            spectrumPipeline.onSpectrumUpdate('B', data => { spectrumPanelB.update(data); syncSpanButtons('B', data); });
+
+            // Scope on/off switch — turns the radio's spectrum scope + waveform
+            // output on or off (CI-V 27 10 / 27 11). Off stops the trace streaming.
+            const scopeSwitch = document.getElementById('scopeEnableSwitch');
+            if (scopeSwitch) {
+                // The switch is a request, not a readback — there's no "is the
+                // scope on?" poll. Restore the operator's last choice so a reload
+                // doesn't show it on while the scope is off; markStreaming() below
+                // corrects it the moment a sweep proves otherwise (the
+                // controller's _operatorScopeOff doesn't survive an app restart).
+                if (_scopeLastState === 'off') scopeSwitch.checked = false;
+
+                scopeSwitch.addEventListener('change', () => {
+                    const state = scopeSwitch.checked ? 'on' : 'off';
+                    // Remembered only so the start-up overlay doesn't wait for a
+                    // sweep that isn't coming — the controller honours a manual
+                    // scope-off across reconnects (_operatorScopeOff), so after
+                    // turning it off every page load would otherwise sit on the
+                    // spinner until the timeout. If this flag is stale (the app
+                    // restarted and the scope really is on) the worst case is
+                    // that the overlay clears at radio-ready, as it used to.
+                    try { localStorage.setItem(SCOPE_STATE_KEY, state); } catch { /* private mode */ }
+                    applyScopeCollapsed(!scopeSwitch.checked);
+                    fetch(`/api/cat/scope/${state}`, { method: 'POST' })
+                        .catch(() => { /* ignore network errors */ });
+                });
+            }
+
+            // Scope off ⇒ collapse the panels and give the space back to the page.
+            // Only #spectrumPanels folds away; the switch row above it stays, so the
+            // operator can always switch the scope back on.
+            //
+            // #spectrumPanels carries Bootstrap's d-flex (display:flex !important), so
+            // a plain style.display='none' is silently ignored — same trap as the
+            // Mono/Multi toggle below. setProperty with priority is what actually wins.
+            function applyScopeCollapsed(off) {
+                const panels = document.getElementById('spectrumPanels');
+                const hint   = document.getElementById('scopeOffHint');
+                if (panels) {
+                    if (off) panels.style.setProperty('display', 'none', 'important');
+                    else     panels.style.removeProperty('display');
+                }
+                if (hint) hint.style.display = off ? '' : 'none';
+                // The Mono/Multi and Stacked/Side toggles control panels that are no
+                // longer on screen; updateContainerVisibility re-reads the switch.
+                updateContainerVisibility();
+                // Coming back: the canvases were laid out at zero width while hidden.
+                if (!off) window.dispatchEvent(new Event('resize'));
+                reportSpectrumPanels();
+            }
+
+            // Tell the server which spectrum panels the operator wants. The
+            // cross-band peek borrows the receiver (and dips the audio) every few
+            // seconds to fill the watch panel; with "VFO A" only or the scope
+            // collapsed that sweep goes nowhere, and the radio was still hopping
+            // bands — so the server pauses the peek until a browser wants the
+            // panel again. This reports the CHOICE (Mono/Multi + scope switch),
+            // not what is drawn: panel B is only drawn once a sweep has reached
+            // it, and on a cross-band pair that sweep comes from the peek — report
+            // the drawn state and neither side ever goes first, the strip with
+            // the Both/Stacked buttons never appears. It is THIS tab's choice
+            // (`currentMode`, a `let` declared further down but initialised
+            // long before anything calls this), never localStorage: that key is
+            // shared by every tab and each rewrites it with its own choice on
+            // every status change, so a tab on "VFO A" read "Both" whenever
+            // another tab wrote last and the reports flapped every few seconds.
+            // A tab that is not on screen (another tab in front, minimised)
+            // wants nothing — the operator cannot see its panels either.
+            // Re-sent every 5 s as well: automatic reconnect gives the connection
+            // a new id, and the hub's record is per connection.
+            function reportSpectrumPanels() {
+                const conn = window.signalRConnection;
+                if (!conn || conn.state !== 'Connected') return;
+                const visible = document.visibilityState === 'visible';
+                const scopeOn = visible && !(scopeSwitch && !scopeSwitch.checked);
+                const wantA = scopeOn && (currentMode === 'A' || currentMode === 'Multi');
+                const wantB = scopeOn && (currentMode === 'B' || currentMode === 'Multi');
+                conn.invoke('SpectrumPanels', wantA, wantB).catch(() => { /* reconnecting */ });
+            }
+            setInterval(reportSpectrumPanels, 5000);
+            document.addEventListener('visibilitychange', reportSpectrumPanels);
+
+            // Per-VFO status routing — drives the panel state + small badge in the header.
+            function setStatusBadge(vfo, status) {
+                const badge = document.getElementById('spectrumStatusBadge' + vfo);
+                if (!badge) return;
+                // Wording is scope wording, not SDR wording — the trace comes
+                // from the radio's own band scope over CI-V. 'unconfigured' is
+                // the client-side starting state: no sweep has arrived yet, so
+                // either the scope is switched off or the radio isn't up.
+                const labels = {
+                    unconfigured: ['secondary', 'Scope off'],
+                    connecting:   ['warning',   'Connecting…'],
+                    streaming:    ['success',   'Live'],
+                    disconnected: ['danger',    'Disconnected'],
+                    outofrange:   ['warning',   'Off-screen'],
+                    // The radio answered NG to the waveform-output command, so
+                    // no sweep is ever coming until a radio menu changes. The
+                    // panel overlay carries the reason.
+                    blocked:      ['danger',    'Scope blocked'],
+                };
+                const [colour, text] = labels[status] ?? ['secondary', status];
+                badge.className = `badge bg-${colour} small`;
+                badge.textContent = text;
+            }
+            // Pseudo-dual receiver (Phase 5): when on, the "watch" panel B is
+            // meaningful even on the single-receiver IC-7300 (the scope is
+            // time-shared to feed it). Server-rendered from settings.
+            const _pseudoDual = @(Model.PseudoDualReceiverEnabled ? "true" : "false");
+
+            // Track per-VFO configured/streaming state so we can show or hide the
+            // outer spectrumContainer and the Mono/Multi toggle as appropriate.
+            const sdrState = { A: 'unconfigured', B: 'unconfigured' };
+
+            // Whether the radio itself is connected, fed from the same place the
+            // connect button's colour is (_applyConnectBtnState below), which in
+            // turn is driven by both the SignalR state stream and the initial
+            // /api/cat/status fetch.
+            //
+            // GitHub #1: panel A used to be revealed *only* by an SdrStatus, and
+            // the only thing that emitted one was a completed sweep. A radio whose
+            // scope wasn't streaming therefore produced no spectrum card at all —
+            // and the Scope on/off switch is inside that card, so there was no way
+            // to switch it on. A connected radio always has a scope, so connection
+            // is what the card should hang on; the panel overlay explains the rest.
+            let _radioConnected = false;
+            window.__spectrumSetConnected = (connected) => {
+                connected = !!connected;
+                if (_radioConnected === connected) return;
+                _radioConnected = connected;
+                updateContainerVisibility();
+                // Revealed with no server status yet: paint "waiting" rather than a
+                // bare black canvas. The controller announces the real state within
+                // a few seconds, streaming or not, and overwrites this.
+                if (connected && sdrState.A === 'unconfigured') {
+                    spectrumPanelA.setStatus('connecting');
+                    setStatusBadge('A', 'connecting');
+                }
+            };
+
+            function updateContainerVisibility() {
+                const aConfigured = sdrState.A !== 'unconfigured' || _radioConnected;
+                let bConfigured = sdrState.B !== 'unconfigured';
+
+                // A single-receiver radio has only ONE scope, so the second
+                // spectrum panel is never meaningful on its own account —
+                // pseudo-dual is what fills it instead. Force B
+                // as unconfigured here so the Mono/Multi toggle and the
+                // spectrum-B panel are both hidden, leaving just one
+                // spectrum + a show/hide control (#34 follow-up,
+                // 2026-06-13).
+                // On single-receiver radios the second panel is normally
+                // meaningless — force it off. EXCEPT when pseudo-dual receiver
+                // is enabled: then the IC-7300's single scope is time-shared to
+                // feed a watch panel, so B stays gated on its own stream state.
+                const vfoRow = document.getElementById('vfoRow');
+                if (vfoRow?.dataset.singleReceiver === 'true' && !_pseudoDual) {
+                    bConfigured = false;
+                }
+
+                // Outer container visible if either VFO has an SDR configured.
+                // A radio with no scope has no card: nothing to show and nothing
+                // to switch on. In Flex the panel's note says why it is empty.
+                const noScope = sdrState.A === 'noscope';
+                document.getElementById('spectrumContainer').style.display =
+                    (!noScope && (aConfigured || bConfigured)) ? '' : 'none';
+                if (noScope) {
+                    const flexNote = document.querySelector('.iwc-flex-empty-note');
+                    if (flexNote) flexNote.textContent = 'This radio has no spectrum scope.';
+                }
+
+                // Mono/Multi toggle only meaningful when BOTH are configured.
+                // Note: spectrumModeToggle has Bootstrap's d-flex class which
+                // applies display: flex !important — so plain
+                // `style.display = 'none'` is silently ignored. Use
+                // setProperty with priority='important' to actually win.
+                // For the show case, just remove the inline override and
+                // let d-flex take over.
+                // Scope off collapses the panels, so their layout toggles go too.
+                const scopeOff = !!(scopeSwitch && !scopeSwitch.checked);
+                const toggleEl = document.getElementById('spectrumModeToggle');
+                if (toggleEl) {
+                    if (aConfigured && bConfigured && !scopeOff) {
+                        toggleEl.style.removeProperty('display');
+                    } else {
+                        toggleEl.style.setProperty('display', 'none', 'important');
+                    }
+                }
+
+                // If only one side is configured, force that side visible regardless of mode.
+                if (!bConfigured) {
+                    document.getElementById('spectrumContainerB').style.display = 'none';
+                    document.getElementById('spectrumContainerA').style.display = aConfigured ? '' : 'none';
+                } else if (!aConfigured) {
+                    document.getElementById('spectrumContainerA').style.display = 'none';
+                    document.getElementById('spectrumContainerB').style.display = '';
+                } else {
+                    // Both configured — honour the active mode.
+                    applyMode(currentMode);
+                }
+                reportSpectrumPanels();
+            }
+
+            // Mono/Multi toggle — persisted in localStorage so the user's
+            // last-used layout sticks across page reloads. Default Multi (both).
+            const MODE_STORAGE_KEY = 'iwc.spectrumMode';
+            let currentMode = localStorage.getItem(MODE_STORAGE_KEY) || 'Multi';
+            function applyMode(mode) {
+                currentMode = mode;
+                localStorage.setItem(MODE_STORAGE_KEY, mode);
+                let showA = (mode === 'A' || mode === 'Multi');
+                let showB = (mode === 'B' || mode === 'Multi');
+                // Cross-band watch off with the VFOs on different bands: only the
+                // VFO you hear (wireCrossBandWatch). The saved mode is untouched.
+                const heard = window.__iwcActiveVfo?.() === 1 ? 'B' : 'A';
+                if (window.__iwcWatchCollapse?.()) {
+                    showA = heard === 'A';
+                    showB = heard === 'B';
+                }
+                // The watch panel (the VFO you are not hearing) is refreshed only
+                // by the peeks, on one band or two, one waterfall row each, so it
+                // shows its trace alone.
+                const peeked = window.__iwcWatchPeeks?.() ? (heard === 'A' ? 'B' : 'A') : null;
+                spectrumPanelA.setWaterfallHidden(peeked === 'A');
+                spectrumPanelB.setWaterfallHidden(peeked === 'B');
+                document.getElementById('spectrumContainerA').style.display = showA ? '' : 'none';
+                document.getElementById('spectrumContainerB').style.display = showB ? '' : 'none';
+                document.querySelectorAll('.spectrum-mode-btn').forEach(b => {
+                    b.classList.toggle('active', b.dataset.mode === mode);
+                });
+                // Trigger canvas resize since the layout just changed.
+                window.dispatchEvent(new Event('resize'));
+                reportSpectrumPanels();
+            }
+            document.querySelectorAll('.spectrum-mode-btn').forEach(b => {
+                b.addEventListener('click', () => applyMode(b.dataset.mode));
+            });
+
+            // Stacked / Side-by-side layout toggle — persisted in localStorage
+            // so the user's preference sticks across reloads. Default stacked
+            // (matches the v2.3.0 initial layout).
+            const LAYOUT_STORAGE_KEY = 'iwc.spectrumLayout';
+            let currentLayout = localStorage.getItem(LAYOUT_STORAGE_KEY) || 'stacked';
+            function applyLayout(layout) {
+                currentLayout = layout;
+                localStorage.setItem(LAYOUT_STORAGE_KEY, layout);
+                const panels = document.getElementById('spectrumPanels');
+                if (!panels) return;
+                if (layout === 'side') {
+                    panels.classList.remove('flex-column');
+                    panels.classList.add('flex-row');
+                } else {
+                    panels.classList.remove('flex-row');
+                    panels.classList.add('flex-column');
+                }
+                document.querySelectorAll('.spectrum-layout-btn').forEach(b => {
+                    b.classList.toggle('active', b.dataset.layout === layout);
+                });
+                // Canvas dimensions changed — let ResizeObserver pick up the new width.
+                window.dispatchEvent(new Event('resize'));
+            }
+            document.querySelectorAll('.spectrum-layout-btn').forEach(b => {
+                b.addEventListener('click', () => applyLayout(b.dataset.layout));
+            });
+            // Apply the persisted layout immediately so the page renders in the
+            // user's chosen layout from the first frame.
+            applyLayout(currentLayout);
+
+            // Apply the remembered scope state to the layout. Deliberately here and
+            // not up beside the switch's own restore: this calls
+            // updateContainerVisibility, which can reach applyMode, and `currentMode`
+            // is a `let` declared further down — calling it earlier would hit the
+            // temporal dead zone.
+            if (scopeSwitch) applyScopeCollapsed(!scopeSwitch.checked);
+
+            // Seed the connection-driven visibility from what the connect button
+            // already knows. The /api/cat/status fetch that sets it runs in the
+            // module body (before DOMContentLoaded) but resolves asynchronously —
+            // whichever of the two lands second wins, and both routes end here.
+            window.__spectrumSetConnected(_catConnected);
+
+            // A sweep is proof the scope is on. The remembered state can be stale
+            // (the app restarted, and with it the controller's non-persisted
+            // _operatorScopeOff), which would leave the switch showing "off" over a
+            // live trace — and the next click would then turn the scope ON by
+            // sending "off". Correct both the switch and the remembered value.
+            const markScopeStreaming = () => {
+                markSpectrumReady();
+                if (scopeSwitch && !scopeSwitch.checked) {
+                    scopeSwitch.checked = true;
+                    // A stale "off" had the panels collapsed; a live trace has just
+                    // disproved it, so put them back rather than hiding the sweep.
+                    applyScopeCollapsed(false);
+                }
+                if (_scopeLastState !== 'on') {
+                    _scopeLastState = 'on';
+                    try { localStorage.setItem(SCOPE_STATE_KEY, 'on'); } catch { /* private mode */ }
+                }
+            };
+
+            // "blocked" means the radio refused the waveform-output command, so
+            // no sweep will ever arrive. Release the start-up overlay's spectrum
+            // stage rather than making the operator sit out the timeout before
+            // they can read the explanation the panel is already showing.
+            spectrumPipeline.onStatusChange('A', status => {
+                sdrState.A = status;
+                spectrumPanelA.setStatus(status);
+                setStatusBadge('A', status);
+                updateContainerVisibility();
+                if (status === 'streaming') markScopeStreaming();
+                else if (status === 'blocked' || status === 'noscope') markSpectrumReady();
+            });
+            spectrumPipeline.onStatusChange('B', status => {
+                sdrState.B = status;
+                spectrumPanelB.setStatus(status);
+                setStatusBadge('B', status);
+                updateContainerVisibility();
+                if (status === 'streaming') markScopeStreaming();
+                else if (status === 'blocked') markSpectrumReady();
+            });
+            spectrumPipeline.onError('A', detail => spectrumPanelA.setError(detail));
+            spectrumPipeline.onError('B', detail => spectrumPanelB.setError(detail));
+
+            // Stand up the DX Spots list panel BEFORE wiring the pipeline so its
+            // handlers can dispatch to it. It works whether or not the SDR is
+            // configured — relies only on the DxSpot/FrequencyA event stream.
+            // The panel is core's, so it is handed this page's own band-plan
+            // instance rather than importing a second copy of it.
+            window.dxSpotsPanel = new DxSpotsPanel({ autoModeForHz, autoModeForSpot });
+            window.dxSpotsPanel.init();
+            window.dxSpotsPanel.setVfoFrequency(@Model.RadioState.FrequencyA);
+            // A compass button per spot once a rotator is set up (opens the Rotator page).
+            import('/js/rotator/rotator-link.js?v=@Icom_Web_Control.AppVersion.Display').then(m => m.offerRotator(window.dxSpotsPanel, { target: 'iwc-rotator' })).catch(() => {});
+            // The list can live in a window of its own too (/DxSpots), which
+            // keeps its own SignalR feed. While it is out, DX Spots brings
+            // that window to the front instead of opening the dialog.
+            window.dxSpotsOpen = attachPopout({
+                name: 'dx-spots',
+                url: '/DxSpots',
+                defaultSize: { width: 760, height: 480 },
+                dialog: () => document.getElementById('dxSpotsDialog'),
+                openButton: document.getElementById('dxSpotsOpenBtn'),
+                popoutButton: document.getElementById('dxSpotsPopoutBtn'),
+                show: () => window.dxSpotsPanel.show(),
+                closedLabel: {
+                    text: 'DX Spots',
+                    title: 'Open DX spots list — see callsigns spotted on the current band',
+                    aria: 'DX spots — list of cluster spots on current band',
+                },
+                openLabel: {
+                    text: 'DX Spots (pop-out)',
+                    title: 'The DX spots list is in its own window - click to bring it to the front',
+                    aria: 'DX spots list is in a pop-out window - bring it to the front',
+                },
+            }).open;
+
+            // The CW reader is independent of the SDR and of the cluster. It
+            // opens the radio's USB codec as an ordinary recording device, so
+            // it needs nothing else in the app to be running - and it is opened
+            // shared, so a logging or digital-mode program can hold the same
+            // device at the same time.
+            window.cwReaderPanel = new CwReaderPanel();
+            window.cwReaderPanel.init();
+
+            // The reader can also live in a window of its own (/CwReader), so
+            // it can go on a second monitor. While it is out, CW Read brings
+            // that window to the front instead of opening the dialog, and the
+            // dialog stays shut so the two are not both polling. Reattach in
+            // the window, or closing it, gives the button back.
+            // Opening the CW reader puts the radio in CW, as opening the RTTY
+            // panel puts it in RTTY (that one on the server - see
+            // RttyTunerModeService). Only on opening, not when the button
+            // brings a pop-out to the front, and not if it is already CW.
+            let readerModeA = '@Model.RadioState.ModeA';
+            const openCwReaderInCw = () => {
+                const dlg = document.getElementById('cwReaderDialog');
+                if (!dlg?.open && !readerModeA.startsWith('CW')) window.setMode('A', 'CW-U');
+                window.cwReaderPanel.toggle();
+            };
+
+            window.cwReaderOpen = attachPopout({
+                name: 'cw-reader',
+                // Reattach gives the dialog the size the window was left at.
+                takeSize: true,
+                url: '/CwReader',
+                // A quarter of the screen the first time - half its width by
+                // half its height - so every edge is clear of the screen's to
+                // grab; after that, the size it was last left at.
+                defaultSize: () => screenShare(0.25, window.screen),
+                dialog: () => document.getElementById('cwReaderDialog'),
+                openButton: document.getElementById('cwReaderOpenBtn'),
+                popoutButton: document.getElementById('cwReaderPopoutBtn'),
+                show: openCwReaderInCw,
+                closedLabel: {
+                    text: 'CW Read',
+                    title: 'Open the CW reader - decodes the received Morse to text',
+                    aria: 'CW reader - decode received Morse to text',
+                },
+                openLabel: {
+                    text: 'CW Read (pop-out)',
+                    title: 'The CW reader is in its own window - click to bring it to the front',
+                    aria: 'CW reader is in a pop-out window - bring it to the front',
+                },
+            }).open;
+
+            // Typed CW goes straight out as CI-V 17; the panel only cuts the
+            // line into 30-character pieces and paces them.
+            window.cwSendPanel = new CwSendPanel();
+            window.cwSendPanel.init();
+            // It warns, rather than closing like the reader, when the transmit
+            // VFO is not in CW: site.js keeps these current after this.
+            window.cwSendPanel.setMode('A', '@Model.RadioState.ModeA');
+            window.cwSendPanel.setMode('B', '@Model.RadioState.ModeB');
+            window.cwSendPanel.setTxVfo(@Model.RadioState.TxVfo);
+
+            // CW Send can live in a window of its own too (/CwSend), beside
+            // the CW reader on a second monitor. The queue is in whichever
+            // page the line was typed in, so Pop out waits while a line from
+            // here is still going out - popping out mid-line would leave two
+            // pages sending. While the window is sending, it says so over a
+            // channel and the keyer's M1-M5 buttons here are marked busy.
+            {
+                const popoutBtn = document.getElementById('cwSendPopoutBtn');
+                const popoutTitle = popoutBtn?.title ?? '';
+                window.cwSendPanel.onBusy = busy => {
+                    if (!popoutBtn) return;
+                    popoutBtn.disabled = busy;
+                    popoutBtn.title = busy
+                        ? 'Wait for the line to finish (or press Stop) before popping CW Send out'
+                        : popoutTitle;
+                };
+                window.cwSendOpen = attachPopout({
+                    name: 'cw-send',
+                    // Reattach gives the dialog the size the window was left at.
+                    takeSize: true,
+                    url: '/CwSend',
+                    defaultSize: { width: 600, height: 340 },
+                    dialog: () => document.getElementById('cwSendDialog'),
+                    openButton: document.getElementById('cwSendOpenBtn'),
+                    popoutButton: popoutBtn,
+                    show: () => window.cwSendPanel.show(),
+                    closedLabel: {
+                        text: 'CW Send',
+                        title: 'Open CW send - type a line, press Enter, the radio keys it',
+                        aria: 'CW send - type text and send it as Morse',
+                    },
+                    openLabel: {
+                        text: 'CW Send (pop-out)',
+                        title: 'CW Send is in its own window - click to bring it to the front',
+                        aria: 'CW send is in a pop-out window - bring it to the front',
+                    },
+                }).open;
+                try {
+                    new BroadcastChannel('iwc-cw-send-busy').addEventListener('message', ev => {
+                        // A line typed here marks the buttons itself; only
+                        // follow the window when this page is not sending.
+                        if (!window.cwSendPanel.busy) window.cwMemButtonsBusy?.(!!ev.data?.busy);
+                    });
+                } catch { /* no BroadcastChannel: the buttons are not marked */ }
+            }
+
+            // The RTTY tuner draws itself entirely from /api/rtty/tuner - it
+            // polls for a sweep, so there is no socket to keep alive and a
+            // dropped request costs one frame of the figure.
+            window.rttyTuner = new RttyTuner();
+            window.rttyTuner.init();
+            // The reader shares the panel and takes its settings from the
+            // tuner, so there is nothing to wire between the two here. It
+            // follows the dialog being open by itself - see _followDialog -
+            // which is why it needs no entry in the pop-out below either.
+            //
+            // Contest Mode (Settings) hides the Decode section, and with it the
+            // reader's own Start/Stop button. Starting the reader then would
+            // poll for text nothing can show, and - worse - a decode left
+            // running on the server from an earlier session would have no
+            // button anywhere to stop it. So: do not start it, and stop the
+            // server once on load. The flag is read off the class the partial
+            // put on the dialog, so this page and the pop-out cannot disagree
+            // about it. See ApplicationSettings.RttyContestMode.
+            if (document.getElementById('rttyTunerDialog')?.classList.contains('rtty-contest')) {
+                fetch('/api/rtty/reader/stop', { method: 'POST' }).catch(() => { });
+            } else {
+                window.rttyReader = new RttyReader().init();
+            }
+            // The tuner can live in a window of its own (/RttyTuner) too. Each
+            // window holds the radio's audio under its own lease, so popping
+            // out - which closes the dialog here - does not stop the figure.
+            window.rttyTunerOpen = attachPopout({
+                name: 'rtty-tuner',
+                // Reattach gives the dialog the size the window was left at.
+                takeSize: true,
+                url: '/RttyTuner',
+                // Two columns' worth: the decode text needs the width, and
+                // the operator can still drag it narrow, where the panel
+                // folds into one column on its own.
+                defaultSize: { width: 900, height: 640 },
+                dialog: () => document.getElementById('rttyTunerDialog'),
+                openButton: document.getElementById('rttyTunerOpenBtn'),
+                popoutButton: document.getElementById('rttyTunerPopoutBtn'),
+                show: () => window.rttyTuner.toggle(),
+                closedLabel: {
+                    text: 'RTTY',
+                    title: 'Open the RTTY panel - tune for the cross on the X-Y scope, and read the decoded text',
+                    aria: 'RTTY panel - tuning scope and reader',
+                },
+                openLabel: {
+                    text: 'RTTY (pop-out)',
+                    title: 'The RTTY panel is in its own window - click to bring it to the front',
+                    aria: 'RTTY panel is in a pop-out window - bring it to the front',
+                },
+            }).open;
+
+            // Remote Audio: its own page in a frame, loaded when the panel opens
+            // and unloaded when it closes, which stops the audio and, if that
+            // page turned it on, transmit.
+            {
+                const dlg = document.getElementById('remoteAudioDialog');
+                const frame = document.getElementById('remoteAudioFrame');
+                dlg.addEventListener('close', () => { frame.src = 'about:blank'; });
+                document.getElementById('remoteAudioCloseBtn').addEventListener('click', () => dlg.close());
+                window.remoteAudioOpen = attachPopout({
+                    name: 'remote-audio',
+                    takeSize: true,
+                    url: '/remote-audio',
+                    defaultSize: { width: 780, height: 640 },
+                    dialog: () => dlg,
+                    openButton: document.getElementById('remoteAudioOpenBtn'),
+                    popoutButton: document.getElementById('remoteAudioPopoutBtn'),
+                    show: () => {
+                        if (dlg.open) { dlg.close(); return; }
+                        frame.src = '/remote-audio';
+                        dlg.show();
+                    },
+                    closedLabel: {
+                        text: 'Audio',
+                        title: 'Open Remote Audio - hear the radio in this browser and talk through its microphone',
+                        aria: 'Remote Audio - hear the radio in this browser and talk through its microphone',
+                    },
+                    openLabel: {
+                        text: 'Audio (pop-out)',
+                        title: 'Remote Audio is in its own window - click to bring it to the front',
+                        aria: 'Remote Audio is in its own window - bring it to the front',
+                    },
+                }).open;
+            }
+
+            // Twin PBT: one panel per VFO button, each of which can also live
+            // in a window of its own (/AudioFilter?vfo=A or B). The radio
+            // holds the values, so the dialog and the window read the same.
+            // site.js calls window.audioFilter.onModeChanged on ModeA/ModeB.
+            {
+                const panels = {}, opens = {};
+                for (const vfo of ['A', 'B']) {
+                    const btn = document.getElementById('audioFilterBtn' + vfo);
+                    const panel = panels[vfo] = new AudioFilterPanel(vfo, { anchor: btn }).init();
+                    opens[vfo] = attachPopout({
+                        name: 'audio-filter-' + vfo.toLowerCase(),
+                        url: '/AudioFilter?vfo=' + vfo,
+                        defaultSize: { width: 460, height: 330 },
+                        dialog: () => panel.dialog,
+                        openButton: btn,
+                        popoutButton: document.getElementById('audioFilterPopoutBtn' + vfo),
+                        show: () => panel.open(),
+                        onClass: 'btn-info',
+                        offClass: 'btn-secondary',
+                        closedLabel: {
+                            text: 'Twin PBT',
+                            title: 'Open the Twin PBT (passband tuning) dialog — narrow the receive passband\'s low and high edges',
+                            aria: `VFO ${vfo} Twin PBT`,
+                        },
+                        openLabel: {
+                            text: 'Twin PBT (pop-out)',
+                            title: `The VFO ${vfo} Twin PBT is in its own window - click to bring it to the front`,
+                            aria: `VFO ${vfo} Twin PBT is in a pop-out window - bring it to the front`,
+                        },
+                    }).open;
+                }
+                window.audioFilter = {
+                    open: vfo => opens[vfo === 'B' ? 'B' : 'A'](),
+                    onModeChanged: vfo => { panels.A.onModeChanged(vfo); panels.B.onModeChanged(vfo); },
+                };
+            }
+
+            // Close the CW reader and the RTTY tuner once the radio has
+            // settled in a mode neither is any use in, so an RTTY tuner is not
+            // left holding the audio after a move to CW, or the reader after a
+            // move to RTTY. Both follow VFO A, so only ModeA feeds them. The
+            // RTTY tuner stays open in DATA, LSB and USB because those are the
+            // AFSK modes it also works in; the CW reader only in CW. Closing
+            // the reader leaves its decoder running, as the X does, so the
+            // copy is still there when it is reopened.
+            const announceModeClose = msg => {
+                const el = document.getElementById('panelModeAnnounce');
+                if (!el) return;
+                el.textContent = '';
+                requestAnimationFrame(() => { el.textContent = msg; });
+            };
+            const guardFor = (name, dialogId, buttonId, belongs) => {
+                const dialog = () => document.getElementById(dialogId);
+                const g = new ModePanelGuard({
+                    name, belongs,
+                    close: () => dialog()?.close(),
+                    isOpen: () => !!dialog()?.open,
+                    announce: announceModeClose,
+                });
+                g.setFocusReturn(el => !!dialog()?.contains(el), document.getElementById(buttonId));
+                return g;
+            };
+            const modePanelGuards = [
+                guardFor('CW reader', 'cwReaderDialog', 'cwReaderOpenBtn',
+                         m => m.startsWith('CW')),
+                guardFor('RTTY panel', 'rttyTunerDialog', 'rttyTunerOpenBtn',
+                         m => m.startsWith('RTTY') || m.startsWith('DATA') || m === 'LSB' || m === 'USB'),
+            ];
+            modePanelGuards.forEach(g => g.setMode('@Model.RadioState.ModeA'));
+            spectrumPipeline.onModeA(mode => {
+                readerModeA = mode || '';
+                modePanelGuards.forEach(g => g.setMode(mode));
+            });
+
+            // The log form is separate from the reader and starts closed. The
+            // operator opens it when a QSO is worth keeping, and it asks the
+            // server what is in the copy at that moment - so opening it late
+            // in the contact gets the name and QTH that arrived after the
+            // callsign, which opening it early would not.
+            window.cwQsoForm = new CwQsoForm();
+            window.cwQsoForm.init('cwQsoForm');
+            document.getElementById('cwReaderLogBtn')
+                ?.addEventListener('click', () => window.cwQsoForm.toggle());
+
+            // Zero-in (ZIN) is wired in _CwReaderPartial, so the pop-out has it too.
+
+            spectrumPipeline.onFrequencyA(hz => {
+                spectrumPanelA.setVfoFrequency(hz);
+                window.dxSpotsPanel.setVfoFrequency(hz);
+            });
+            spectrumPipeline.onFrequencyB(hz => {
+                spectrumPanelB.setVfoFrequency(hz);
+            });
+
+            // DX cluster spots — incoming SignalR pushes feed BOTH spectrum
+            // overlays (when visible) plus the DX Spots list (always available).
+            spectrumPipeline.onDxSpot(spot => {
+                spectrumPanelA.addSpot(spot);
+                spectrumPanelB.addSpot(spot);
+                window.dxSpotsPanel.addSpot(spot);
+            });
+            spectrumPipeline.onDxClusterStatus(s => {
+                spectrumPanelA.setDxStatus(s?.status, s?.detail);
+                spectrumPanelB.setDxStatus(s?.status, s?.detail);
+            });
+            spectrumPipeline.onDxAlert(spot => { if (window.handleDxAlert) window.handleDxAlert(spot); });
+
+            // Repaint when "Show only watched callsigns" changes.
+            window.addEventListener('dxWatchFilterChanged', () => {
+                try { spectrumPanelA.redraw(); } catch {}
+                try { spectrumPanelB.redraw(); } catch {}
+                try { window.dxSpotsPanel && window.dxSpotsPanel.redraw(); } catch {}
+            });
+            const loadDxSpots = () => fetch('/api/dxcluster/spots')
+                .then(r => r.ok ? r.json() : [])
+                .then(arr => {
+                    spectrumPanelA.setSpots(arr);
+                    spectrumPanelB.setSpots(arr);
+                    window.dxSpotsPanel.setSpots(arr);
+                })
+                .catch(() => { /* feature off or backend not ready — ignore */ });
+            loadDxSpots();
+            spectrumPipeline.onDxSpotsChanged(loadDxSpots);
+            fetch('/api/dxcluster/status')
+                .then(r => r.ok ? r.json() : null)
+                .then(s => {
+                    if (s) {
+                        spectrumPanelA.setDxStatus(s.status, s.detail);
+                        spectrumPanelB.setDxStatus(s.status, s.detail);
+                    }
+                })
+                .catch(() => { /* ignore */ });
+
+            spectrumPipeline.connect();
+            // Close the spectrum connection as the page is left. Otherwise the
+            // server goes on sending large frames to the old page's half-open
+            // socket, and a reloaded page waits about 7 s for its first trace.
+            window.addEventListener('pagehide', () => spectrumPipeline.disconnect());
+            // Back/forward can restore this page as it was, without running any
+            // of this again; load it afresh so it reconnects.
+            window.addEventListener('pageshow', e => { if (e.persisted) window.location.reload(); });
+            // Expose both panels globally for cross-module access (overlay redraws,
+            // band-plan reloads, etc.). window.spectrumPanel kept pointing at the
+            // A panel as a backward-compatible alias for code that may still expect
+            // a single-panel handle.
+            window.spectrumPanelA = spectrumPanelA;
+            window.spectrumPanelB = spectrumPanelB;
+            window.spectrumPanel  = spectrumPanelA;
+
+            // Filter-scope panels, Contour and IF-Width/Shift controls were
+            // removed for the IC-7300 (direct-sampling SDR — no roofing filters,
+            // no Yaesu-style IF width/shift, no Contour). See the clone-split plan.
+            window._radioModel = '@Model.RadioModel';
+            window._radioMaxHz = @Model.MaxHz;
+            window._radioTxRanges = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Profile.Frequencies.Transmit));
+            window._radioOnePreampFromHz = @Model.Profile.Frequencies.OnePreampFromHz;
+
+            // Hold button — toggles whether the panel updates from incoming
+            // SDR frames. While held the spectrum + waterfall freeze at the
+            // last received frame so the operator can study a fleeting
+            // signal. Click again to resume. State is per-VFO.
+            document.querySelectorAll('.spectrum-hold-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const vfo = btn.dataset.vfo;
+                    const panel = vfo === 'B' ? spectrumPanelB : spectrumPanelA;
+                    if (!panel) return;
+                    const nowHeld = !panel.isHeld();
+                    panel.setHold(nowHeld);
+                    // Visual feedback: button goes 'active' (filled) when held.
+                    btn.classList.toggle('active', nowHeld);
+                    btn.classList.toggle('btn-warning', nowHeld);
+                    btn.classList.toggle('btn-outline-light', !nowHeld);
+                    // Reflect in the status badge so the change is obvious
+                    // even when looking at the panel, not just the toolbar.
+                    const badge = document.getElementById('spectrumStatusBadge' + vfo);
+                    if (badge && nowHeld) {
+                        badge.className = 'badge bg-warning small';
+                        badge.textContent = 'Hold';
+                    } else if (badge && !nowHeld) {
+                        // Falls back to whatever the next status update sets;
+                        // until then show "Live" if we were streaming.
+                        badge.className = 'badge bg-success small';
+                        badge.textContent = 'Live';
+                    }
+                });
+            });
+
+            // Centre/Fixed button — the labelled twin of the scope-mode badge
+            // drawn in the corner of the canvas. Both call the same
+            // panel.toggleScopeMode(), so there is one code path to the radio.
+            //
+            // The scope mode belongs to the radio, not to a panel, so a change
+            // relabels BOTH buttons — the watch panel is a crop of the same
+            // single sweep and cannot be in a different mode.
+            (function wireScopeModeButtons() {
+                // Amber for anything that isn't Centre, matching the badge: the
+                // frequency axis is built around Centre mode, so the other modes
+                // carry a caution rather than being wrong outright.
+                const LABELS = {
+                    'CENT':     { text: 'Centre',   next: 'Fixed',  warn: false },
+                    'FIX':      { text: 'Fixed',    next: 'Centre', warn: true  },
+                    'SCROLL-C': { text: 'Scroll-C', next: 'Centre', warn: true  },
+                    'SCROLL-F': { text: 'Scroll-F', next: 'Centre', warn: true  }
+                };
+
+                function relabel(mode) {
+                    const info = LABELS[mode];
+                    document.querySelectorAll('.spectrum-scopemode-btn').forEach(btn => {
+                        const vfo = btn.dataset.vfo === 'B' ? 'VFO B' : 'VFO A';
+                        if (!info) {
+                            // No sweep yet, so no mode to report. Say so rather
+                            // than showing a mode the radio might not be in.
+                            btn.disabled = true;
+                            btn.textContent = 'Cent/Fix';
+                            btn.title = "Centre or Fixed scope mode — waiting for the radio's scope";
+                            btn.setAttribute('aria-label',
+                                vfo + " scope mode, Centre or Fixed — waiting for the radio's scope");
+                            btn.classList.remove('btn-warning');
+                            btn.classList.add('btn-outline-light');
+                            return;
+                        }
+                        btn.disabled = false;
+                        btn.textContent = info.text;
+                        btn.title = 'Scope is in ' + info.text + ' mode — click to switch to ' + info.next
+                                  + (info.warn ? '. The frequency scale is built around Centre, so the trace may not line up exactly.' : '.');
+                        btn.setAttribute('aria-label',
+                            vfo + ' scope mode is ' + info.text + '. Activate to switch to ' + info.next + '.');
+                        btn.classList.toggle('btn-warning', info.warn);
+                        btn.classList.toggle('btn-outline-light', !info.warn);
+                    });
+                }
+
+                document.querySelectorAll('.spectrum-scopemode-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const panel = btn.dataset.vfo === 'B' ? spectrumPanelB : spectrumPanelA;
+                        if (panel) panel.toggleScopeMode();
+                    });
+                });
+
+                // Follow the mode the radio actually reports, not what we asked
+                // for — a refused change must not show as applied.
+                if (spectrumPanelA) spectrumPanelA.onScopeModeChange = relabel;
+                if (spectrumPanelB) spectrumPanelB.onScopeModeChange = relabel;
+            })();
+
+            // ── Pseudo-dual "Listen" button + "Listening" badge (Phase 5) ────
+            // Each panel gets a Listen button (route audio to that VFO) and a
+            // "Listening" badge (this VFO currently has the audio). Only active
+            // when pseudo-dual is on — otherwise both stay hidden and this is a
+            // plain single-panel layout. The badge follows the authoritative
+            // ActiveVfo state pushed from the radio via site.js's hook.
+            (function wirePseudoDualAudio() {
+                if (!_pseudoDual) return; // buttons/badges stay display:none
+                const listenBtns = Array.from(document.querySelectorAll('.spectrum-listen-btn'));
+                const audioBadges = Array.from(document.querySelectorAll('.spectrum-audio-badge'));
+                const idxOf = el => (el.dataset.vfo === 'B' ? 1 : 0);
+
+                // 0 = A, 1 = B. Seed from the server-rendered active VFO.
+                let audioVfo = @Model.RadioState.ActiveVfo;
+
+                function refresh() {
+                    // Show the Listen button on the panel you are NOT hearing;
+                    // show the "Listening" badge on the one you are.
+                    listenBtns.forEach(btn => {
+                        btn.style.display = (idxOf(btn) === audioVfo) ? 'none' : '';
+                    });
+                    audioBadges.forEach(b => {
+                        b.style.display = (idxOf(b) === audioVfo) ? '' : 'none';
+                    });
+                    // X-Watch sits on the panel you hear: it stays on screen when
+                    // the watch panel is collapsed.
+                    const xw = document.getElementById('crossBandWatchGroup');
+                    const badge = audioBadges.find(b => idxOf(b) === audioVfo);
+                    if (xw && badge && badge.nextElementSibling !== xw) badge.after(xw);
+                    if (typeof applyMode === 'function') applyMode(currentMode);
+                }
+
+                listenBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const vfo = (idxOf(btn) === 1) ? 'b' : 'a';
+                        // Optimistic move; the ActiveVfo SignalR echo corrects it
+                        // if the radio disagrees. Self-contained fetch so this
+                        // doesn't depend on site.js internals.
+                        audioVfo = idxOf(btn);
+                        refresh();
+                        fetch(`/api/cat/active-vfo/${vfo}`, { method: 'POST' }).catch(() => {});
+                    });
+                });
+
+                // Authoritative updates from the radio (see site.js ActiveVfo).
+                window.onActiveVfoChanged = idx => { audioVfo = idx; refresh(); };
+                window.__iwcActiveVfo = () => audioVfo;
+
+                refresh();
+            })();
+
+            // Cross-band watch key, beside Listening: the only place it is set.
+            // The main half switches it on and off in one click, so the peek (it
+            // retunes the one receiver and dips the audio) can be stopped for a
+            // QSO; the arrow lists how often it peeks. With it off and the VFOs
+            // on different bands the watch panel could only say "out of range",
+            // so it is collapsed and the panel you hear shows alone (applyMode
+            // asks __iwcWatchCollapse). Same-band watch never retunes, so it
+            // stays.
+            (function wireCrossBandWatch() {
+                const group = document.getElementById('crossBandWatchGroup');
+                const btn = document.getElementById('crossBandWatchBtn');
+                const list = document.getElementById('crossBandWatchIntervals');
+                if (!_pseudoDual || !group || !btn || !list) return;
+                let on = @(Model.PseudoDualCrossBandEnabled ? "true" : "false");
+                let sec = @Model.PseudoDualPeekIntervalSeconds;
+                const band = { A: '@Model.SelectedBandA', B: '@Model.SelectedBandB' };
+                const SECONDS = [5, 10, 15, 20, 30, 45, 60];
+                const post = body => fetch('/api/radio/crossband-watch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                }).catch(() => {});
+                const crossBand = () => !!band.A && !!band.B && band.A !== band.B;
+                window.__iwcWatchCollapse = () => !on && crossBand();
+                window.__iwcWatchPeeks = () => true;
+                window.__iwcWatchOn = () => on;
+                function refresh() {
+                    btn.classList.toggle('active', on);
+                    btn.setAttribute('aria-pressed', String(on));
+                    btn.textContent = on ? `X-Watch ${sec} s` : 'X-Watch Off';
+                    list.querySelectorAll('button').forEach(b => b.classList.toggle('active', on && Number(b.dataset.sec) === sec));
+                    applyMode(currentMode);
+                }
+                for (const s of SECONDS) {
+                    const li = document.createElement('li');
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'dropdown-item';
+                    b.dataset.sec = String(s);
+                    b.textContent = `Peek every ${s} s`;
+                    b.addEventListener('click', () => { on = true; sec = s; refresh(); post({ enabled: true, intervalSeconds: s }); });
+                    li.append(b);
+                    list.append(li);
+                }
+                btn.addEventListener('click', () => { on = !on; refresh(); post({ enabled: on }); });
+                // Another page's key switched it, or a VFO changed band.
+                window.signalRConnection?.on('RadioStateUpdate', u => {
+                    if (u?.property === 'CrossBandWatch') {
+                        on = !!u.value?.enabled;
+                        sec = Number(u.value?.intervalSeconds) || sec;
+                        refresh();
+                    } else if (u?.property === 'BandA' || u?.property === 'BandB') {
+                        const v = u.property.slice(-1);
+                        if (band[v] !== u.value) { band[v] = u.value; refresh(); }
+                    }
+                });
+                group.style.display = '';
+                refresh();
+            })();
+
+            // Spectrum DSP sliders — Low (dB floor) / High (dB ceiling). On the
+            // CI-V scope these are purely client-side: the radio streams a fixed
+            // 0–160 amplitude trace, so Low/High only reposition the canvas
+            // colour window via panel.setDbRange(high, low). (The old pre-dB
+            // "Gain" slider is gone — it drove the SDR worker, which the CI-V
+            // scope path doesn't use.) Initial values come from Razor settings.
+            // Debounced server-side persistence of the four spectrum display
+            // sliders (Low/High/Speed/Bright). Merges pending fields per VFO and
+            // POSTs to /api/cat/spectrumdisplay/{vfo} after a quiet period, so
+            // dragging a slider doesn't spam the settings file. This is what makes
+            // the values survive across sessions AND browsers (superseding the old
+            // localStorage-only Speed/Bright); the panel's localStorage cache is
+            // still updated so a same-browser reload is instant before the server
+            // round-trip.
+            const _specSaveTimers  = {};
+            const _specSavePending = { A: {}, B: {} };
+            function persistSpectrumDisplay(vfo, fields) {
+                Object.assign(_specSavePending[vfo], fields);
+                clearTimeout(_specSaveTimers[vfo]);
+                _specSaveTimers[vfo] = setTimeout(() => {
+                    const body = _specSavePending[vfo];
+                    _specSavePending[vfo] = {};
+                    fetch(`/api/cat/spectrumdisplay/${vfo}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                    }).catch(() => {});
+                }, 500);
+            }
+
+            // Vertical scale is a single "Range" control now — the panel tracks the
+            // noise floor automatically and pins it near the bottom of the scope, so
+            // the only thing left to choose is how much dB of headroom sits above it
+            // (smaller = taller peaks / more gain). This kills the old Floor/Range
+            // coupling where widening the span slid the noise off the bottom. Storage
+            // is still {low, high}; only (high − low) = Range is meaningful now, so we
+            // persist against a fixed nominal base and let Range round-trip.
+            (function wireDspSliders() {
+                const PERSIST_BASE = -110;   // arbitrary; auto-floor ignores absolutes
+
+                ['A', 'B'].forEach(vfo => {
+                    const rangeSlider = document.querySelector(`.spectrum-range-slider[data-vfo="${vfo}"]`);
+                    const rangeLabel  = document.querySelector(`.spectrum-range-label[data-vfo="${vfo}"]`);
+                    if (!rangeSlider) return;   // VFO B hidden when no SDR
+
+                    const panel = () => (vfo === 'B' ? spectrumPanelB : spectrumPanelA);
+
+                    function apply() {
+                        const range = parseFloat(rangeSlider.value);
+                        if (rangeLabel) rangeLabel.textContent = `${range} dB`;
+                        const p = panel();
+                        if (p) p.setSpectrumRange(range);
+                        persistSpectrumDisplay(vfo, { low: PERSIST_BASE, high: PERSIST_BASE + range });
+                    }
+
+                    // Sync canvas to the server-rendered initial Range value.
+                    const p = panel();
+                    if (p) p.setSpectrumRange(parseFloat(rangeSlider.value));
+
+                    rangeSlider.addEventListener('input', apply);
+                });
+            })();
+
+            // Waterfall scroll speed — changes how often SpectrumPanel advances
+            // the waterfall by one row per incoming FFT frame. The initial value
+            // is server-rendered (data-server-speed = divisor) so it survives
+            // across browsers/devices; it's also written back to the panel's
+            // localStorage cache so a same-browser reload is instant. The slider
+            // drags across an *index* into SpectrumPanel.WATERFALL_SPEEDS
+            // (1,2,4,...,128) rather than the divisor itself, since the divisors
+            // aren't evenly spaced.
+            ['A', 'B'].forEach(vfo => {
+                const slider = document.querySelector(`.spectrum-speed-slider[data-vfo="${vfo}"]`);
+                const label  = document.querySelector(`.spectrum-speed-label[data-vfo="${vfo}"]`);
+                const panel  = vfo === 'B' ? spectrumPanelB : spectrumPanelA;
+                if (!slider || !label || !panel) return;
+
+                const speeds = SpectrumPanel.WATERFALL_SPEEDS;
+                const formatSpeed = (d) => d === 1 ? 'Full' : `1/${d}`;
+
+                const serverDivisor = parseInt(slider.dataset.serverSpeed, 10);
+                const initialIndex  = Math.max(0, speeds.indexOf(
+                    Number.isFinite(serverDivisor) ? serverDivisor : panel.getWaterfallSpeed()));
+                slider.value = String(initialIndex);
+                label.textContent = formatSpeed(speeds[initialIndex]);
+                panel.setWaterfallSpeed(speeds[initialIndex]);   // sync panel + localStorage to server value
+
+                slider.addEventListener('input', () => {
+                    const divisor = speeds[parseInt(slider.value, 10)];
+                    label.textContent = formatSpeed(divisor);
+                    panel.setWaterfallSpeed(divisor);
+                    persistSpectrumDisplay(vfo, { speed: divisor });
+                });
+            });
+
+            // Waterfall brightness — adds a dB lift to the waterfall's colour
+            // mapping only (the spectrum trace is left alone). 0 = "Off". Initial
+            // value is server-rendered (data-server-bright) so it survives across
+            // browsers/devices; also mirrored into the panel's localStorage cache.
+            ['A', 'B'].forEach(vfo => {
+                const slider = document.querySelector(`.spectrum-bright-slider[data-vfo="${vfo}"]`);
+                const label  = document.querySelector(`.spectrum-bright-label[data-vfo="${vfo}"]`);
+                const panel  = vfo === 'B' ? spectrumPanelB : spectrumPanelA;
+                if (!slider || !label || !panel) return;
+
+                const formatBright = (db) => db <= 0 ? 'Off' : `+${db}`;
+
+                const serverBright = parseInt(slider.dataset.serverBright, 10);
+                const initial = Number.isFinite(serverBright) ? serverBright : panel.getWaterfallBrightness();
+                slider.value = String(initial);
+                label.textContent = formatBright(initial);
+                panel.setWaterfallBrightness(initial);   // sync panel + localStorage to server value
+
+                slider.addEventListener('input', () => {
+                    const db = parseInt(slider.value, 10);
+                    label.textContent = formatBright(db);
+                    panel.setWaterfallBrightness(db);
+                    persistSpectrumDisplay(vfo, { bright: db });
+                });
+            });
+
+            // Look: Classic or Sharp, kept per VFO in this browser.
+            ['A', 'B'].forEach(vfo => {
+                const look  = document.querySelector(`.spectrum-look-select[data-vfo="${vfo}"]`);
+                const panel = vfo === 'B' ? spectrumPanelB : spectrumPanelA;
+                if (!look || !panel) return;
+                look.value = panel.getLook();
+                look.addEventListener('change', () => { panel.setLook(look.value); look.value = panel.getLook(); });
+            });
+
+            // Refine - how much the radio's scope sweeps are averaged before any
+            // page draws them. Kept on the server (ScopeRefineLevel) and shared
+            // by every view through /js/radio-panel/spectrum-refine.js; this page
+            // only has the slider markup. The radio has one scope, so both
+            // panels show and set the same step.
+            import('/js/radio-panel/spectrum-refine.js').then(({ bindRefineSlider }) => {
+                ['A', 'B'].forEach(vfo => bindRefineSlider({
+                    vfo,
+                    group:  document.querySelector(`.spectrum-refine-group[data-vfo="${vfo}"]`),
+                    slider: document.querySelector(`.spectrum-refine-slider[data-vfo="${vfo}"]`),
+                    label:  document.querySelector(`.spectrum-refine-label[data-vfo="${vfo}"]`),
+                }));
+            }).catch(err => console.warn('Refine:', err));
+
+            // Sweep - the radio's scope SPEED (scope-speed.js). One scope, so
+            // both panels show and set the same speed.
+            import('/js/ui/scope-speed.js').then(({ bindScopeSpeed }) => {
+                ['A', 'B'].forEach(vfo => bindScopeSpeed(
+                    document.querySelector(`.spectrum-sweep-select[data-vfo="${vfo}"]`),
+                    { group: document.querySelector(`.spectrum-sweep-group[data-vfo="${vfo}"]`) }));
+            }).catch(err => console.warn('Sweep speed:', err));
+
+            // Tuning step — how far one mouse-wheel notch on the spectrum moves
+            // the dial (ported from YWC, Bruce VK2RT's discussion #168: the old
+            // 1 kHz was hard-coded, and RTTY needs 1 Hz). The select is one of
+            // four views of the same per-VFO number; the others are the frequency
+            // display's selected digit, the spectrum's right-click menu, and the
+            // voice nudge step. The store owns the value and persists it, so the
+            // select is initialised FROM the store rather than from the markup's
+            // first <option> — otherwise a reload would silently reset it to 1 Hz.
+            ['A', 'B'].forEach(vfo => {
+                const select = document.querySelector(`.spectrum-step-select[data-vfo="${vfo}"]`);
+                if (!select) return;
+
+                select.value = String(tuningStep.get(vfo));
+                select.addEventListener('change', () => {
+                    tuningStep.set(vfo, parseInt(select.value, 10));
+                });
+            });
+
+            // Keep every view in step with the store, whichever one changed it.
+            tuningStep.subscribe((vfo, stepHz) => {
+                const select = document.querySelector(`.spectrum-step-select[data-vfo="${vfo}"]`);
+                if (select && select.value !== String(stepHz)) select.value = String(stepHz);
+            });
+
+            // Panel height — ported from YWC, where Bruce VK2RT asked for a
+            // bigger spectrum (discussion #171 there). There are two routes to the same number:
+            // drag the grip along the bottom of the panel, or pick a preset
+            // here. Both are needed. The preset box is the only route that is
+            // always on screen, and the grip is the only one that gives an
+            // arbitrary height — and the grip is what made the first version
+            // unusable on the bench, when it was the browser's own corner
+            // handle and ended up below the fold. The panel owns the height
+            // and persists it per VFO, so the select is initialised FROM the
+            // panel rather than from the markup's first <option>, the same
+            // trap the Smooth slider and the Passband checkbox both have.
+            ['A', 'B'].forEach(vfo => {
+                const select = document.querySelector(`.spectrum-height-select[data-vfo="${vfo}"]`);
+                const grip   = document.getElementById(`spectrumResizeGrip${vfo}`);
+                const panel  = vfo === 'B' ? spectrumPanelB : spectrumPanelA;
+                if (!panel) return;
+                panel.attachResizeGrip(grip);
+                if (!select) return;
+
+                // "Custom" is what dragging produces, and it is not a height
+                // anyone can pick from the list — choosing it must not resize
+                // anything. Everything else is a straight match on the value.
+                const customOption = select.options[0];
+                const syncSelect = (h) => {
+                    const listed = [...select.options].some(o => o.value && o.value === String(h));
+                    customOption.textContent = listed ? 'Custom' : `${Math.round(h / SpectrumPanel.DEFAULT_PANEL_H * 100)}%`;
+                    select.value = listed ? String(h) : '';
+                };
+
+                panel.enableHeightControl();                // applies the saved height
+                syncSelect(panel.getPanelHeight());
+                panel.setHeightChangeHandler(syncSelect);   // keeps the select honest during a drag
+
+                select.addEventListener('change', () => {
+                    if (!select.value) return;
+                    panel.setPanelHeight(parseInt(select.value, 10));
+                    // A taller panel can push the grip below the fold, which
+                    // is exactly what made the first version hard to undo.
+                    panel.ensureGripVisible();
+                });
+            });
+
+            // Span selector — set the IC-7300's scope span (CI-V 27 15). data-hz
+            // is the ± half-width the radio wants (2500…500000); the displayed
+            // full width is twice it. The active button is also synced from the
+            // span reported in each incoming SpectrumUpdate (see below), so it
+            // follows spans changed on the radio's own front panel too.
+            function markActiveSpan(vfo, hz) {
+                document.querySelectorAll(`.span-btn[data-vfo="${vfo}"]`).forEach(b => {
+                    b.classList.toggle('active', parseInt(b.dataset.hz, 10) === hz);
+                });
+            }
+            // How the watch panel's (VFO B) span buttons behave — the radio has
+            // ONE scope, so B is a crop of A's single sweep:
+            //   ZoomIn — B narrows its crop in software (POST watchspan); A untouched.
+            //   Shared — B drives the one physical span like A (POST scopespan);
+            //            both panels' highlights follow it.
+            //   Hidden — B's span buttons are removed (below); only A controls span.
+            const _watchSpanMode = '@Model.PseudoDualWatchSpanMode';
+
+            async function postSpan(url, hz) {
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(hz)
+                    });
+                    return res.ok;
+                } catch { return false; /* network error — ignore */ }
+            }
+
+            document.querySelectorAll('.span-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const hz  = parseInt(btn.dataset.hz, 10);
+                    const vfo = btn.dataset.vfo || 'A';
+
+                    // VFO B in ZoomIn mode: crop-only, never touches the scope or A.
+                    if (vfo === 'B' && _watchSpanMode === 'ZoomIn') {
+                        if (await postSpan('/api/cat/watchspan/B', hz)) markActiveSpan('B', hz);
+                        return;
+                    }
+
+                    // A, or B in Shared mode: drive the one physical span. In Shared
+                    // mode light both panels' buttons so the single scope is obvious.
+                    if (await postSpan(`/api/cat/scopespan/${vfo}`, hz)) {
+                        markActiveSpan(vfo, hz);
+                        if (vfo === 'B' && _watchSpanMode === 'Shared') markActiveSpan('A', hz);
+                        if (vfo === 'A' && _watchSpanMode === 'Shared') markActiveSpan('B', hz);
+                    }
+                });
+            });
+
+            // Hidden mode: drop VFO B's span selector entirely.
+            if (_watchSpanMode === 'Hidden') {
+                document.querySelectorAll('.span-btn[data-vfo="B"]').forEach(b => {
+                    const group = b.closest('.btn-group');
+                    if (group) group.style.display = 'none';
+                });
+            }
+            window.__markActiveSpan = markActiveSpan;
+        });
+        async function launchWsjtx() {
+            try {
+                const response = await fetch('/api/wsjtx/launch', { method: 'POST' });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.alreadyRunning) {
+                        console.log('WSJT-X is already running, brought window to front');
+                        // Optional: show a brief message to the user
+                        const btn = document.getElementById('wsjtxBtn');
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = 'WSJT-X Already Running';
+                        setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+                    }
+                } else {
+                    const data = await response.json();
+                    alert(data.error || 'Failed to launch WSJT-X');
+                }
+            } catch (e) {
+                alert('Error launching WSJT-X: ' + e.message);
+            }
+        }
+
+        async function updateWsjtxStatus() {
+            try {
+                const response = await fetch('/api/wsjtx/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    const btn = document.getElementById('wsjtxBtn');
+                    const txBadge = document.getElementById('wsjtxTxBadge');
+
+                    // Green = UDP connected (WSJT-X talking to us)
+                    // Yellow = process running but no UDP yet
+                    // Grey = not running
+                    btn.classList.remove('btn-secondary', 'btn-success', 'btn-warning', 'btn-danger');
+                    if (data.connected) {
+                        btn.classList.add('btn-success');
+                        btn.title = 'WSJT-X connected' + (data.mode ? ' \u2014 ' + data.mode : '');
+                    } else if (data.running) {
+                        btn.classList.add('btn-warning');
+                        btn.title = 'WSJT-X running \u2014 waiting for UDP data';
+                    } else {
+                        btn.classList.add('btn-danger');
+                        btn.title = 'WSJT-X is not running';
+                    }
+
+                    // Red TX badge when transmitting
+                    if (txBadge) {
+                        txBadge.style.display = data.transmitting ? 'inline' : 'none';
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        updateWsjtxStatus();
+        setInterval(updateWsjtxStatus, 5000);
+
+        // JTAlert launch and status functions
+        async function launchJtalert() {
+            try {
+                const response = await fetch('/api/jtalert/launch', { method: 'POST' });
+                const btn = document.getElementById('jtalertBtn');
+                if (response.ok) {
+                    const data = await response.json();
+                    btn.classList.remove('btn-secondary');
+                    btn.classList.add('btn-success');
+                    btn.title = 'JTAlert is running';
+                    if (data.alreadyRunning) {
+                        console.log('JTAlert is already running, brought window to front');
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = 'JTAlert Already Running';
+                        setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+                    }
+                } else {
+                    const data = await response.json();
+                    alert(data.error || 'Failed to launch JTAlert');
+                }
+            } catch (e) {
+                alert('Error launching JTAlert: ' + e.message);
+            }
+        }
+
+        async function updateJtalertStatus() {
+            try {
+                const response = await fetch('/api/jtalert/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('[JTAlert Status Poll]', data); // Debug log
+                    const btn = document.getElementById('jtalertBtn');
+
+                    btn.classList.remove('btn-secondary', 'btn-success', 'btn-warning', 'btn-danger');
+                    if (data.running) {
+                        btn.classList.add('btn-success');
+                        btn.title = 'JTAlert is running';
+                    } else {
+                        btn.classList.add('btn-danger');
+                        btn.title = 'JTAlert is not running';
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        updateJtalertStatus();
+        setInterval(updateJtalertStatus, 5000);
+
+        // Log4OM launch and status functions
+        async function launchLog4om() {
+            try {
+                const response = await fetch('/api/log4om/launch', { method: 'POST' });
+                const btn = document.getElementById('log4omBtn');
+                if (response.ok) {
+                    const data = await response.json();
+                    btn.classList.remove('btn-secondary');
+                    btn.classList.add('btn-success');
+                    btn.title = 'Log4OM is running';
+                    if (data.alreadyRunning) {
+                        console.log('Log4OM is already running, brought window to front');
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = 'Log4OM Already Running';
+                        setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+                    }
+                } else {
+                    const data = await response.json();
+                    alert(data.error || 'Failed to launch Log4OM');
+                }
+            } catch (e) {
+                alert('Error launching Log4OM: ' + e.message);
+            }
+        }
+
+        async function updateLog4omStatus() {
+            try {
+                const response = await fetch('/api/log4om/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('[Log4OM Status Poll]', data); // Debug log
+                    const btn = document.getElementById('log4omBtn');
+
+                    btn.classList.remove('btn-secondary', 'btn-success', 'btn-warning', 'btn-danger');
+                    if (data.running) {
+                        btn.classList.add('btn-success');
+                        btn.title = 'Log4OM is running';
+                    } else {
+                        btn.classList.add('btn-danger');
+                        btn.title = 'Log4OM is not running';
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        updateLog4omStatus();
+        setInterval(updateLog4omStatus, 5000);
+
+        // GridTracker launch and status functions
+        async function launchGridtracker() {
+            try {
+                const response = await fetch('/api/gridtracker/launch', { method: 'POST' });
+                const btn = document.getElementById('gridtrackerBtn');
+                if (response.ok) {
+                    const data = await response.json();
+                    btn.classList.remove('btn-secondary');
+                    btn.classList.add('btn-success');
+                    btn.title = 'GridTracker is running';
+                    if (data.alreadyRunning) {
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = 'GridTracker Already Running';
+                        setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+                    }
+                } else {
+                    const data = await response.json();
+                    alert(data.error || 'Failed to launch GridTracker');
+                }
+            } catch (e) {
+                alert('Error launching GridTracker: ' + e.message);
+            }
+        }
+
+        async function updateGridtrackerStatus() {
+            try {
+                const response = await fetch('/api/gridtracker/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    const btn = document.getElementById('gridtrackerBtn');
+                    if (!btn) return;
+                    btn.classList.remove('btn-secondary', 'btn-success', 'btn-warning', 'btn-danger');
+                    if (data.running) {
+                        btn.classList.add('btn-success');
+                        btn.title = 'GridTracker is running';
+                    } else {
+                        btn.classList.add('btn-danger');
+                        btn.title = 'GridTracker is not running';
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        updateGridtrackerStatus();
+        setInterval(updateGridtrackerStatus, 5000);
+
+        // Fldigi launch and status functions
+        async function launchFldigi() {
+            try {
+                const response = await fetch('/api/fldigi/launch', { method: 'POST' });
+                const btn = document.getElementById('fldigiBtn');
+                if (response.ok) {
+                    const data = await response.json();
+                    btn.classList.remove('btn-secondary');
+                    btn.classList.add('btn-success');
+                    btn.title = 'Fldigi is running';
+                    if (data.alreadyRunning) {
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = 'Fldigi Already Running';
+                        setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+                    }
+                } else {
+                    const data = await response.json();
+                    alert(data.error || 'Failed to launch Fldigi');
+                }
+            } catch (e) {
+                alert('Error launching Fldigi: ' + e.message);
+            }
+        }
+
+        async function updateFldigiStatus() {
+            try {
+                const response = await fetch('/api/fldigi/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    const btn = document.getElementById('fldigiBtn');
+                    if (!btn) return;
+                    btn.classList.remove('btn-secondary', 'btn-success', 'btn-warning', 'btn-danger');
+                    if (data.running) {
+                        btn.classList.add('btn-success');
+                        btn.title = 'Fldigi is running';
+                    } else {
+                        btn.classList.add('btn-danger');
+                        btn.title = 'Fldigi is not running';
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        updateFldigiStatus();
+        setInterval(updateFldigiStatus, 5000);
+
+        // JS8Call launch and status functions
+        async function launchJs8call() {
+            try {
+                const response = await fetch('/api/js8call/launch', { method: 'POST' });
+                const btn = document.getElementById('js8callBtn');
+                if (response.ok) {
+                    const data = await response.json();
+                    btn.classList.remove('btn-secondary');
+                    btn.classList.add('btn-success');
+                    btn.title = 'JS8Call is running';
+                    if (data.alreadyRunning) {
+                        const originalText = btn.innerHTML;
+                        btn.innerHTML = 'JS8Call Already Running';
+                        setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+                    }
+                } else {
+                    const data = await response.json();
+                    alert(data.error || 'Failed to launch JS8Call');
+                }
+            } catch (e) {
+                alert('Error launching JS8Call: ' + e.message);
+            }
+        }
+
+        async function updateJs8callStatus() {
+            try {
+                const response = await fetch('/api/js8call/status');
+                if (response.ok) {
+                    const data = await response.json();
+                    const btn = document.getElementById('js8callBtn');
+                    if (!btn) return;
+                    btn.classList.remove('btn-secondary', 'btn-success', 'btn-warning', 'btn-danger');
+                    if (data.running) {
+                        btn.classList.add('btn-success');
+                        btn.title = 'JS8Call is running';
+                    } else {
+                        btn.classList.add('btn-danger');
+                        btn.title = 'JS8Call is not running';
+                    }
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        updateJs8callStatus();
+        setInterval(updateJs8callStatus, 5000);
+
+        async function setMicGain(value) {
+            console.log('[setMicGain] Called with value:', value);
+            try {
+                const response = await fetch('/api/cat/micgain', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ value: parseInt(value) })
+                });
+                console.log('[setMicGain] API response status:', response.status);
+                if (!response.ok) {
+                    const data = await response.json();
+                    console.error('Failed to set MIC Gain:', data.error);
+                } else {
+                    console.log('[setMicGain] Successfully set MIC Gain to', value);
+                }
+            } catch (e) {
+                console.error('Error setting MIC Gain:', e.message);
+            }
+        }
+
+        async function toggleProc() {
+            const btn = document.getElementById('procBtn');
+            const enabled = btn.classList.contains('btn-success');
+            try {
+                const response = await fetch('/api/cat/proc', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: !enabled })
+                });
+                if (response.ok) {
+                    updateProcButton(!enabled);
+                }
+            } catch (e) {
+                console.error('Error toggling PROC:', e.message);
+            }
+        }
+
+        async function setProcLevel(value) {
+            try {
+                await fetch('/api/cat/proclevel', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ value: parseInt(value) })
+                });
+            } catch (e) {
+                console.error('Error setting PROC level:', e.message);
+            }
+        }
+
+        function updateProcButton(enabled) {
+            const btn = document.getElementById('procBtn');
+            if (!btn) return;
+            btn.classList.toggle('btn-success', enabled);
+            btn.classList.toggle('btn-outline-secondary', !enabled);
+            btn.textContent = enabled ? 'Proc On' : 'Proc Off';
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+        });
+
+        // --- ATU ---
+        // Two buttons, and #atuBtn also carries the radio's own short/long
+        // gesture because that is what the IC-7300's front-panel TUNER key
+        // does:
+        //   #atuBtn      short tap  -> tuner in line / bypassed (CI-V 1C 01 01/00)
+        //   #atuBtn      long press -> start an auto-tune cycle (1C 01 02)
+        //   #atuTuneBtn  click      -> the same auto-tune cycle, visibly
+        // The separate Tune button is the one that matters for accessibility:
+        // a long press can't be announced by a screen reader and can't be
+        // performed by voice, and it was only ever advertised in a tooltip.
+        // Sending 1C 01 01 during a cycle stops it, so both routes toggle:
+        // start when idle, stop when a cycle is running.
+        const ATU_LONG_PRESS_MS = 500;
+        let atuPressTimer = null;
+        let atuLongFired = false;
+
+        async function toggleAtu() {
+            const btn = document.getElementById('atuBtn');
+            const enabled = btn.classList.contains('btn-success');
+            try {
+                await fetch('/api/cat/atu', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: !enabled })
+                });
+                updateAtuButton(!enabled);
+            } catch (e) { console.error('toggleAtu error:', e); }
+        }
+        // CI-V does report a cycle in progress (1C 01 status 02), and the poll
+        // loop broadcasts it as AtuTuning — but we don't wait for the next poll
+        // to show it: the button goes to "Tuning…" as soon as the request is
+        // away, and an auto-clear timer covers the case where the finished
+        // cycle is missed (typical cycles are 2-7 s; 8 s is a fair margin).
+        // The timer fires GET /api/cat/atu to pick up the settled on/off state.
+        const ATU_TUNE_AUTOCLEAR_MS = 8000;
+        let atuAutoclearTimer = null;
+
+        // Shared end-of-tune cleanup: query the radio for the settled ATU
+        // state and use the response body directly to update the button.
+        // We deliberately don't rely on btn.dataset.atuEnabled here because
+        // it's only updated when SignalR delivers an AtuEnabled change —
+        // and there's an inherent race between the SignalR push and this
+        // function reading the dataset. Using the GET response body removes
+        // the race entirely.
+        async function refreshAtuAfterTune() {
+            let finalEnabled = null;
+            try {
+                const r = await fetch('/api/cat/atu');
+                if (r.ok) {
+                    const data = await r.json();
+                    finalEnabled = (data.atuEnabled === true);
+                }
+            } catch (e) { console.error('refreshAtuAfterTune fetch error:', e); }
+            const btn = document.getElementById('atuBtn');
+            if (btn && finalEnabled !== null) {
+                btn.dataset.atuEnabled = finalEnabled ? 'true' : 'false';
+            }
+            updateAtuTuningState(false);
+        }
+
+        async function startAtuTune() {
+            try {
+                const res = await fetch('/api/cat/atu/tune', { method: 'POST' });
+                if (!res.ok) { window.showTxRefused?.(res); return; }
+                updateAtuTuningState(true);
+                clearTimeout(atuAutoclearTimer);
+                atuAutoclearTimer = setTimeout(refreshAtuAfterTune, ATU_TUNE_AUTOCLEAR_MS);
+            } catch (e) { console.error('startAtuTune error:', e); }
+        }
+
+        // User asked to stop a tune cycle that was already running. POST the
+        // same endpoint again — it toggles, so this sends 1C 01 01 and the
+        // radio drops out of the cycle. Cancel the auto-clear timer, then
+        // refresh + clear the UI after a brief settle period. We don't await
+        // fetch() — fire-and-forget so the UI clears quickly regardless of
+        // HTTP latency.
+        async function stopAtuTune() {
+            try { fetch('/api/cat/atu/tune', { method: 'POST' }); } catch (e) {}
+            clearTimeout(atuAutoclearTimer);
+            atuAutoclearTimer = null;
+            setTimeout(refreshAtuAfterTune, 500);
+        }
+
+        // The single entry point both the Tune button and the long press use:
+        // start a cycle when idle, stop the one that is running otherwise.
+        function toggleAtuTune() {
+            const btn = document.getElementById('atuBtn');
+            if (btn && btn.dataset.tuning === 'true') stopAtuTune();
+            else startAtuTune();
+        }
+        function updateAtuButton(enabled) {
+            const btn = document.getElementById('atuBtn');
+            if (!btn) return;
+            // Only restyle the on/off appearance if we're not mid-tune; the
+            // tuning state owns the button look while it's running.
+            if (btn.dataset.tuning === 'true') return;
+            btn.classList.toggle('btn-success', enabled);
+            btn.classList.toggle('btn-outline-secondary', !enabled);
+            btn.textContent = enabled ? 'ATU On' : 'ATU Off';
+        }
+        // Drives the "Tuning..." visual when a cycle is running — either
+        // because we just started one, or because the radio reported status
+        // 02 and site.js routed the AtuTuning update here. Both ATU buttons
+        // change: #atuBtn shows the state, #atuTuneBtn offers the way out of
+        // it, and its aria-label changes with it so a screen reader announces
+        // "stop" rather than a button whose meaning silently flipped.
+        function updateAtuTuningState(tuning) {
+            const btn = document.getElementById('atuBtn');
+            const tuneBtn = document.getElementById('atuTuneBtn');
+            if (tuneBtn) {
+                tuneBtn.classList.toggle('btn-danger', tuning);
+                tuneBtn.classList.toggle('btn-outline-secondary', !tuning);
+                tuneBtn.textContent = tuning ? 'Stop' : 'Tune';
+                tuneBtn.setAttribute('aria-label', tuning
+                    ? 'Stop the antenna tuner auto-tune cycle'
+                    : 'Start an antenna tuner auto-tune cycle');
+                tuneBtn.title = tuning
+                    ? 'Stop the running auto-tune cycle'
+                    : 'Start an auto-tune cycle; press again to stop it early';
+            }
+            if (!btn) return;
+            if (tuning) {
+                btn.dataset.tuning = 'true';
+                btn.classList.remove('btn-success', 'btn-outline-secondary');
+                btn.classList.add('btn-danger');   // red while tuning
+                btn.textContent = 'Tuning…';
+            } else {
+                btn.dataset.tuning = 'false';
+                btn.classList.remove('btn-danger');
+                // Restore on/off styling from current state.
+                const onNow = btn.dataset.atuEnabled === 'true';
+                updateAtuButton(onNow);
+            }
+        }
+        // Wire short-tap vs long-press behaviour. Using pointer events
+        // covers mouse, touch, and pen with one code path.
+        document.addEventListener('DOMContentLoaded', function() {
+            const atuBtn = document.getElementById('atuBtn');
+            if (!atuBtn) return;
+            atuBtn.addEventListener('pointerdown', function(e) {
+                atuLongFired = false;
+                clearTimeout(atuPressTimer);
+                atuPressTimer = setTimeout(() => {
+                    atuLongFired = true;
+                    // toggleAtuTune, not startAtuTune: a long press during a
+                    // running cycle would otherwise send the stop toggle to
+                    // the radio while leaving the UI claiming "Tuning…".
+                    toggleAtuTune();
+                }, ATU_LONG_PRESS_MS);
+            });
+            const cancelPress = function() {
+                clearTimeout(atuPressTimer);
+                atuPressTimer = null;
+            };
+            atuBtn.addEventListener('pointerup', function(e) {
+                clearTimeout(atuPressTimer);
+                atuPressTimer = null;
+                if (!atuLongFired) {
+                    // Short tap — toggle on/off if idle, or stop the
+                    // running tune cycle if one is in progress.
+                    if (atuBtn.dataset.tuning === 'true') {
+                        stopAtuTune();
+                    } else {
+                        toggleAtu();
+                    }
+                }
+            });
+            atuBtn.addEventListener('pointerleave', cancelPress);
+            atuBtn.addEventListener('pointercancel', cancelPress);
+        });
+
+        // --- MONITOR ON/OFF + LEVEL ---
+        let _monitorOn = @(Model.MonitorOn ? "true" : "false");
+        function _updateMonitorBtn(on) {
+            // Keep the toggle's idea of the state in step with the radio too.
+            _monitorOn = on;
+            const btn = document.getElementById('monitorOnBtn');
+            if (!btn) return;
+            btn.classList.toggle('btn-warning', on);
+            btn.classList.toggle('btn-outline-secondary', !on);
+            btn.setAttribute('aria-label', `TX monitor — currently ${on ? 'on' : 'off'}`);
+        }
+        async function toggleMonitor() {
+            const newOn = !_monitorOn;
+            _monitorOn = newOn;
+            _updateMonitorBtn(newOn);
+            try {
+                await fetch('/api/cat/monitoron', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ on: newOn })
+                });
+            } catch (e) { console.error('toggleMonitor error:', e); }
+        }
+        async function setMonitorLevel(value) {
+            try {
+                await fetch('/api/cat/monitorlevel/a', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ level: parseInt(value) })
+                });
+            } catch (e) { console.error('setMonitorLevel error:', e); }
+        }
+
+        // --- DSP SEGMENTED BUTTON GROUPS ---
+        // Highlights the button whose data-val matches `value` within the group,
+        // clearing the others. Used both by the inline onclick handlers (instant
+        // feedback) and by the SignalR state handlers in site.js (radio -> app).
+        window.dspSetActive = function (groupId, value) {
+            const group = document.getElementById(groupId);
+            if (!group) return;
+            const want = String(value);
+            group.querySelectorAll('.dsp-seg').forEach(function (btn) {
+                const on = btn.getAttribute('data-val') === want;
+                btn.classList.toggle('active', on);
+                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        };
+
+        // --- NOTCH (single OFF / AN / MN control, mirrors the radio's NOTCH button) ---
+        // The IC-7300 exposes auto-notch (16 41) and manual-notch (16 48) as two
+        // mutually-exclusive functions; the front-panel NOTCH button cycles
+        // OFF -> AN -> MN. We present that as one 3-way group and translate a
+        // click into the two underlying set commands (disable the other first so
+        // the radio never sees both on at once).
+        window.setNotchMode = async function (vfo, mode) {
+            window.dspSetActive('notchGroup' + vfo, mode);           // instant feedback
+            const group = document.getElementById('notchGroup' + vfo);
+            if (group) { group.dataset.auto = mode === 'an' ? '1' : '0'; group.dataset.manual = mode === 'mn' ? '1' : '0'; }
+            if (mode === 'mn') {
+                await window.radioControl.setAutoNotch(vfo, '0');
+                await window.radioControl.setManualNotch(vfo, '1');
+            } else if (mode === 'an') {
+                await window.radioControl.setManualNotch(vfo, '0');
+                await window.radioControl.setAutoNotch(vfo, '1');
+            } else {
+                await window.radioControl.setAutoNotch(vfo, '0');
+                await window.radioControl.setManualNotch(vfo, '0');
+            }
+        };
+
+        // Fold a radio-side auto/manual notch state update (SignalR) into the
+        // single 3-way group. Manual wins the display if both somehow report on.
+        window.applyNotchState = function (vfo, which, on) {
+            const group = document.getElementById('notchGroup' + vfo);
+            if (!group) return;
+            if (which === 'auto')   group.dataset.auto   = on ? '1' : '0';
+            if (which === 'manual') group.dataset.manual = on ? '1' : '0';
+            const mode = group.dataset.manual === '1' ? 'mn'
+                       : group.dataset.auto   === '1' ? 'an' : 'off';
+            window.dspSetActive('notchGroup' + vfo, mode);
+        };
+
+        // --- MANUAL NOTCH WIDTH (WIDE / MID / NAR, CI-V 16 57) ---
+        window.setManualNotchWidth = async function (vfo, code) {
+            window.dspSetActive('mnWidthGroup' + vfo, code);         // instant feedback
+            try {
+                await fetch(`/api/cat/manualnotchwidth/${vfo.toLowerCase()}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: code })
+                });
+            } catch (e) { console.error('setManualNotchWidth error:', e); }
+        };
+
+        // --- IF FILTER SHAPE (SHARP / SOFT, CI-V 16 56) ---
+        window.setIfShape = async function (vfo, code) {
+            window.dspSetActive('ifShapeGroup' + vfo, code);         // instant feedback
+            try {
+                await fetch(`/api/cat/ifshape/${vfo.toLowerCase()}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: code })
+                });
+            } catch (e) { console.error('setIfShape error:', e); }
+        };
+
+        // --- NB LEVEL ---
+        // The IC-7300 shows NB level as 0–100%; CI-V (14 12) carries 0–255. The
+        // slider is 0–100 to match the radio; scale by 2.55 (255/100) on the way out.
+        async function setNbLevel(receiver, level) {
+            try {
+                const civ = Math.round(parseInt(level) * 2.55);
+                await fetch(`/api/cat/nblevel/${receiver.toLowerCase()}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ level: Math.min(255, civ) })
+                });
+            } catch (e) { console.error('setNbLevel error:', e); }
+        }
+
+        // --- NR LEVEL ---
+        // The IC-7300 shows NR level as 0–15; CI-V (14 06) carries 0–255. The
+        // slider is 0–15 to match the radio; scale up by 17 (255/15) on the way out.
+        async function setNrLevel(receiver, level) {
+            try {
+                const civ = Math.round(parseInt(level) * 17);
+                await fetch(`/api/cat/nrlevel/${receiver.toLowerCase()}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ level: Math.min(255, civ) })
+                });
+            } catch (e) { console.error('setNrLevel error:', e); }
+        }
+
+        // --- RF GAIN ---
+        async function setRfGain(receiver, value) {
+            try {
+                await fetch(`/api/cat/rfgain/${receiver.toLowerCase()}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ value: parseInt(value) })
+                });
+            } catch (e) { console.error('setRfGain error:', e); }
+        }
+
+        // --- SQUELCH ---
+        async function setSquelch(receiver, value) {
+            try {
+                await fetch(`/api/cat/squelch/${receiver.toLowerCase()}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ value: parseInt(value) })
+                });
+            } catch (e) { console.error('setSquelch error:', e); }
+        }
+
+        // --- CONNECT / DISCONNECT ---
+        let _catConnected = false;
+
+        function _applyConnectBtnState(connected) {
+            const btn = document.getElementById('connectBtn');
+            if (!btn) return;
+            btn.classList.remove('btn-success', 'btn-danger', 'btn-secondary');
+            if (connected) {
+                btn.classList.add('btn-success');
+                btn.innerHTML = '<i class="bi bi-plug-fill" aria-hidden="true"></i> Connected';
+                btn.setAttribute('aria-label', 'CAT serial connection — currently connected');
+            } else {
+                btn.classList.add('btn-danger');
+                btn.innerHTML = '<i class="bi bi-plug" aria-hidden="true"></i> Disconnected';
+                btn.setAttribute('aria-label', 'CAT serial connection — currently disconnected');
+            }
+            _catConnected = connected;
+            // The spectrum card hangs off the connection, not off the arrival of a
+            // sweep — see __spectrumSetConnected in the spectrum block. Guarded
+            // because that block is skipped when no scope source is configured.
+            if (window.__spectrumSetConnected) window.__spectrumSetConnected(connected);
+        }
+        window._applyConnectBtnState = _applyConnectBtnState;
+
+        async function toggleCatConnection() {
+            const btn = document.getElementById('connectBtn');
+            try {
+                if (_catConnected) {
+                    const r = await fetch('/api/cat/disconnect', { method: 'POST' });
+                    if ((await r.json()).success) _applyConnectBtnState(false);
+                } else {
+                    btn.classList.remove('btn-danger');
+                    btn.classList.add('btn-secondary');
+                    btn.innerHTML = '<i class="bi bi-plug" aria-hidden="true"></i> Connecting…';
+                    const r = await fetch('/api/cat/connect', { method: 'POST' });
+                    _applyConnectBtnState((await r.json()).success);
+                }
+            } catch (e) {
+                console.error('toggleCatConnection error:', e);
+                _applyConnectBtnState(false);
+            }
+        }
+
+        // Set initial button state from server
+        fetch('/api/cat/status').then(r => r.json()).then(d => _applyConnectBtnState(d.isConnected === true)).catch(() => {});
+
+        // --- DRAGGABLE PANELS ---
+        function _saveDlgPos(dialog) {
+            try { localStorage.setItem('dlgPos_' + dialog.id, JSON.stringify({ left: dialog.style.left, top: dialog.style.top })); } catch {}
+        }
+
+        // Keep a position:fixed dialog's header on screen: the whole header
+        // bar below the sticky navbar (a show() dialog is not in the top
+        // layer, so the navbar paints over it) and above the viewport
+        // bottom, with a margin to spare, and at least a hand's width of it
+        // inside left and right. Dialogs positioned absolute are left alone
+        // - their left/top are page coordinates and the viewport is the
+        // wrong yardstick once the page has scrolled.
+        function _clampDlg(dialog, left, top) {
+            if (getComputedStyle(dialog).position !== 'fixed') return { left, top };
+            const w = dialog.offsetWidth || 200, grip = 120, margin = 12;
+            const head = (dialog.querySelector('div') || {}).offsetHeight || 44;
+            const nav = document.querySelector('header.sticky-top, header.fixed-top');
+            const topMin = (nav ? Math.max(0, nav.getBoundingClientRect().bottom) : 0) + margin;
+            return {
+                left: Math.min(Math.max(left, grip - w), window.innerWidth - grip),
+                top:  Math.min(Math.max(top, topMin), Math.max(topMin, window.innerHeight - head - margin)),
+            };
+        }
+
+        function makeDraggable(dialog, handle) {
+            handle.style.cursor = 'grab';
+            handle.addEventListener('mousedown', e => {
+                if (e.button !== 0 || e.target.closest('button')) return;
+                const r = dialog.getBoundingClientRect();
+                let startX = e.clientX, startY = e.clientY;
+                let origLeft = r.left, origTop = r.top;
+                dialog.style.transform = 'none';
+                // A framed page would swallow the mouse if it ran on to it.
+                const frame = dialog.querySelector('iframe');
+                if (frame) frame.style.pointerEvents = 'none';
+                function onMove(e) {
+                    const p = _clampDlg(dialog, origLeft + e.clientX - startX, origTop + e.clientY - startY);
+                    dialog.style.left = p.left + 'px';
+                    dialog.style.top  = p.top + 'px';
+                }
+                function onUp() {
+                    document.removeEventListener('mousemove', onMove);
+                    document.removeEventListener('mouseup', onUp);
+                    if (frame) frame.style.pointerEvents = '';
+                    handle.style.cursor = 'grab';
+                    _saveDlgPos(dialog);
+                }
+                document.addEventListener('mousemove', onMove);
+                document.addEventListener('mouseup', onUp);
+                handle.style.cursor = 'grabbing';
+                e.preventDefault();
+            });
+            handle.addEventListener('touchstart', e => {
+                if (e.target.closest('button') || e.touches.length !== 1) return;
+                const r = dialog.getBoundingClientRect();
+                let startX = e.touches[0].clientX, startY = e.touches[0].clientY;
+                let origLeft = r.left, origTop = r.top;
+                dialog.style.transform = 'none';
+                function onMove(e) {
+                    const p = _clampDlg(dialog, origLeft + e.touches[0].clientX - startX, origTop + e.touches[0].clientY - startY);
+                    dialog.style.left = p.left + 'px';
+                    dialog.style.top  = p.top + 'px';
+                    e.preventDefault();
+                }
+                function onEnd() {
+                    document.removeEventListener('touchmove', onMove);
+                    document.removeEventListener('touchend', onEnd);
+                    _saveDlgPos(dialog);
+                }
+                document.addEventListener('touchmove', onMove, { passive: false });
+                document.addEventListener('touchend', onEnd);
+            }, { passive: true });
+        }
+
+        // Dialogs whose CSS says resize:both. The browser writes the dragged
+        // size as inline width/height; that is what is saved and put back,
+        // and its presence flips the dialog into user-sized layout, where
+        // the text area fills the height instead of capping at its own max.
+        function makeResizable(dialog) {
+            const key = 'dlgSize_' + dialog.id;
+            const apply = () => dialog.classList.toggle('user-sized', !!(dialog.style.width || dialog.style.height));
+            try {
+                const saved = JSON.parse(localStorage.getItem(key) || 'null');
+                if (saved && saved.width) { dialog.style.width = saved.width; dialog.style.height = saved.height || ''; }
+            } catch { /* ignore */ }
+            apply();
+            let timer = null;
+            new ResizeObserver(() => {
+                if (!dialog.open) return;
+                apply();
+                if (!dialog.style.width && !dialog.style.height) return;
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    try { localStorage.setItem(key, JSON.stringify({ width: dialog.style.width, height: dialog.style.height })); } catch { /* ignore */ }
+                }, 250);
+            }).observe(dialog);
+        }
+        ['cwSendDialog', 'cwReaderDialog', 'rttyTunerDialog', 'remoteAudioDialog'].forEach(id => {
+            const dlg = document.getElementById(id);
+            if (dlg) makeResizable(dlg);
+        });
+
+        // cwReaderDialog is not here: the shared reader panel (core/js/cw)
+        // has its own drag and position memory, and a second handler on the
+        // same header fights it.
+        ['voxDialog', 'cwDialog', 'cwSendDialog', 'fmDialog', 'dxWatchDialog', 'voiceDialog', 'voiceHelpDialog', 'audioFilterDialogA', 'audioFilterDialogB', 'rxFilterDialogA', 'rxFilterDialogB', 'utcClockInfoDialog', 'rttyTunerDialog', 'remoteAudioDialog'].forEach(id => {
+            const dlg = document.getElementById(id);
+            if (!dlg) return;
+            makeDraggable(dlg, dlg.querySelector('div'));
+            try {
+                const saved = JSON.parse(localStorage.getItem('dlgPos_' + id) || 'null');
+                if (saved && saved.left && saved.top) {
+                    // A position saved on a bigger window, or with the
+                    // header dragged off the top, comes back on screen.
+                    const p = _clampDlg(dlg, parseFloat(saved.left) || 0, parseFloat(saved.top) || 0);
+                    dlg.style.left = p.left + 'px';
+                    dlg.style.top  = p.top + 'px';
+                    dlg.style.transform = 'none';
+                }
+            } catch {}
+            // _clampDlg above only runs at load, and only when there is a
+            // saved position. This re-checks on every open, which is what
+            // catches a window that has since been made smaller or a
+            // browser zoom that has changed. The floating panels also open
+            // across the top the first time rather than wherever their
+            // markup happens to sit down the page.
+            watchInView(dlg, { placeFirst: ['cwSendDialog', 'rttyTunerDialog', 'remoteAudioDialog'].includes(id) });
+        });
+        // The CW reader keeps its own place (cw-reader-panel.js), so it is
+        // not in the list above, but it can be left off the window the same
+        // way.
+        watchInView(document.getElementById('cwReaderDialog'), { placeFirst: true });
+
+        // --- DX Watch (watched-callsign alerts) ---
+        // Backed by ApplicationSettings.DxClusterWatchedCallsigns. The
+        // popup edits the persisted list via GET/PUT on /api/dxcluster/watched.
+        // When a watched spot arrives, DxClusterService fires a DxAlert
+        // SignalR event which we handle in site.js (toast + beep + spectrum
+        // highlight).
+        let _dxWatched = [];
+
+        async function dxWatchLoad() {
+            try {
+                const resp = await fetch('/api/dxcluster/watched');
+                if (!resp.ok) return;
+                const data = await resp.json();
+                _dxWatched = Array.isArray(data.patterns) ? data.patterns : [];
+                dxWatchRender();
+            } catch { /* ignore */ }
+        }
+
+        async function dxWatchSave() {
+            try {
+                const resp = await fetch('/api/dxcluster/watched', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ patterns: _dxWatched })
+                });
+                if (!resp.ok) return;
+                const data = await resp.json();
+                _dxWatched = Array.isArray(data.patterns) ? data.patterns : [];
+                dxWatchRender();
+            } catch { /* ignore */ }
+        }
+
+        function dxWatchRender() {
+            const list = document.getElementById('dxWatchList');
+            const empty = document.getElementById('dxWatchEmpty');
+            if (!list) return;
+            list.innerHTML = '';
+            if (_dxWatched.length === 0) {
+                if (empty) empty.style.display = '';
+                return;
+            }
+            if (empty) empty.style.display = 'none';
+            for (const pat of _dxWatched) {
+                const li = document.createElement('li');
+                li.className = 'd-flex align-items-center justify-content-between py-1';
+                li.style.borderBottom = '1px solid #333';
+                const span = document.createElement('span');
+                span.className = 'font-monospace';
+                span.textContent = pat;
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-sm btn-outline-danger';
+                btn.style.padding = '0 8px';
+                btn.setAttribute('aria-label', `Remove ${pat}`);
+                btn.title = `Remove ${pat}`;
+                btn.textContent = '✕';
+                btn.onclick = () => {
+                    _dxWatched = _dxWatched.filter(p => p !== pat);
+                    dxWatchSave();
+                };
+                li.appendChild(span);
+                li.appendChild(btn);
+                list.appendChild(li);
+            }
+        }
+
+        window.dxWatchAdd = function () {
+            const input = document.getElementById('dxWatchNewInput');
+            if (!input) return;
+            const val = (input.value || '').trim().toUpperCase();
+            if (!val) return;
+            if (_dxWatched.includes(val)) { input.value = ''; return; }
+            _dxWatched = [..._dxWatched, val];
+            input.value = '';
+            dxWatchSave();
+        };
+        window.refreshDxWatchList = dxWatchLoad;
+
+        // Enter key in the input adds the entry
+        document.getElementById('dxWatchNewInput')?.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); window.dxWatchAdd(); }
+        });
+
+        // Initial load on page open so the alert system has the list ready
+        // even if the user never opens the popup.
+        dxWatchLoad();
+
+        // --- "Show only watched callsigns" filter ---
+        // A simple per-browser preference (no backend round-trip needed).
+        // When ticked, both the spectrum overlay and the DX Spots list panel
+        // hide spots whose callsign doesn't match the watch list. The two
+        // panels listen on the dxWatchFilterChanged custom event so a toggle
+        // takes effect immediately, without needing the next spot to arrive.
+        window.dxOnlyWatched = false;
+        try { window.dxOnlyWatched = localStorage.getItem('dxOnlyWatched') === '1'; } catch {}
+
+        const _dxWatchFilterChk = document.getElementById('dxWatchFilterChk');
+        if (_dxWatchFilterChk) {
+            _dxWatchFilterChk.checked = window.dxOnlyWatched;
+            _dxWatchFilterChk.addEventListener('change', () => {
+                window.dxOnlyWatched = _dxWatchFilterChk.checked;
+                try { localStorage.setItem('dxOnlyWatched', window.dxOnlyWatched ? '1' : '0'); } catch {}
+                window.dispatchEvent(new CustomEvent('dxWatchFilterChanged', { detail: { onlyWatched: window.dxOnlyWatched } }));
+            });
+        }
+
+        // --- DX Watch alert handler ---
+        // Fired by SignalR when DxClusterService detects a spot that matches
+        // the watched list. Plays a short beep, shows a toast that auto-fades,
+        // and the spectrum overlay already highlights the spot via spot.isWatched.
+        function _dxAlertBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const o = ctx.createOscillator();
+                const g = ctx.createGain();
+                o.type = 'sine';
+                o.frequency.setValueAtTime(880, ctx.currentTime);
+                o.frequency.setValueAtTime(1320, ctx.currentTime + 0.15);
+                g.gain.setValueAtTime(0.0001, ctx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+                o.connect(g).connect(ctx.destination);
+                o.start();
+                o.stop(ctx.currentTime + 0.45);
+            } catch { /* ignore — audio not allowed before user interaction */ }
+        }
+
+        // ─ Drag-to-position behaviour for the alert toast container ─
+        // The host has no visible chrome of its own, so each toast itself is
+        // the drag handle. Mouse-down on a toast starts a drag; if the
+        // pointer moves further than DRAG_THRESHOLD px before release, we
+        // commit the new position and skip the click-to-QSY action.
+        const DX_ALERT_POS_KEY = 'dxAlertPos';
+        const DX_ALERT_DRAG_THRESHOLD = 5;
+
+        function _dxAlertApplySavedPos() {
+            const host = document.getElementById('dxAlertToastHost');
+            if (!host) return;
+            try {
+                const saved = JSON.parse(localStorage.getItem(DX_ALERT_POS_KEY) || 'null');
+                if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+                    host.style.left   = saved.left + 'px';
+                    host.style.top    = saved.top  + 'px';
+                    host.style.right  = 'auto';
+                    host.style.bottom = 'auto';
+                }
+            } catch { /* ignore — fall back to default bottom-right */ }
+        }
+        _dxAlertApplySavedPos();
+
+        function _dxAlertSavePos() {
+            const host = document.getElementById('dxAlertToastHost');
+            if (!host) return;
+            const rect = host.getBoundingClientRect();
+            try {
+                localStorage.setItem(DX_ALERT_POS_KEY,
+                    JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+            } catch {}
+        }
+
+        function _dxAlertAttachDrag(toastEl, spot) {
+            // Drag-vs-click discrimination on pointerdown/move/up. If the
+            // pointer moves more than DRAG_THRESHOLD px after pressing, the
+            // user is dragging — move the host and skip the QSY. Otherwise
+            // treat as a tap and QSY.
+            let startX = 0, startY = 0;
+            let hostStartLeft = 0, hostStartTop = 0;
+            let dragging = false;
+            let pointerMoved = false;
+
+            toastEl.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                toastEl.setPointerCapture(e.pointerId);
+                const host = document.getElementById('dxAlertToastHost');
+                const rect = host.getBoundingClientRect();
+                hostStartLeft = rect.left;
+                hostStartTop  = rect.top;
+                startX = e.clientX;
+                startY = e.clientY;
+                dragging = false;
+                pointerMoved = false;
+            });
+
+            toastEl.addEventListener('pointermove', (e) => {
+                if (!toastEl.hasPointerCapture(e.pointerId)) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                if (!dragging && Math.hypot(dx, dy) > DX_ALERT_DRAG_THRESHOLD) {
+                    dragging = true;
+                }
+                if (dragging) {
+                    pointerMoved = true;
+                    const host = document.getElementById('dxAlertToastHost');
+                    host.style.left   = (hostStartLeft + dx) + 'px';
+                    host.style.top    = (hostStartTop  + dy) + 'px';
+                    host.style.right  = 'auto';
+                    host.style.bottom = 'auto';
+                }
+            });
+
+            toastEl.addEventListener('pointerup', (e) => {
+                toastEl.releasePointerCapture(e.pointerId);
+                if (pointerMoved) {
+                    _dxAlertSavePos();
+                } else {
+                    // Treat as click — QSY to the spotted frequency
+                    fetch('/api/cat/frequency/a', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ frequencyHz: spot.frequencyHz })
+                    }).catch(() => {});
+                    toastEl.remove();
+                }
+            });
+        }
+
+        function _dxAlertToast(spot) {
+            const host = document.getElementById('dxAlertToastHost');
+            if (!host) return;
+            const div = document.createElement('div');
+            div.style.cssText = 'background:#a03030; color:#fff; padding:10px 14px; ' +
+                'border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,0.4); ' +
+                'min-width:260px; pointer-events:auto; cursor:move; user-select:none; ' +
+                'font-family:sans-serif; opacity:0; transition:opacity 200ms; ' +
+                'touch-action:none;';
+            div.setAttribute('role', 'alert');
+            div.title = 'Click to QSY VFO A. Drag to move the alert position (saved for next time).';
+            const freqMHz = (spot.frequencyHz / 1e6).toFixed(3);
+            div.innerHTML = `<div style="font-weight:bold;font-size:1.05em">DX ${spot.callsign}</div>` +
+                            `<div style="font-size:0.9em;margin-top:2px">${freqMHz} MHz — spotted by ${spot.spotter || '?'}</div>` +
+                            (spot.comment ? `<div style="font-size:0.85em;opacity:0.85;margin-top:2px">${spot.comment}</div>` : '');
+            _dxAlertAttachDrag(div, spot);
+            host.appendChild(div);
+            requestAnimationFrame(() => { div.style.opacity = '1'; });
+            setTimeout(() => {
+                div.style.opacity = '0';
+                setTimeout(() => div.remove(), 220);
+            }, 8000);
+        }
+
+        window.handleDxAlert = function (spot) {
+            if (!spot || !spot.callsign) return;
+            _dxAlertBeep();
+            _dxAlertToast(spot);
+            if (window.voiceAnnounce) window.voiceAnnounce.sayDxAlert(spot);
+        };
+
+        // ───────────────────────────────────────────────────────────────
+        // Voice announcements (Web Speech API)
+        //
+        // Spoken cues for partially sighted operators. Off by default; user
+        // turns on via the Voice popup. Settings (enable, voice name, rate,
+        // volume, category checkboxes) are persisted in localStorage.
+        //
+        // Initial-load suppression: we record the first value of each
+        // category and only start announcing on *subsequent* changes, so
+        // opening the page doesn't read out the whole current state.
+        // ───────────────────────────────────────────────────────────────
+        (function initVoice() {
+            const LS = 'voiceSettings';
+
+            // Defaults — all categories enabled so once the master switch
+            // goes on, the user immediately hears useful announcements.
+            const defaults = {
+                enabled: false,
+                voiceName: '',
+                rate: 1.0,
+                volume: 1.0,
+                band: true, mode: true, tx: true, freq: true, dxAlert: true, txTimeout: true,
+            };
+            let settings = { ...defaults };
+            try {
+                const saved = JSON.parse(localStorage.getItem(LS) || 'null');
+                if (saved) settings = { ...defaults, ...saved };
+            } catch {}
+
+            function persist() { try { localStorage.setItem(LS, JSON.stringify(settings)); } catch {} }
+
+            // Voice list populates asynchronously in some browsers.
+            let voices = [];
+            function loadVoices() {
+                voices = speechSynthesis.getVoices() || [];
+                rebuildVoicePicker();
+            }
+            if (typeof speechSynthesis !== 'undefined') {
+                loadVoices();
+                speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+            }
+
+            function rebuildVoicePicker() {
+                const sel = document.getElementById('voicePickerSelect');
+                if (!sel) return;
+                const prev = settings.voiceName;
+                sel.innerHTML = '';
+                if (voices.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.textContent = '(no voices available)';
+                    opt.value = '';
+                    sel.appendChild(opt);
+                    return;
+                }
+                for (const v of voices) {
+                    const opt = document.createElement('option');
+                    opt.value = v.name;
+                    opt.textContent = `${v.name}${v.lang ? ' — ' + v.lang : ''}${v.default ? ' (default)' : ''}`;
+                    sel.appendChild(opt);
+                }
+                if (prev && voices.some(v => v.name === prev)) sel.value = prev;
+            }
+
+            function pickVoice() {
+                if (!voices.length) return null;
+                if (settings.voiceName) {
+                    const v = voices.find(v => v.name === settings.voiceName);
+                    if (v) return v;
+                }
+                return voices.find(v => v.default) || voices[0];
+            }
+
+            // Local utterance queue. The Web Speech API's built-in queueing is
+            // unreliable: when two speak() calls land within a few ms (e.g. a
+            // band change that also restores the saved mode, which broadcasts
+            // BandA followed by ModeA), Chromium frequently drops the first
+            // utterance entirely. We chain manually via onend so every cue is
+            // guaranteed to play in order.
+            const _queue = [];
+            let _speaking = false;
+
+            function _flushQueue() {
+                if (_speaking) return;
+                if (_queue.length === 0) return;
+                const text = _queue.shift();
+                try {
+                    // Refresh the voice list — Chromium can update it after the
+                    // initial load and stale voice references silently fail.
+                    voices = speechSynthesis.getVoices() || voices;
+                    const u = new SpeechSynthesisUtterance(text);
+                    const v = pickVoice();
+                    if (v) u.voice = v;
+                    u.rate   = settings.rate;
+                    u.volume = settings.volume;
+                    _speaking = true;
+                    u.onend   = () => { _speaking = false; _flushQueue(); };
+                    u.onerror = () => { _speaking = false; _flushQueue(); };
+                    // Chromium pauses the synthesis engine after long idle and
+                    // future speak() calls become silent. resume() un-sticks it.
+                    if (speechSynthesis.paused) speechSynthesis.resume();
+                    speechSynthesis.speak(u);
+                } catch {
+                    _speaking = false;
+                }
+            }
+
+            // Keep the synthesis engine awake. Chromium has a long-standing
+            // bug where if no speech happens for ~15 s it silently pauses;
+            // calling resume() periodically prevents that.
+            if (typeof speechSynthesis !== 'undefined') {
+                setInterval(() => {
+                    if (speechSynthesis.paused && !speechSynthesis.speaking) {
+                        try { speechSynthesis.resume(); } catch {}
+                    }
+                }, 10000);
+            }
+
+            function speak(text) {
+                if (!settings.enabled || !text) return;
+                if (typeof speechSynthesis === 'undefined') return;
+                // Cap queue depth so a flood of events can't pile up minutes of audio
+                if (_queue.length >= 6) _queue.shift();
+                _queue.push(String(text));
+                _flushQueue();
+            }
+
+            // Hard-stop wipes the queue — used by the dialog's Stop button.
+            function hardStop() {
+                _queue.length = 0;
+                _speaking = false;
+                try { speechSynthesis.cancel(); } catch {}
+            }
+
+            // ─ Formatters ─
+            function fmtBand(b) {
+                if (!b) return '';
+                // The server reports "Unknown" for a frequency outside every
+                // allocation in the operator's own region. Since band names
+                // became region-resolved that is a normal thing to hear, and
+                // "out of band" says what has actually happened.
+                if (String(b).toLowerCase() === 'unknown') return 'out of band';
+                const m = String(b).match(/^(\d+)m$/i);
+                return m ? `${m[1]} metres` : String(b);
+            }
+            function fmtMode(m) {
+                if (!m) return '';
+                const map = {
+                    'LSB': 'lower sideband', 'USB': 'upper sideband',
+                    'CW-U': 'CW upper', 'CW-L': 'CW lower',
+                    'AM': 'A M', 'AM-N': 'A M narrow',
+                    'FM': 'F M', 'FM-N': 'F M narrow',
+                    'RTTY-L': 'RTTY lower', 'RTTY-U': 'RTTY upper',
+                    'DATA-L': 'data lower', 'DATA-U': 'data upper',
+                    'DATA-FM': 'data F M', 'DATA-FM-N': 'data F M narrow',
+                    'PSK': 'P S K',
+                };
+                return map[String(m).toUpperCase()] || String(m);
+            }
+            function fmtFreqMHz(hz) {
+                if (!hz || hz <= 0) return '';
+                return (hz / 1e6).toFixed(3) + ' megahertz';
+            }
+
+            // ─ Initial-load suppression ─
+            // First call for each category just records the value; we only
+            // speak on the SECOND and later changes. That way the page load
+            // doesn't read out every initial value.
+            const seen = {};
+            function announce(category, key, text) {
+                if (!settings.enabled) return;
+                if (!settings[category]) return;
+                if (!(key in seen)) { seen[key] = true; return; }
+                speak(text);
+            }
+
+            // ─ Public API for site.js to call ─
+            window.voiceAnnounce = {
+                sayBand(receiver, band) {
+                    // VFO B band changes only spoken if explicitly the active one;
+                    // for now only A is announced to avoid noise.
+                    if (receiver !== 'A') { seen[`band${receiver}`] = true; return; }
+                    announce('band', 'bandA', fmtBand(band));
+                },
+                sayMode(receiver, mode) {
+                    if (receiver !== 'A') { seen[`mode${receiver}`] = true; return; }
+                    announce('mode', 'modeA', fmtMode(mode));
+                },
+                sayTxState(isTx) {
+                    announce('tx', 'txState', isTx ? 'transmit' : 'receive');
+                },
+                sayFrequencyEntered(hz) {
+                    if (!settings.enabled || !settings.freq) return;
+                    speak(fmtFreqMHz(hz));
+                },
+                sayDxAlert(spot) {
+                    if (!settings.enabled || !settings.dxAlert) return;
+                    const callLetters = String(spot.callsign || '').split('').join(' ');
+                    speak(`D X alert. ${callLetters}. ${fmtFreqMHz(spot.frequencyHz)}`);
+                },
+                sayTxTimeout() {
+                    if (!settings.enabled || !settings.txTimeout) return;
+                    speak('Warning. Transmit timeout. Check microphone.');
+                },
+                test() {
+                    // Force a speak() even if announcements are disabled —
+                    // the test button needs to work to confirm voice setup.
+                    if (typeof speechSynthesis === 'undefined') {
+                        alert('Your browser does not support speech synthesis.');
+                        return;
+                    }
+                    hardStop(); // wipe any queued cues so the test wins immediately
+                    // Chromium quirk: calling cancel() then immediately speak()
+                    // in the same tick can leave the engine silently stuck.
+                    // A small setTimeout lets cancel() complete before we issue
+                    // the new utterance, which makes Test voice reliable.
+                    setTimeout(() => {
+                        // Refresh voices each time — list can change after
+                        // initial load and stale references silently fail.
+                        voices = speechSynthesis.getVoices() || voices;
+                        const u = new SpeechSynthesisUtterance('Voice announcements ready');
+                        const v = pickVoice();
+                        if (v) u.voice = v;
+                        u.rate   = settings.rate;
+                        u.volume = settings.volume;
+                        if (speechSynthesis.paused) speechSynthesis.resume();
+                        speechSynthesis.speak(u);
+                    }, 100);
+                },
+                stop() { hardStop(); },
+                _settings: settings, // exposed for the dialog
+            };
+
+            // ─ Bind dialog controls once the DOM is ready ─
+            document.addEventListener('DOMContentLoaded', () => {
+                const enabledChk    = document.getElementById('voiceEnabledChk');
+                const voicePicker   = document.getElementById('voicePickerSelect');
+                const rateSlider    = document.getElementById('voiceRateSlider');
+                const rateValue     = document.getElementById('voiceRateValue');
+                const volSlider     = document.getElementById('voiceVolumeSlider');
+                const volValue      = document.getElementById('voiceVolumeValue');
+                const bandChk       = document.getElementById('voiceBandChk');
+                const modeChk       = document.getElementById('voiceModeChk');
+                const txChk         = document.getElementById('voiceTxChk');
+                const freqChk       = document.getElementById('voiceFreqChk');
+                const dxAlertChk    = document.getElementById('voiceDxAlertChk');
+                const txTimeoutChk  = document.getElementById('voiceTxTimeoutChk');
+                const testBtn       = document.getElementById('voiceTestBtn');
+                const stopBtn       = document.getElementById('voiceStopBtn');
+
+                if (!enabledChk) return;
+
+                // Apply persisted settings to UI
+                enabledChk.checked   = settings.enabled;
+                bandChk.checked      = settings.band;
+                modeChk.checked      = settings.mode;
+                txChk.checked        = settings.tx;
+                freqChk.checked      = settings.freq;
+                dxAlertChk.checked   = settings.dxAlert;
+                txTimeoutChk.checked = settings.txTimeout;
+                rateSlider.value     = settings.rate;
+                rateValue.textContent = settings.rate.toFixed(1) + '×';
+                volSlider.value      = settings.volume;
+                volValue.textContent = Math.round(settings.volume * 100) + '%';
+                rebuildVoicePicker();
+
+                enabledChk.addEventListener('change', () => {
+                    settings.enabled = enabledChk.checked;
+                    persist();
+                    // Subtle visual indicator on the toolbar button
+                    const btn = document.getElementById('voiceBtn');
+                    if (btn) btn.classList.toggle('btn-warning', settings.enabled);
+                });
+                voicePicker.addEventListener('change', () => { settings.voiceName = voicePicker.value; persist(); });
+                rateSlider.addEventListener('input', () => {
+                    settings.rate = parseFloat(rateSlider.value);
+                    rateValue.textContent = settings.rate.toFixed(1) + '×';
+                    persist();
+                });
+                volSlider.addEventListener('input', () => {
+                    settings.volume = parseFloat(volSlider.value);
+                    volValue.textContent = Math.round(settings.volume * 100) + '%';
+                    persist();
+                });
+                bandChk.addEventListener('change',      () => { settings.band      = bandChk.checked;      persist(); });
+                modeChk.addEventListener('change',      () => { settings.mode      = modeChk.checked;      persist(); });
+                txChk.addEventListener('change',        () => { settings.tx        = txChk.checked;        persist(); });
+                freqChk.addEventListener('change',      () => { settings.freq      = freqChk.checked;      persist(); });
+                dxAlertChk.addEventListener('change',   () => { settings.dxAlert   = dxAlertChk.checked;   persist(); });
+                txTimeoutChk.addEventListener('change', () => { settings.txTimeout = txTimeoutChk.checked; persist(); });
+
+                testBtn.addEventListener('click', () => window.voiceAnnounce.test());
+                stopBtn.addEventListener('click', () => window.voiceAnnounce.stop());
+
+                // Apply toolbar button highlight on initial render
+                const btn = document.getElementById('voiceBtn');
+                if (btn && settings.enabled) btn.classList.add('btn-warning');
+            });
+        })();
+
+        // --- TX timeout warning ---
+        // Watches the SignalR-driven `isTransmitting` flag (via window.handleTxStateForTimeout
+        // which site.js calls every time IsTransmitting updates). After the configured
+        // threshold of continuous TX, shows the red banner across the top of the page
+        // and plays a repeating attention tone. Threshold is persisted to localStorage;
+        // default 120 s.
+        const TX_TIMEOUT_LS_KEY = 'tx_timeout_seconds';
+        const TX_TIMEOUT_DEFAULT = 120;
+        let _txTimeoutTimer = null;
+        let _txTimeoutBeepInterval = null;
+
+        function _getTxTimeoutSeconds() {
+            const v = parseInt(localStorage.getItem(TX_TIMEOUT_LS_KEY), 10);
+            return (isFinite(v) && v > 0) ? v : TX_TIMEOUT_DEFAULT;
+        }
+        function _setTxTimeoutSeconds(s) {
+            const v = Math.max(5, Math.min(3600, parseInt(s, 10) || TX_TIMEOUT_DEFAULT));
+            localStorage.setItem(TX_TIMEOUT_LS_KEY, String(v));
+            return v;
+        }
+
+        function _txTimeoutBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const o = ctx.createOscillator();
+                const g = ctx.createGain();
+                o.type = 'square';
+                o.frequency.setValueAtTime(440, ctx.currentTime);
+                g.gain.setValueAtTime(0.0001, ctx.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02);
+                g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+                o.connect(g).connect(ctx.destination);
+                o.start();
+                o.stop(ctx.currentTime + 0.3);
+            } catch { /* audio not allowed */ }
+        }
+
+        function _showTxTimeoutBanner() {
+            const banner = document.getElementById('txTimeoutBanner');
+            const text   = document.getElementById('txTimeoutBannerText');
+            if (!banner) return;
+            const secs = _getTxTimeoutSeconds();
+            if (text) text.textContent = `⚠ TX has been ON for more than ${secs} seconds — check your microphone, keyer or VOX!`;
+            banner.style.display = '';
+            _txTimeoutBeep();
+            // Repeat every 3 s until dismissed or TX stops
+            if (_txTimeoutBeepInterval) clearInterval(_txTimeoutBeepInterval);
+            _txTimeoutBeepInterval = setInterval(_txTimeoutBeep, 3000);
+            if (window.voiceAnnounce) window.voiceAnnounce.sayTxTimeout();
+        }
+
+        function _hideTxTimeoutBanner() {
+            const banner = document.getElementById('txTimeoutBanner');
+            if (banner) banner.style.display = 'none';
+            if (_txTimeoutBeepInterval) { clearInterval(_txTimeoutBeepInterval); _txTimeoutBeepInterval = null; }
+        }
+
+        // Called from site.js on every IsTransmitting SignalR update.
+        window.handleTxStateForTimeout = function (isTx) {
+            if (isTx) {
+                if (_txTimeoutTimer) clearTimeout(_txTimeoutTimer);
+                _txTimeoutTimer = setTimeout(_showTxTimeoutBanner, _getTxTimeoutSeconds() * 1000);
+            } else {
+                if (_txTimeoutTimer) { clearTimeout(_txTimeoutTimer); _txTimeoutTimer = null; }
+                _hideTxTimeoutBanner();
+            }
+        };
+
+        document.getElementById('txTimeoutDismissBtn')?.addEventListener('click', _hideTxTimeoutBanner);
+        document.getElementById('txTimeoutSetBtn')?.addEventListener('click', () => {
+            const current = _getTxTimeoutSeconds();
+            const input = prompt(
+                'TX timeout warning threshold (seconds).\n' +
+                'The banner appears after TX has been on for this long.\n' +
+                'Range: 5–3600 seconds. Default: 120.',
+                String(current));
+            if (input === null) return;
+            const newVal = _setTxTimeoutSeconds(input);
+            const banner = document.getElementById('txTimeoutBanner');
+            if (banner && banner.style.display !== 'none') {
+                const text = document.getElementById('txTimeoutBannerText');
+                if (text) text.textContent = `⚠ TX has been ON for more than ${newVal} seconds — check your microphone, keyer or VOX!`;
+            }
+        });
+
+        // --- Toolbar status line ---
+        // Compact single-line summary of band / mode / frequency / power for
+        // each VFO. Updated by site.js whenever the underlying values change
+        // via SignalR. Live state is held on _statusState to avoid having to
+        // pull it from many DOM elements.
+        const _statusState = {
+            bandA: '', modeA: '', freqHzA: 0,
+            bandB: '', modeB: '', freqHzB: 0,
+            power: 0, split: 0, txVfo: 0,
+        };
+
+        function _fmtFreq(hz) {
+            if (!hz || hz <= 0) return '—';
+            // Three groups of digits separated by dots, e.g. 14.150.000
+            const s = String(Math.round(hz)).padStart(9, '0');
+            return `${parseInt(s.slice(0,3),10)}.${s.slice(3,6)}.${s.slice(6,9)}`;
+        }
+
+        function _renderToolbarStatus() {
+            // Per-VFO status lines now live inside each VFO panel under the
+            // IF Width row, banner-coloured to match each receiver. Each line
+            // shows band / mode / frequency, with power and SPLIT/TX flags
+            // appended to whichever VFO is currently transmitting.
+            const a = document.getElementById('vfoAStatusLine');
+            const b = document.getElementById('vfoBStatusLine');
+            const txVfoIsB = _statusState.txVfo === 1;
+            const splitOn  = _statusState.split > 0;
+
+            if (a) {
+                let line = `${_statusState.bandA || '—'} / ${_statusState.modeA || '—'} / ${_fmtFreq(_statusState.freqHzA)}`;
+                if (_statusState.power > 0) line += ` / ${_statusState.power}W`;
+                if (splitOn) line += '   SPLIT';
+                if (splitOn || txVfoIsB === false) {
+                    // VFO A is the TX vfo (default, or split with A receive)
+                    if (splitOn) line += '   RX';
+                }
+                a.textContent = line;
+            }
+            if (b) {
+                let line = `${_statusState.bandB || '—'} / ${_statusState.modeB || '—'} / ${_fmtFreq(_statusState.freqHzB)}`;
+                if (splitOn) line += '   TX';
+                else if (txVfoIsB) line += '   TX';
+                b.textContent = line;
+            }
+        }
+
+        // Public setters that site.js calls from its SignalR handlers.
+        window.updateToolbarStatus = function (key, value) {
+            if (!(key in _statusState)) return;
+            _statusState[key] = value;
+            _renderToolbarStatus();
+        };
+
+        // Initial values from the server-rendered model so the line is
+        // populated before any SignalR updates arrive.
+        _statusState.freqHzA = @Model.State.vfoA.frequency;
+        _statusState.bandA   = '@(Model.State.vfoA.band ?? "")';
+        _statusState.modeA   = '@(Model.State.vfoA.mode ?? "")';
+        _statusState.freqHzB = @Model.State.vfoB.frequency;
+        _statusState.bandB   = '@(Model.State.vfoB.band ?? "")';
+        _statusState.modeB   = '@(Model.State.vfoB.mode ?? "")';
+        _statusState.power   = @Model.State.vfoA.power;
+        _renderToolbarStatus();
+
+        // --- VOX ---
+        async function toggleVox() {
+            const btn = document.getElementById('voxOnBtn');
+            const on = btn.classList.contains('btn-warning');
+            try {
+                const res = await fetch('/api/cat/vox', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ on: !on })
+                });
+                if (res.ok) updateVoxButton(!on);
+                else window.showTxRefused?.(res);
+            } catch (e) { console.error('toggleVox error:', e); }
+        }
+        function updateVoxButton(on) {
+            const btn = document.getElementById('voxOnBtn');
+            const mainBtn = document.getElementById('voxBtn');
+            if (btn) { btn.classList.toggle('btn-warning', on); btn.classList.toggle('btn-outline-light', !on); btn.textContent = on ? 'VOX On' : 'VOX Off'; }
+            if (mainBtn) { mainBtn.classList.toggle('btn-warning', on); mainBtn.classList.toggle('btn-outline-secondary', !on); }
+        }
+        async function setVoxGain(v) {
+            try { await fetch('/api/cat/vox/gain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gain: parseInt(v) }) }); }
+            catch (e) { console.error('setVoxGain error:', e); }
+        }
+        async function setVoxDelay(v) {
+            try { await fetch('/api/cat/vox/delay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delay: parseInt(v) }) }); }
+            catch (e) { console.error('setVoxDelay error:', e); }
+        }
+        async function setAntiVoxGain(v) {
+            try { await fetch('/api/cat/vox/antivox', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gain: parseInt(v) }) }); }
+            catch (e) { console.error('setAntiVoxGain error:', e); }
+        }
+
+        // --- FM REPEATER ---
+        // The dialog collects; Apply sends. Nothing reaches the radio until
+        // then, because a half-entered offset with split already on would put
+        // the transmitter somewhere the operator did not ask for.
+        async function setFmShift(v) { _fmSettings.shiftDir = v; }
+        async function setFmOffset(v) { _fmSettings.offsetHz = v; }
+        async function setCtcssMode(v) { _fmSettings.ctcssMode = v; }
+        async function setCtcssTone(v) { _fmSettings.ctcssToneTenths = parseInt(v); }
+        const _fmSettings = {
+            shiftDir: '@Model.FmShiftDir',
+            offsetHz: @Model.FmOffsetHz,
+            ctcssMode: '@Model.CtcssMode',
+            ctcssToneTenths: parseInt('@Model.CtcssTone') || 885
+        };
+        async function saveFmRepeater() {
+            _fmSettings.shiftDir        = document.getElementById('fmShiftSelect').value;
+            _fmSettings.offsetHz        = parseInt(document.getElementById('fmOffsetInput').value) * 1000;
+            _fmSettings.ctcssMode       = document.getElementById('ctcssModeSelect').value;
+            _fmSettings.ctcssToneTenths = parseInt(document.getElementById('ctcssToneSelect').value);
+            try {
+                await fetch('/api/cat/fmrepeater', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(_fmSettings)
+                });
+            } catch (e) { console.error('saveFmRepeater error:', e); }
+        }
+
+        // --- CW KEYER ---
+        async function setCwPitch(hz) {
+            try { await fetch('/api/cat/cwpitch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hz: parseInt(hz) }) }); }
+            catch (e) { console.error('setCwPitch error:', e); }
+        }
+        async function setCwSpeed(v) {
+            // The CW Send panel has the same slider; keep it in step.
+            window.cwSendPanel?.setSpeed(v);
+            try { await fetch('/api/cat/cw/speed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ speed: parseInt(v) }) }); }
+            catch (e) { console.error('setCwSpeed error:', e); }
+        }
+        async function setCwBreakIn(v) {
+            window.cwSendPanel?.setBreakIn(v);
+            try { await fetch('/api/cat/cw/breakin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: v }) }); }
+            catch (e) { console.error('setCwBreakIn error:', e); }
+        }
+        async function setCwBreakInDelay(v) {
+            try { await fetch('/api/cat/cw/breakindelay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dots: parseFloat(v) }) }); }
+            catch (e) { console.error('setCwBreakInDelay error:', e); }
+        }
+        // The CW Send panel marks the M1-M5 buttons busy while a typed line
+        // is going out, so a press here does not land on top of it.
+        function cwMemButtonsBusy(busy) {
+            document.querySelectorAll('#cwDialog .cw-mem-btn').forEach(b => {
+                b.disabled = busy;
+                b.title = busy ? 'CW Send is keying a line - wait for it to finish' : b.dataset.title;
+            });
+        }
+        async function sendCwMessage(index) {
+            const input = document.getElementById(`cwMsg${index}`);
+            if (!input || !input.value.trim()) return;
+            try { window.showTxRefused?.(await fetch('/api/cat/cw/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: input.value }) })); }
+            catch (e) { console.error('sendCwMessage error:', e); }
+        }
+        async function stopCw() {
+            try { await fetch('/api/cat/cw/stop', { method: 'POST' }); }
+            catch (e) { console.error('stopCw error:', e); }
+        }
+        // Open the CW keyer dialog and pull the radio's live settings so the
+        // sliders reflect the rig, not stale defaults (CI-V GET /cw/state).
+        async function openCwDialog() {
+            const d = document.getElementById('cwDialog');
+            if (d && typeof d.show === 'function' && !d.open) d.show();
+            try {
+                const resp = await fetch('/api/cat/cw/state');
+                if (!resp.ok) return;
+                const s = await resp.json();
+                const setSlider = (id, lblId, val, fmt) => {
+                    const sl = document.getElementById(id), lb = document.getElementById(lblId);
+                    if (sl) sl.value = val;
+                    if (lb) lb.textContent = fmt ? fmt(val) : val;
+                };
+                if (typeof s.speedWpm === 'number')  setSlider('cwSpeedSlider', 'cwSpeedValue', s.speedWpm);
+                if (typeof s.pitchHz === 'number')   setSlider('cwPitchSlider', 'cwPitchHz', s.pitchHz);
+                if (typeof s.delayDots === 'number') setSlider('cwDelaySlider', 'cwDelayValue', s.delayDots, (v) => parseFloat(v).toFixed(1));
+                const bk = document.getElementById('cwBreakInSelect');
+                if (bk && typeof s.breakIn === 'number') bk.value = String(s.breakIn);
+            } catch (e) { console.error('openCwDialog state error:', e); }
+        }
+        async function saveCwMessages() {
+            const msgs = [];
+            for (let i = 0; i < 5; i++) {
+                const el = document.getElementById(`cwMsg${i}`);
+                msgs.push(el ? el.value : '');
+            }
+            try {
+                await fetch('/api/cat/cw/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msgs) });
+            } catch (e) { console.error('saveCwMessages error:', e); }
+        }
+
+        // Twin PBT: window.audioFilter is set by the module script below,
+        // which runs AudioFilterPanel for each VFO's dialog.
+
+        // --- RX TONE CONTROL POPOUT ---
+        // The IC-7300's per-mode RX Tone Control, all of it. Two halves, two
+        // endpoints, because their availability differs:
+        //   rxfilter — HPF (low-cut) and LPF (high-cut) audio edges, in Hz with
+        //              0 = "Through". Every mode but SSB-DATA has them.
+        //   rxtone   — Bass and Treble shelves, −5…+5 with 0 flat. SSB, AM and
+        //              FM only; CW and RTTY have the edges but no shelves.
+        // The menu item behind each is chosen server-side from the VFO's current
+        // mode, and the server reports availability so we can grey the half that
+        // does not apply. Thin read/write proxy; the radio holds all state. One
+        // dialog per VFO button (either panel can open it).
+        window.rxFilter = (function () {
+            const $ = (id) => document.getElementById(id);
+            // HPF: Through, then 100–2000 Hz. LPF: 500–2400 Hz, then Through.
+            const HPF_HZ = [0]; for (let h = 100; h <= 2000; h += 100) HPF_HZ.push(h);
+            const LPF_HZ = []; for (let h = 500; h <= 2400; h += 100) LPF_HZ.push(h); LPF_HZ.push(0);
+            // Bass/Treble: +5 down to −5, so louder sits at the top of the list.
+            const TONE_LEVELS = []; for (let v = 5; v >= -5; v--) TONE_LEVELS.push(v);
+
+            function fillSelect(sel, values) {
+                if (!sel) return;
+                sel.innerHTML = '';
+                for (const hz of values) {
+                    const o = document.createElement('option');
+                    o.value = String(hz);
+                    o.textContent = hz === 0 ? 'Through' : (hz + ' Hz');
+                    sel.appendChild(o);
+                }
+            }
+
+            function fillToneSelect(sel) {
+                if (!sel) return;
+                sel.innerHTML = '';
+                for (const v of TONE_LEVELS) {
+                    const o = document.createElement('option');
+                    o.value = String(v);
+                    o.textContent = v === 0 ? '0 (flat)' : (v > 0 ? '+' + v : String(v));
+                    sel.appendChild(o);
+                }
+            }
+
+            function makeInstance(vfo) {
+                const dialogId = 'rxFilterDialog' + vfo;
+                const dlg = () => $(dialogId);
+                const status = () => $('rxFilterStatus' + vfo);
+                const controls = () => $('rxFilterControls' + vfo);
+                const hpf = () => $('rxHpfSelect' + vfo);
+                const lpf = () => $('rxLpfSelect' + vfo);
+                const toneStatus = () => $('rxToneStatus' + vfo);
+                const toneControls = () => $('rxToneControls' + vfo);
+                const bass = () => $('rxBassSelect' + vfo);
+                const treble = () => $('rxTrebleSelect' + vfo);
+                let _busy = false;
+
+                async function open() {
+                    const d = dlg();
+                    if (d && typeof d.show === 'function' && !d.open) {
+                        const hasSaved = !!localStorage.getItem('dlgPos_' + dialogId);
+                        if (!hasSaved) {
+                            const btn = $('rxFilterBtn' + vfo);
+                            if (btn) {
+                                const r = btn.getBoundingClientRect();
+                                d.style.left = Math.round(r.left) + 'px';
+                                d.style.top  = Math.round(r.bottom + 6) + 'px';
+                                d.style.transform = 'none';
+                            }
+                        }
+                        d.show();
+                    }
+                    await refresh();
+                }
+
+                function setEnabled(on) {
+                    const c = controls();
+                    if (c) c.style.opacity = on ? '1' : '0.45';
+                    if (hpf()) hpf().disabled = !on;
+                    if (lpf()) lpf().disabled = !on;
+                    const btn = $('rxFilterDefaultBtn' + vfo);
+                    if (btn) btn.disabled = !on;
+                }
+
+                function setToneEnabled(on) {
+                    const c = toneControls();
+                    if (c) c.style.opacity = on ? '1' : '0.45';
+                    if (bass()) bass().disabled = !on;
+                    if (treble()) treble().disabled = !on;
+                    const btn = $('rxToneDefaultBtn' + vfo);
+                    if (btn) btn.disabled = !on;
+                }
+
+                // Both halves in one pass. They are separate requests because
+                // they are separate menu items with separate availability, and
+                // they run one after the other rather than together because the
+                // server serialises radio access anyway.
+                async function refresh() {
+                    if (_busy) return;
+                    _busy = true;
+                    try {
+                        await refreshFilter();
+                        await refreshTone();
+                    } catch (e) {
+                        console.error(`rxFilter[${vfo}].refresh error:`, e);
+                    } finally {
+                        _busy = false;
+                    }
+                }
+
+                async function refreshFilter() {
+                    const resp = await fetch('/api/cat/rxfilter/' + vfo.toLowerCase());
+                    if (!resp.ok) {
+                        status().textContent = 'Failed to read RX filter.';
+                        setEnabled(false);
+                        return;
+                    }
+                    const data = await resp.json();
+                    if (!data.available) {
+                        status().textContent = 'RX Tone Control not available in this mode (e.g. SSB-DATA).';
+                        setEnabled(false);
+                        return;
+                    }
+                    status().textContent = '';
+                    setEnabled(true);
+                    if (hpf()) hpf().value = String(data.hpfHz | 0);
+                    if (lpf()) lpf().value = String(data.lpfHz | 0);
+                }
+
+                async function refreshTone() {
+                    const resp = await fetch('/api/cat/rxtone/' + vfo.toLowerCase());
+                    if (!resp.ok) {
+                        toneStatus().textContent = 'Failed to read Bass/Treble.';
+                        setToneEnabled(false);
+                        return;
+                    }
+                    const data = await resp.json();
+                    if (!data.available) {
+                        toneStatus().textContent = 'Bass and Treble are not available in this mode.';
+                        setToneEnabled(false);
+                        return;
+                    }
+                    toneStatus().textContent = '';
+                    setToneEnabled(true);
+                    if (bass()) bass().value = String(data.bass | 0);
+                    if (treble()) treble().value = String(data.treble | 0);
+                }
+
+                async function writeBoth() {
+                    const hpfHz = parseInt(hpf() ? hpf().value : '0', 10) || 0;
+                    const lpfHz = parseInt(lpf() ? lpf().value : '0', 10) || 0;
+                    try {
+                        const resp = await fetch('/api/cat/rxfilter/' + vfo.toLowerCase(), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ hpfHz, lpfHz })
+                        });
+                        if (!resp.ok) {
+                            status().textContent = 'Failed to set RX filter.';
+                            return;
+                        }
+                        // Setting either filter edge makes the radio force Bass
+                        // and Treble back to 0 (Basic Manual p.50). Nothing tells
+                        // us that happened, so re-read the shelves or the dialog
+                        // would keep showing the levels they had a moment ago.
+                        await refreshTone();
+                    } catch (e) { console.error(`rxFilter[${vfo}].writeBoth error:`, e); }
+                }
+
+                // Bass and Treble are separate menu items on the radio, so the
+                // server writes two frames; sending both on either change keeps
+                // this end simple and the pair always consistent with the UI.
+                async function writeTone() {
+                    const b = parseInt(bass() ? bass().value : '0', 10) || 0;
+                    const t = parseInt(treble() ? treble().value : '0', 10) || 0;
+                    try {
+                        const resp = await fetch('/api/cat/rxtone/' + vfo.toLowerCase(), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ bass: b, treble: t })
+                        });
+                        if (!resp.ok) toneStatus().textContent = 'Failed to set Bass/Treble.';
+                    } catch (e) { console.error(`rxFilter[${vfo}].writeTone error:`, e); }
+                }
+
+                function wireDom() {
+                    fillSelect(hpf(), HPF_HZ);
+                    fillSelect(lpf(), LPF_HZ);
+                    fillToneSelect(bass());
+                    fillToneSelect(treble());
+                    if (hpf()) hpf().addEventListener('change', writeBoth);
+                    if (lpf()) lpf().addEventListener('change', writeBoth);
+                    if (bass()) bass().addEventListener('change', writeTone);
+                    if (treble()) treble().addEventListener('change', writeTone);
+                    const btn = $('rxFilterDefaultBtn' + vfo);
+                    if (btn) btn.addEventListener('click', async () => {
+                        if (hpf()) hpf().value = '0';   // HPF Through
+                        if (lpf()) lpf().value = '0';   // LPF Through
+                        await writeBoth();
+                    });
+                    const toneBtn = $('rxToneDefaultBtn' + vfo);
+                    if (toneBtn) toneBtn.addEventListener('click', async () => {
+                        if (bass()) bass().value = '0';
+                        if (treble()) treble().value = '0';
+                        await writeTone();
+                    });
+                }
+
+                function onModeChanged(changedVfo) {
+                    if (changedVfo !== vfo) return;
+                    const d = dlg();
+                    if (!d || !d.open) return;
+                    refresh();
+                }
+
+                return { open, refresh, onModeChanged, wireDom };
+            }
+
+            const instances = { A: makeInstance('A'), B: makeInstance('B') };
+
+            document.addEventListener('DOMContentLoaded', () => {
+                instances.A.wireDom();
+                instances.B.wireDom();
+            });
+
+            return {
+                open: (vfo) => instances[(vfo === 'B') ? 'B' : 'A'].open(),
+                onModeChanged: (vfo, mode) => {
+                    instances.A.onModeChanged(vfo, mode);
+                    instances.B.onModeChanged(vfo, mode);
+                }
+            };
+        })();
+
+        // Expose functions called from HTML onclick/onchange attributes
+        window.launchWsjtx  = launchWsjtx;
+        window.launchJtalert = launchJtalert;
+        window.launchLog4om  = launchLog4om;
+        window.launchGridtracker = launchGridtracker;
+        window.launchFldigi      = launchFldigi;
+        window.launchJs8call     = launchJs8call;
+        window.setMicGain    = setMicGain;
+        window.toggleProc    = toggleProc;
+        window.setProcLevel  = setProcLevel;
+        // site.js calls this on ProcEnabled; without it the key never followed the radio.
+        window.updateProcButton = updateProcButton;
+        window.toggleAtu        = toggleAtu;
+        window.startAtuTune     = startAtuTune;
+        window.stopAtuTune      = stopAtuTune;
+        window.toggleAtuTune    = toggleAtuTune;
+        window.updateAtuButton  = updateAtuButton;
+        window.updateAtuTuningState = updateAtuTuningState;
+        window.toggleMonitor    = toggleMonitor;
+        window._updateMonitorBtn = _updateMonitorBtn;
+        window.setMonitorLevel  = setMonitorLevel;
+        window.setNbLevel      = setNbLevel;
+        window.setNrLevel      = setNrLevel;
+        window.setRfGain                  = setRfGain;
+        window.setSquelch                 = setSquelch;
+        window.toggleCatConnection = toggleCatConnection;
+        window.toggleVox       = toggleVox;
+        // site.js calls this on every VoxOn push; without it the radio's VOX
+        // state never reached the button or the dialog.
+        window.updateVoxButton = updateVoxButton;
+        window.setVoxGain      = setVoxGain;
+        window.setVoxDelay     = setVoxDelay;
+        window.setAntiVoxGain  = setAntiVoxGain;
+        window.setFmShift      = setFmShift;
+        window.setFmOffset     = setFmOffset;
+        window.setCtcssMode    = setCtcssMode;
+        window.setCtcssTone    = setCtcssTone;
+        window.saveFmRepeater  = saveFmRepeater;
+        window.setCwPitch      = setCwPitch;
+        window.setCwSpeed      = setCwSpeed;
+        window.openCwDialog    = openCwDialog;
+        window.stopCw          = stopCw;
+        window.cwMemButtonsBusy = cwMemButtonsBusy;
+        window.setCwBreakIn    = setCwBreakIn;
+        window.setCwBreakInDelay = setCwBreakInDelay;
+        window.sendCwMessage   = sendCwMessage;
+        window.saveCwMessages  = saveCwMessages;
+    </script>
+    <script>
+    (function () {
+        const STORAGE_KEY = 'vfoBVisible';
+        function getVisible() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            return stored !== null ? stored === 'true' : true;
+        }
+
+        function applyVisibility(visible) {
+            const aCol  = document.getElementById('vfoACol');
+            const bCol  = document.getElementById('vfoBCol');
+            const btn   = document.getElementById('vfoBToggleBtn');
+            if (bCol) bCol.style.display = visible ? '' : 'none';
+            if (aCol) {
+                if (visible) {
+                    aCol.classList.remove('col-12');
+                    aCol.classList.add('col-lg-6');
+                } else {
+                    aCol.classList.remove('col-lg-6');
+                    aCol.classList.add('col-12');
+                }
+            }
+            if (btn) {
+                btn.textContent = visible ? 'Hide B' : 'Show B';
+                btn.title = visible ? 'Hide VFO-B panel' : 'Show VFO-B panel';
+            }
+        }
+
+        document.getElementById('vfoBToggleBtn')?.addEventListener('click', function () {
+            const newVisible = !getVisible();
+            localStorage.setItem(STORAGE_KEY, String(newVisible));
+            applyVisibility(newVisible);
+        });
+
+        applyVisibility(getVisible());
+    })();
+    </script>
+    @if (Model.IsFlexUi)
+    {
+        @* Last, so every Classic script above has bound to the page before its
+           sections move into the dock. *@
+        <script type="module" src="~/js/flexui/iwc-flex.js" asp-append-version="true"></script>
+    }
