@@ -54,7 +54,7 @@ public class RefineEveryViewTests
         var found = ViewFiles().ToHashSet();
         foreach (var v in new[]
         {
-            "Pages/Index.cshtml",                   // Classic
+            "Pages/_IndexScripts.cshtml",                   // Classic
             "wwwroot/js/ui/radio-panel-icom.js",    // Radio
             "wwwroot/js/ui/radio-spectrum-icom.js", // Radio's pop-out spectrum
             "wwwroot/js/ui/rtty-contest-icom.js",   // RTTY Contest and its windows
