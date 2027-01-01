@@ -55,6 +55,8 @@ That is why the **status line** under the text matters as much as the text. It t
 | `SNR 14 dB` | Signal-to-noise in the audio passband. |
 | `N frames dropped` | The PC could not keep up with the audio. See [Troubleshooting](../reference/cw-reader.md#troubleshooting). |
 
+All of this is about **FAST**, the reader's own decoder. The other one, **DEEP**, reads weaker signals but can be just as confidently wrong: see [FAST and DEEP](../reference/cw-reader.md#fast-and-deep).
+
 Colour in the decoded text marks what *looks like* QSO traffic — procedural signals (`CQ`, `DE`, `73`), signal reports, and callsigns, with a callsign heard more than once shown brighter than one heard only once. Nothing is hidden and nothing is corrected: the colour is a hint about what the reader thinks it saw, laid over exactly what it decoded.
 
 A reading that says `signal`, carries a `wpm` figure, shows an SNR in double figures and prints text you can make words out of is copy you can act on. Anything else, treat the text as a guess.

@@ -22,6 +22,7 @@ WORKDIR /src
 # fail on a missing referenced project, the publish below does, with NETSDK1004.
 COPY Icom_Web_Control.csproj ./
 COPY core/RadioWebControl.Core.csproj core/
+COPY core/deepcw/RadioWebControl.DeepCw.csproj core/deepcw/
 RUN arch="$TARGETARCH"; \
     if [ "$arch" = "amd64" ]; then arch=x64; fi; \
     dotnet restore Icom_Web_Control.csproj -r "linux-$arch"

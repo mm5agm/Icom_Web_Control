@@ -81,6 +81,12 @@
     <ProjectReference Include="core\RadioWebControl.Core.csproj" />
   </ItemGroup>
 
+  <!-- The CW Reader's DEEP decoder. Brings ONNX Runtime and the model. Windows
+       only, because IWC has no receive audio for the reader anywhere else. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <ProjectReference Include="core\deepcw\RadioWebControl.DeepCw.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Remove="Models\RigState.cs" />
     <Compile Remove="Pages\Ports..cshtml.cs" />

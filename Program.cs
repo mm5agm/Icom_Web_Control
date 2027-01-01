@@ -680,6 +680,14 @@ builder.Services.AddSingleton<ReceiveAudioSource>();
 // lets the CW reader and the RTTY tuner run at the same time - and, more
 // to the point, stops either one's Stop from deafening the other.
 builder.Services.AddSingleton<Icom_Web_Control.Services.Audio.ReceiveAudioHold>();
+#if WINDOWS
+// DEEP, the reader's second decoder. It works out for itself whether it can run.
+builder.Services.AddSingleton<RadioWebControl.Core.Services.Cw.ICwDeepDecoder>(sp =>
+{
+    var log = sp.GetRequiredService<ILogger<RadioWebControl.DeepCw.DeepCwChannel>>();
+    return new RadioWebControl.DeepCw.DeepCwChannel((ex, message) => log.LogWarning(ex, "{Message}", message));
+});
+#endif
 builder.Services.AddSingleton<Icom_Web_Control.Services.Cw.CwReaderService>();
 builder.Services.AddSingleton<Icom_Web_Control.Services.Cw.CwQsoLogService>();
 builder.Services.AddSingleton<Icom_Web_Control.Services.Cw.CwReaderModeService>();

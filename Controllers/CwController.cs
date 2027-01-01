@@ -44,12 +44,12 @@ namespace Icom_Web_Control.Controllers
         }
 
         [HttpPost("start")]
-        public async Task<IActionResult> Start(CancellationToken ct)
+        public async Task<IActionResult> Start(CancellationToken ct, [FromQuery] string? decoder = null)
         {
             try
             {
                 await _reader.StartAsync(ct);
-                return Ok(_reader.Snapshot(0));
+                return Ok(_reader.Snapshot(long.MaxValue, IsDeep(decoder)));
             }
             catch (Exception ex)
             {
@@ -59,12 +59,12 @@ namespace Icom_Web_Control.Controllers
         }
 
         [HttpPost("stop")]
-        public async Task<IActionResult> Stop(CancellationToken ct)
+        public async Task<IActionResult> Stop(CancellationToken ct, [FromQuery] string? decoder = null)
         {
             try
             {
                 await _reader.StopAsync(ct);
-                return Ok(_reader.Snapshot(long.MaxValue));
+                return Ok(_reader.Snapshot(long.MaxValue, IsDeep(decoder)));
             }
             catch (Exception ex)
             {
@@ -74,20 +74,30 @@ namespace Icom_Web_Control.Controllers
         }
 
         [HttpPost("clear")]
-        public IActionResult Clear()
+        public IActionResult Clear([FromQuery] string? decoder = null)
         {
             _reader.ClearText();
-            return Ok(_reader.Snapshot(long.MaxValue));
+            return Ok(_reader.Snapshot(long.MaxValue, IsDeep(decoder)));
         }
 
         /// <summary>
         /// Status plus whatever has been decoded since the caller's cursor.
         /// Pass the Cursor from the previous reply; 0 asks for everything the
-        /// reader still holds.
+        /// reader still holds. Each decoder has its own cursor; "recent" asks
+        /// instead for the last so many seconds, on a change of decoder.
         /// </summary>
+        /// <param name="decoder">"deep" for DEEP; anything else is FAST.</param>
         [HttpGet("poll")]
-        public IActionResult Poll([FromQuery] long since = 0)
-            => Ok(_reader.Snapshot(since));
+        public IActionResult Poll([FromQuery] long since = 0, [FromQuery] string? decoder = null,
+                                  [FromQuery] double? recent = null)
+        {
+            bool deep = IsDeep(decoder);
+            _reader.NotePoll(deep);
+            return Ok(_reader.Snapshot(since, deep, recent));
+        }
+
+        private static bool IsDeep(string? decoder)
+            => string.Equals(decoder, "deep", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Points for the phasor tuning aid since the caller's cursor.
@@ -123,11 +133,11 @@ namespace Icom_Web_Control.Controllers
         /// no reason to look at it twice.
         /// </summary>
         [HttpGet("qso/suggest")]
-        public async Task<IActionResult> SuggestQso()
+        public async Task<IActionResult> SuggestQso([FromQuery] string? decoder = null)
         {
             try
             {
-                return Ok(await _log.SuggestAsync());
+                return Ok(await _log.SuggestAsync(deep: IsDeep(decoder)));
             }
             catch (Exception ex)
             {
