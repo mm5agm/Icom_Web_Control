@@ -20,6 +20,19 @@ Most settings take effect the moment you click **Save Settings**. A few — radi
 
 Clicking **Restart Now** stops IWC and (when running as the installed exe) automatically relaunches it. The browser briefly shows a "Icom Web Control has stopped" overlay during the restart; just reload the tab once IWC is back. When running from source via `dotnet run`, the auto-relaunch is skipped — you'll need to start `dotnet run` again manually.
 
+## Quick settings
+
+*New in v1.7.2.* Some switches are worth changing while you operate. **Quick settings** in the top bar lists them, so you don't have to open Settings. It is on Classic, the Experimental UI, RTTY Contest and the Controls page, and on Radio and Radio-S it is the **QUICK** key beside **MENU**. A change takes effect and is saved at once, with no **Save Settings** to press, and other open pages follow it.
+
+- Follow the band plan: the same as **Change mode automatically when tuning from the band plan**.
+- RTTY tuner sets and holds the mode. Switch it off with the tuner open and the radio stays in whatever mode you choose next.
+- RTTY Auto tunes the signal in.
+- CW Reader mode uses APF.
+- Show transmit alerts, and the high ALC alert.
+- Send a clicked spot's call to N3FJP or DXKeeper, if you have that logger switched on.
+
+They are the same switches as on the Settings page. RTTY Contest leaves out Follow the band plan, because it never follows it. The switches that protect the radio, such as **Stop transmitting on a high SWR**, are only on the Settings page, so they can't be switched off by a slip.
+
 ## Radio Connection
 
 ![Settings → Radio Connection with IC-7300 MkII chosen: the Radio Model dropdown, the Serial Port dropdown with its Refresh and Find my radio buttons, and the Baud Rate box set to 19200](../pictures/Settings_Radio_Connection_7300MK2.png)
