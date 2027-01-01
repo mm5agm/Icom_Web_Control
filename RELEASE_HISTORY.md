@@ -10,6 +10,16 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre36 (2027-01-01)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre35 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **New: a second Morse decoder in the CW Reader, chosen with a FAST / DEEP key above the text.** **FAST** is the decoder you already have, unchanged, and is still the normal choice. **DEEP** is [DeepCW](https://github.com/e04/deepcw-engine) by e04, a neural network that reads much weaker signals and prints far fewer stray letters. Its text comes 2 to 3 seconds later. Both run together, so you can change over at any time without losing anything, and the choice is remembered in your browser. The manual has [the details](https://mm5agm.co.uk/Icom_Web_Control/reference/cw-reader.html#fast-and-deep).
+- **When to use FAST.** Below about 12 words per minute DEEP can put spaces inside words, and on a rough, crowded band it can print nonsense that looks like Morse.
+- **What DEEP needs.** Windows, and the Microsoft Visual C++ Redistributable, a free download from Microsoft. If it is missing, the DEEP key is grey and says so, and FAST works as before. DEEP adds about 30 MB to the installed program.
+
+**Tested:** the same decoder read several stations on 20 m CW in Yaesu Web Control, with a Yaesu radio. In IWC the key was tested on Windows with a simulated radio only. **Not tested yet:** DEEP with a real Icom radio, and slow Morse off the air.
+
 ### v1.7.2-pre35 (2027-01-01)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre34 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
