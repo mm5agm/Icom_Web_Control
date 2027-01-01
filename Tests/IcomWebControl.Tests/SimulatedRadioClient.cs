@@ -35,13 +35,13 @@ internal sealed class SimulatedRadioClient : ICivClient
         _answersId = answersId;
     }
 
-    public List<byte[]> Sent { get; } = new();
+    public SentFrames Sent { get; } = new();
 
     /// <summary>
     /// Replies that stand in for the recording's, keyed by the body sent (from
     /// the command byte, with FD), e.g. "16 02 FD". The value is the reply body.
     /// </summary>
-    public Dictionary<string, byte[]> Replies { get; } = new();
+    public System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> Replies { get; } = new();
     public IEnumerable<string> SentHex => Sent.Select(CivRecording.Hex);
     public bool IsOpen => _inner.IsOpen;
 

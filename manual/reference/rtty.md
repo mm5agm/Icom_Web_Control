@@ -365,6 +365,8 @@ So the tuner sets up what it needs, and puts it back:
 | **Putting it back** | Mode, filter and PBT, when the tuner stops (not a filter width you set by hand while it was open, until you press **AUTO** beside WIDTH, [RTTY Contest](rtty-contest.md#rtty-contest)) — closing the dialog, closing the tab, or the app shutting down. It is held on the server rather than in the browser, so reloading the page does not lose the record of what you had. |
 | **Turning it off** | *Set RTTY mode when the tuner starts*, on the Settings page under **RTTY Tuner**. |
 
+**The mode won't change while the tuner is open.** That is the tuner holding it. A box beside the mode buttons says so: *The RTTY tuner is open, so the mode stays in RTTY-L. Close the tuner to change mode.* It shows on every page with mode buttons, so you see it even when the tuner is open in another window.
+
 Whatever it changes, it tells you in the status line under the figure — *"Mode set
 to RTTY-L. IF width 250 Hz was too narrow for 450 Hz shift; widened to 550 Hz."*
 If you were already in RTTY with a sensible filter, it says nothing, because

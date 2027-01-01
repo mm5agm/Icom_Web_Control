@@ -53,6 +53,8 @@ public sealed class RadioNetworkSettingsTests : IDisposable
 
     private async Task<bool> Connect()
     {
+        // It stops waiting at the first answer, so the longer wait costs no time.
+        _link.ProbeWaitMs = _radio.Gone ? CivLinkSelector.ProbeMs : 10_000;
         await _link.ChooseLinkAsync();
         return await _link.OpenAsync("COM8", 19200);
     }
