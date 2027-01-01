@@ -52,6 +52,9 @@
             <div class="dropdown">
                 <partial name="_SiteMenuPartial" model='"iwc-flex-view-btn"' />
             </div>
+            <button type="button" class="iwc-flex-view-btn" id="quickSettingsBtn" data-quick-settings aria-haspopup="dialog" aria-expanded="false" title="Switches you may want to change while operating, such as Follow the band plan">
+                <i class="bi bi-toggles" aria-hidden="true"></i> Quick settings
+            </button>
         </nav>
         <div class="iwc-flex-toolbar" role="toolbar" aria-label="Workspace">
             <div class="dropdown">
@@ -111,6 +114,7 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script src="~/js/ui/quick-settings.js" asp-append-version="true"></script>
     @* Web TX keep-alive (review 2026-12-10 item 1): watches /api/cat/tx; core js/ui. *@
     <script src="~/js/ui/tx-keepalive.js" asp-append-version="true"></script>
     <script src="~/js/ui/other-radios.js" asp-append-version="true"></script>

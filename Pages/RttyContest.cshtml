@@ -8,7 +8,7 @@
    only for the RTTY tuner's markup, which is the same partial as Classic's.
    No site.css: its floating-dialog rules would undock the tuner. *@
 <!DOCTYPE html>
-<html lang="en" data-app="iwc">
+<html lang="en" data-app="iwc" data-quick-skip="auto-mode">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -33,6 +33,7 @@
     <script src="~/js/ui/ic7300-if-width.js" asp-append-version="true"></script>
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
     <script src="~/js/hub/hub-connection.js" asp-append-version="true"></script>
+    <script src="~/js/ui/quick-settings.js" asp-append-version="true"></script>
     <script type="module">
         import { RttyTuner } from "/js/rtty/rtty-tuner.js?v=@Icom_Web_Control.AppVersion.Current";
         import { RttyReader } from "/js/rtty/rtty-reader.js?v=@Icom_Web_Control.AppVersion.Current";

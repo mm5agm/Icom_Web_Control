@@ -11,7 +11,7 @@ The panel itself is shared with Yaesu Web Control; what is on it is the IC-7300'
 1. **VIEWS**: Classic, Experimental, Radio, [Radio-S](#radio-s-sliders-instead-of-small-knobs) and RTTY Contest.
 2. UTC clock and the **CI-V**, **SCOPE**, **DX** and WSJT-X TX lamps, then any [logger buttons](settings.md#logger-buttons) you ticked: **N1MM**, **DXLab**, **HRD**, **N3FJP**. A logger's lamp is green while it runs, red when it doesn't, and dark when IWC can't find the program; click the name to open it.
 3. Theme and size.
-4. **MENU**: Settings, IWC's other pages and the User Manual.
+4. **QUICK**: [Quick settings](settings.md#quick-settings), the switches you may want to change while operating. **MENU**: Settings, IWC's other pages and the User Manual.
 5. The meter.
 6. What the meter shows on transmit: PO, SWR, ALC, COMP, IDD and VDD.
 7. **VFO A / B**, **COMP**, **MONI**, **ATU**, **TUNE**, **TX**, **VOICE**, **X-WATCH**, **MOD IN**, **CONNECT** and **POWER** keys.

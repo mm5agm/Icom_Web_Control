@@ -36,7 +36,8 @@ If the scope stops streaming for any other reason — it is off at the radio, or
 > did not ask for quietly cuts your data software out of the transmit path. Receive audio is
 > produced in every mode, so you will not notice until you transmit and nothing goes out.
 >
-> Untick **Change mode automatically when tuning from the band plan** in
+> Switch off **Follow the band plan** in [Quick settings](settings.md#quick-settings), or
+> untick **Change mode automatically when tuning from the band plan** in
 > **Settings → [Radio Connection](settings.md#radio-connection)** and IWC leaves the mode entirely to you. Clicking the spectrum and
 > clicking a DX spot row then tune only. Picking a named segment — CW, FT8, SSB, RTTY —
 > from a VFO’s band dropdown still sets that segment’s mode either way, because that is a
