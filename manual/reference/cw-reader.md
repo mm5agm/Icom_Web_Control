@@ -96,7 +96,11 @@ If the **DEEP** key is grey, the reason is written beside it. It is usually the 
 
 ### All stations
 
-*New in v1.7.2-pre38.* With **DEEP** lit, press **All stations** to read every Morse station in the passband at once. IWC opens the filter as wide as it can, up to about 3 kHz, and shows one line for each station, lowest frequency first: the frequency in kHz, the speed, and the newest text. A station appears once a few letters have been read, and a dimmed line is one that has gone quiet.
+*New in v1.7.2-pre38.* With **DEEP** lit, press **All stations** to read every Morse station in the passband at once. IWC opens the filter as wide as it can, up to about 3 kHz, and shows one line for each station, lowest frequency first: the frequency in kHz, the strength in decibels above the noise with a bar under it, the speed, and the newest text. A station sending now is bright, with a green dot. One that has stopped is dimmer, and one not heard for a while is dimmer still.
+
+A station appears once IWC has read something an operator sends: a callsign, CQ, TEST, a report such as 5NN, or two ordinary Morse words such as NAME and QTH. Until then it is probably noise or the edge of a strong signal, so it is left out. Once a station is on the list it stays there, even if some of its text is wrong.
+
+While **DEEP** is lit and the reader is running, IWC also listens for stations before you open the list, so the list may already have some in it. It can hear only what your filter lets through, so with a narrow filter that may be just one or two. Tuning the radio starts it again. On a slow computer it does not do this.
 
 To work one of them:
 
