@@ -20,6 +20,7 @@ namespace Icom_Web_Control.Services.Cw
         public string? NotReady => !radio.IsConnected ? "The radio is not connected." : null;
 
         public string? Mode => state.ModeA;
+        public bool LowerSideband => CwReaderService.IsLowerSideband(state.ModeA);
         public bool Transmitting => state.IsTransmitting;
         public bool ReaderRunning => reader.IsRunning;
         public double PitchHz => reader.PitchHz;

@@ -225,7 +225,7 @@ namespace Icom_Web_Control.Services.Cw
                         var offset = CwZeroIn.ComputeOffsetHz(
                             measuredToneHz: tone,
                             targetPitchHz:  spec.PitchHz,
-                            lowerSideband:  _state.ModeA == "CW-L",
+                            lowerSideband:  CwReaderService.IsLowerSideband(_state.ModeA),
                             maxOffsetHz:    2000,
                             confidence:     spec.Confidence,
                             minConfidence:  MinConfidence);

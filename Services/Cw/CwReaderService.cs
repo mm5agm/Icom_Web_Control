@@ -623,7 +623,7 @@ namespace Icom_Web_Control.Services.Cw
         /// CW-R ("CW-L") is the plain case; bench-checked the same day, ZIN
         /// landing on pitch from above and below in both modes.
         /// </summary>
-        private static bool IsLowerSideband(string? mode) =>
+        internal static bool IsLowerSideband(string? mode) =>
             mode is "CW-U" or "CW";
 
         /// <summary>

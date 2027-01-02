@@ -10,7 +10,7 @@ The **↗** button in the panel's title bar opens the reader in a window of its 
 
 The decoder itself is shared with my Yaesu app, so the two read Morse identically — what differs is only how each radio is asked for a narrow filter.
 
-![The CW Reader panel: Stop, Clear, Reader Mode ON, ZIN and Log QSO across the top with the Follow and Tune switches; decoded text on the left with callsigns, CQ and 5NN picked out in colour; the tone-finder spectrum and the phasor circle on the right; the signal line along the bottom reading tone 679 Hz, pitch 700 Hz, filter 250 Hz, 24 wpm, SNR 15 dB](../pictures/CW-Reader.png)
+![The CW Reader panel: Stop, Clear, Reader Mode ON, ZIN and Log QSO across the top with the Scroll and Tune switches; decoded text on the left with callsigns, CQ and 5NN picked out in colour; the tone-finder spectrum and the phasor circle on the right; the signal line along the bottom reading tone 679 Hz, pitch 700 Hz, filter 250 Hz, 24 wpm, SNR 15 dB](../pictures/CW-Reader.png)
 
 If CW is new to you, read [If CW is new to you](../explanation/machine-morse.md#if-cw-is-new-to-you) and [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse) first. They are short, and between them they save most of the disappointment people have with machine copy.
 
@@ -47,7 +47,7 @@ Set your CW pitch in the CW Keyer panel ([CW Keyer Panel](receive-transmit.md#cw
 
 ## The panel controls
 
-Along the top of the panel are seven buttons and two switches. The switches — **Follow** and **Tune** — are easy to miss because they do not look like the buttons beside them, and both are worth knowing about.
+Along the top of the panel are seven buttons and two switches. The switches — **Scroll** and **Tune** — are easy to miss because they do not look like the buttons beside them, and both are worth knowing about.
 
 | Control | What it does |
 |---|---|
@@ -60,17 +60,17 @@ Along the top of the panel are seven buttons and two switches. The switches — 
 | **Log QSO** | Opens the log form — see [Logging a QSO](#logging-a-qso). |
 | **FAST / DEEP** | Chooses which of two decoders you read — see [FAST and DEEP](#fast-and-deep). It sits just above the text. |
 | **All stations** | Shown with **DEEP**. Reads every station in the passband, one line each — see [All stations](#all-stations). |
-| **Follow** *(switch, on by default)* | Keeps the newest text in view. See below. |
+| **Scroll** *(switch, on by default)* | Keeps the newest text in view. See below. |
 | **Tune** *(switch, off to start with)* | Shows the tuning display beside the text — see [The Tune display](#the-tune-display). Once you have turned it on it stays on, including after a page reload, until you turn it off again. |
 | **×** | Closes the panel. It does **not** stop the reader — see [Reader Mode](#reader-mode). |
 
-**Follow** is the one to understand first, because the situation it exists for comes up in your first hour.
+**Scroll** is the one to understand first, because the situation it exists for comes up in your first hour.
 
 Leave it **on** and the text pane scrolls itself, so the character arriving right now is always the one at the bottom of the box. That is what you want nearly all the time, which is why it starts on.
 
-Turn it **off** when you want to read back without being dragged forward. The moment that matters: the other station is part way through a long over and you want to check the callsign he sent thirty seconds ago before you answer. With Follow on, every new character yanks you back to the bottom and you never get to read it. With Follow off, the text stays exactly where you put it while decoding carries on underneath — nothing is lost, and turning Follow back on jumps you to the newest text again.
+Turn it **off** when you want to read back without being dragged forward. The moment that matters: the other station is part way through a long over and you want to check the callsign he sent thirty seconds ago before you answer. With Scroll on, every new character yanks you back to the bottom and you never get to read it. With Scroll off, the text stays exactly where you put it while decoding carries on underneath — nothing is lost, and turning Scroll back on jumps you to the newest text again.
 
-So the habit is: Follow off to read back, Follow on to carry on. The setting is remembered in that browser between sessions, so if you find you prefer it off, it stays off.
+So the habit is: Scroll off to read back, Scroll on to carry on. The setting is remembered in that browser between sessions, so if you find you prefer it off, it stays off.
 
 ## FAST and DEEP
 
@@ -96,7 +96,11 @@ If the **DEEP** key is grey, the reason is written beside it. It is usually the 
 
 ### All stations
 
-*New in v1.7.2-pre38.* With **DEEP** lit, press **All stations** to read every Morse station in the passband at once. IWC opens the filter as wide as it can, up to about 3 kHz, and shows one line for each station, lowest frequency first: the frequency in kHz, the speed, and the newest text. A station appears once a few letters have been read, and a dimmed line is one that has gone quiet.
+*New in v1.7.2-pre38.* With **DEEP** lit, press **All stations** to read every Morse station in the passband at once. IWC opens the filter as wide as it can, up to about 3 kHz, and shows one line for each station, lowest frequency first: the frequency in kHz, the strength in decibels above the noise with a bar under it, the speed, and the newest text. A station sending now is bright, with a green dot. One that has stopped is dimmer, and one not heard for a while is dimmer still.
+
+A station appears once IWC has read something an operator sends: a callsign, CQ, TEST, a report such as 5NN, or two ordinary Morse words such as NAME and QTH. Until then it is probably noise or the edge of a strong signal, so it is left out. Once a station is on the list it stays there, even if some of its text is wrong.
+
+While **DEEP** is lit and the reader is running, IWC also listens for stations before you open the list, so the list may already have some in it. It can hear only what your filter lets through, so with a narrow filter that may be just one or two. Tuning the radio starts it again. On a slow computer it does not do this.
 
 To work one of them:
 
@@ -105,6 +109,8 @@ To work one of them:
 3. Press **Back to all stations** to open the filter again and go back to where the list was.
 
 Press **All stations** again, or **FAST**, to close the list and put your filter back.
+
+If clicking a station, **ZIN** or **Auto** tunes away from it, look at **CW Normal Side** in the radio's menu (**SET > Function** on the IC-7300MK2). IWC expects **LSB**; on **USB** the radio swaps CW and CW-R.
 
 - Stations very close together may be read as one, or spoil each other's text.
 - While the list is showing, **Reader Mode**, **Auto** and **ZIN** are grey, because they set the radio up for one station.
@@ -250,7 +256,7 @@ If a suggestion box says *nothing in the copy*, that is a result rather than a f
 | A human copies it easily and the reader cannot | Almost always a hand-sent fist the decoder cannot follow. Nothing to fix — see [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse). |
 | A weak station prints only scraps | Press **DEEP** ([FAST and DEEP](#fast-and-deep)). |
 | The **DEEP** key is grey | The reason is beside it ([FAST and DEEP](#fast-and-deep)). |
-| The text keeps jumping to the bottom while I am reading back | Turn **Follow** off ([The panel controls](#the-panel-controls)). |
+| The text keeps jumping to the bottom while I am reading back | Turn **Scroll** off ([The panel controls](#the-panel-controls)). |
 | My wide filter setting has gone | Reader Mode narrowed the slot that was selected at the time. Set that slot's width back, and next time select FIL3 before you start ([Reader Mode](#reader-mode)). |
 | `filter unknown` | The radio is in a mode with no IF width — FM. Go to CW. |
 | Widening the filter did not widen the search | It is clamped to ±500 Hz. See the `search` row in [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse). |
