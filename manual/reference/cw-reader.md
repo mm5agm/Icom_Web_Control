@@ -10,7 +10,7 @@ The **↗** button in the panel's title bar opens the reader in a window of its 
 
 The decoder itself is shared with my Yaesu app, so the two read Morse identically — what differs is only how each radio is asked for a narrow filter.
 
-![The CW Reader panel: Stop, Clear, Reader Mode ON, ZIN and Log QSO across the top with the Scroll and Tune switches; decoded text on the left with callsigns, CQ and 5NN picked out in colour; the tone-finder spectrum and the phasor circle on the right; the signal line along the bottom reading tone 679 Hz, pitch 700 Hz, filter 250 Hz, 24 wpm, SNR 15 dB](../pictures/CW-Reader.png)
+![The CW Reader panel: the buttons and the Scroll and Tune switches along the top; the FAST / DEEP and All stations keys above the decoded text, with callsigns, CQ and 5NN picked out in colour; the tuning displays on the right; and the signal line beneath](../pictures/CW-Reader.png)
 
 If CW is new to you, read [If CW is new to you](../explanation/machine-morse.md#if-cw-is-new-to-you) and [What to expect from a machine reading Morse](../explanation/machine-morse.md#what-to-expect-from-a-machine-reading-morse) first. They are short, and between them they save most of the disappointment people have with machine copy.
 
@@ -102,7 +102,9 @@ A station appears once IWC has read something an operator sends: a callsign, CQ,
 
 While **DEEP** is lit and the reader is running, IWC also listens for stations before you open the list, so the list may already have some in it. It can hear only what your filter lets through, so with a narrow filter that may be just one or two. Tuning the radio starts it again. On a slow computer it does not do this.
 
-To work one of them:
+![Six Morse stations listed, one on each line, with the frequency, strength, speed and newest text of each](../pictures/CW-All-Stations.png)
+
+To work one of them (the whole contact is in [Work CW from start to finish](../how-to/working-cw.md)):
 
 1. **Click its line.** IWC tunes to that station and narrows the filter onto it, so you read it on its own. Nothing is sent.
 2. **CW Send** opens beside the text, ready for the keyboard and the **M1** to **M5** messages ([CW Send](cw-send.md)). IWC sends only when you tell it to.
