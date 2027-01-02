@@ -110,6 +110,8 @@ To work one of them:
 
 Press **All stations** again, or **FAST**, to close the list and put your filter back.
 
+If clicking a station, **ZIN** or **Auto** tunes away from it, look at **CW Normal Side** in the radio's menu (**SET > Function** on the IC-7300MK2). IWC expects **LSB**; on **USB** the radio swaps CW and CW-R.
+
 - Stations very close together may be read as one, or spoil each other's text.
 - While the list is showing, **Reader Mode**, **Auto** and **ZIN** are grey, because they set the radio up for one station.
 - A slow PC may manage only a few stations. When IWC has to leave some out, it says so beside the key.
