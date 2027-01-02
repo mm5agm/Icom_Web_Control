@@ -125,7 +125,18 @@ namespace Icom_Web_Control.Services.Cw
         /// it back on Stop would take the operator off the station they were
         /// reading.
         /// </summary>
-        public async Task<CwReaderModeStatus> ApplyForAutoAsync(int widthHz, CancellationToken ct = default)
+        public Task<CwReaderModeStatus> ApplyForAutoAsync(int widthHz, CancellationToken ct = default)
+            => ApplyWidthAsync(widthHz, allowApf: true, ct);
+
+        /// <summary>
+        /// The other way about, for the list of all stations: the filter open
+        /// to <paramref name="widthHz"/> and APF off. Saved and put back
+        /// exactly as <see cref="ApplyForAutoAsync"/> does.
+        /// </summary>
+        public Task<CwReaderModeStatus> OpenForAllStationsAsync(int widthHz, CancellationToken ct = default)
+            => ApplyWidthAsync(widthHz, allowApf: false, ct);
+
+        private async Task<CwReaderModeStatus> ApplyWidthAsync(int widthHz, bool allowApf, CancellationToken ct)
         {
             await _gate.WaitAsync(ct);
             try
@@ -137,7 +148,7 @@ namespace Icom_Web_Control.Services.Cw
 
                 await ApplyAsync(mode:     null,
                                  widthHz:  widthHz,
-                                 apfWidth: settings.CwReaderUseApf ? ApfMid : 0,
+                                 apfWidth: allowApf && settings.CwReaderUseApf ? ApfMid : 0,
                                  agc:      null,
                                  ct: ct);
 

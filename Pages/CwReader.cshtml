@@ -69,6 +69,12 @@
 
         const panel = new CwReaderPanel();
         panel.init({ standalone: true });
+        // A station chosen here opens CW Send on the main page. In the Radio
+        // screen's frame it is beside the reader already.
+        if (window.self === window.top && window.BroadcastChannel) {
+            const chosen = new BroadcastChannel('iwc-cw-station');
+            panel.onStationChosen = () => chosen.postMessage({});
+        }
 
         // The main page closes its CW reader once the mode has settled
         // outside CW. A window on a second monitor closing itself would be

@@ -693,6 +693,10 @@ builder.Services.AddSingleton<Icom_Web_Control.Services.Cw.CwQsoLogService>();
 builder.Services.AddSingleton<Icom_Web_Control.Services.Cw.CwReaderModeService>();
 // The CW reader's Auto button: dial onto pitch, then the filter for the speed.
 builder.Services.AddSingleton<Icom_Web_Control.Services.Cw.CwAutoService>();
+// DEEP's list of every station in the passband, and tuning to one of them.
+builder.Services.AddSingleton<RadioWebControl.Core.Services.Cw.CwAllStations>(sp => new(
+    ActivatorUtilities.CreateInstance<Icom_Web_Control.Services.Cw.CwAllStationsRadio>(sp),
+    sp.GetService<RadioWebControl.Core.Services.Cw.ICwDeepDecoder>()));
 // The CW Paddle page's keying: plays the browser keyer's elements onto DTR
 // (dry run until the operator chooses a key line; never saved).
 builder.Services.AddSingleton<Icom_Web_Control.Services.Cw.CwKeyingService>();

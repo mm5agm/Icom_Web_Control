@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Icom_Web_Control.Services;
+using RadioWebControl.Core.Services.Cw;
 using Icom_Web_Control.Services.Cw;
 
 namespace Icom_Web_Control.Controllers
@@ -22,6 +23,7 @@ namespace Icom_Web_Control.Controllers
         private readonly CwQsoLogService _log;
         private readonly CwReaderModeService _readerMode;
         private readonly CwAutoService _auto;
+        private readonly CwAllStations _all;
         private readonly IRadioController _radio;
         private readonly RadioStateService _state;
         private readonly ILogger<CwController> _logger;
@@ -30,6 +32,7 @@ namespace Icom_Web_Control.Controllers
                             CwQsoLogService log,
                             CwReaderModeService readerMode,
                             CwAutoService auto,
+                            CwAllStations all,
                             IRadioController radio,
                             RadioStateService state,
                             ILogger<CwController> logger)
@@ -38,6 +41,7 @@ namespace Icom_Web_Control.Controllers
             _log = log;
             _readerMode = readerMode;
             _auto = auto;
+            _all = all;
             _radio = radio;
             _state = state;
             _logger = logger;
@@ -49,7 +53,7 @@ namespace Icom_Web_Control.Controllers
             try
             {
                 await _reader.StartAsync(ct);
-                return Ok(_reader.Snapshot(long.MaxValue, IsDeep(decoder)));
+                return Ok(Snap(long.MaxValue, decoder));
             }
             catch (Exception ex)
             {
@@ -63,8 +67,15 @@ namespace Icom_Web_Control.Controllers
         {
             try
             {
-                await _reader.StopAsync(ct);
-                return Ok(_reader.Snapshot(long.MaxValue, IsDeep(decoder)));
+                // The list has the filter wide open. Put it back first, and
+                // stop the reader even if that fails.
+                try { await _all.OffAsync(ct); }
+                finally
+                {
+                    await _reader.StopAsync(ct);
+                    _all.Stopped();
+                }
+                return Ok(Snap(long.MaxValue, decoder));
             }
             catch (Exception ex)
             {
@@ -77,7 +88,8 @@ namespace Icom_Web_Control.Controllers
         public IActionResult Clear([FromQuery] string? decoder = null)
         {
             _reader.ClearText();
-            return Ok(_reader.Snapshot(long.MaxValue, IsDeep(decoder)));
+            _all.Clear();
+            return Ok(Snap(long.MaxValue, decoder));
         }
 
         /// <summary>
@@ -91,9 +103,52 @@ namespace Icom_Web_Control.Controllers
         public IActionResult Poll([FromQuery] long since = 0, [FromQuery] string? decoder = null,
                                   [FromQuery] double? recent = null)
         {
-            bool deep = IsDeep(decoder);
-            _reader.NotePoll(deep);
-            return Ok(_reader.Snapshot(since, deep, recent));
+            _reader.NotePoll(IsDeep(decoder));
+            return Ok(Snap(since, decoder, recent));
+        }
+
+        private CwReaderSnapshot Snap(long since, string? decoder, double? recent = null)
+        {
+            var snap = _reader.Snapshot(since, IsDeep(decoder), recent);
+            if (snap.Deep != null) snap.AllStations = _all.View();
+            return snap;
+        }
+
+        /// <summary>
+        /// DEEP's list of every station in the passband: opens the filter and
+        /// reads them all. Also the way back from one station to the list.
+        /// </summary>
+        [HttpPost("allstations/on")]
+        public Task<IActionResult> AllStationsOn(CancellationToken ct) => AllStations(_all.OnAsync, ct);
+
+        /// <summary>Closes the list and puts the filter back. With a station chosen, leaves that station as it is.</summary>
+        [HttpPost("allstations/off")]
+        public Task<IActionResult> AllStationsOff(CancellationToken ct) => AllStations(_all.OffAsync, ct);
+
+        /// <summary>Tunes the radio to one station on the list and narrows the filter onto it. Never transmits.</summary>
+        [HttpPost("allstations/select")]
+        public Task<IActionResult> AllStationsSelect([FromQuery] int id, CancellationToken ct)
+            => AllStations(t => _all.SelectAsync(id, t), ct);
+
+        private async Task<IActionResult> AllStations(Func<CancellationToken, Task<CwAllStationsResult>> work, CancellationToken ct)
+        {
+            try
+            {
+                var result = await work(ct);
+                return Ok(new
+                {
+                    ok = result.Ok,
+                    message = result.Message,
+                    problem = result.Problem || !result.Ok,
+                    allStations = _all.View(),
+                    readerMode = _readerMode.Status(),
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "The CW station list failed");
+                return StatusCode(500, new { error = ex.Message });
+            }
         }
 
         private static bool IsDeep(string? decoder)
