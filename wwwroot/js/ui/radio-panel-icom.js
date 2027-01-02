@@ -547,6 +547,10 @@ export function startIcomRadioPanel(root, cfg) {
                 return;
             }
             showSelected(to);
+            // 07 00/01 leaves memory mode, so the mode is known now, even if it
+            // wasn't before (D#318).
+            memMode = false;
+            showMemMode();
             if (!back) return;
             memKeep[to] = null;
             if (!await setMemMode(true)) return;

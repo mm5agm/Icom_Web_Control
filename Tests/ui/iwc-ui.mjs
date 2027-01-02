@@ -1189,6 +1189,30 @@ for (const path of ['/radio', '/radio-s']) test(`${path}: VFO and MEMO say NOT K
     } finally { await page.close(); }
 });
 
+for (const path of ['/radio', '/radio-s']) test(`${path}: VFO lights once VFO A or B has been selected, but not if the radio refuses (D#318)`, async () => {
+    const page = await radioPage(RADIO_CHANNELS, path);
+    try {
+        const is = async (label, want) => { const got = await keyState(page, '.rp-mem-keys', label); expect(got === want, `${label} is "${got}", not "${want}"`); };
+        const press = async () => { await clickButton(page, '.rp-keys', 'VFO A / B'); await sleep(300); };
+        await page.eval(`(() => {
+            const sent = window.fetch;
+            window.fetch = async (url, init) => {
+                const res = await sent(url, init);
+                return window.__refuseVfo && String(url).includes('/api/cat/active-vfo/') ? new Response('{}', { status: 504 }) : res;
+            };
+            window.__refuseVfo = true;
+        })()`);
+        await press();
+        await is('VFO', 'out NOT KNOWN');
+        await is('MEMO', 'out NOT KNOWN');
+        await page.eval('window.__refuseVfo = false');
+        await press();
+        await is('VFO', 'lit ');
+        await is('MEMO', 'out ');
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 // The radio's own memory mode and scans (IWC D#318). Writes are stubbed, so
 // these check what the keys send, not what a radio does with it.
 const memPaths = async page => (await page.writes()).map(w => w.path).filter(x => /radio-(mode|select|scan|bank|channel)/.test(x));

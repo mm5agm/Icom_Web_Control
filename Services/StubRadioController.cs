@@ -152,10 +152,10 @@ namespace Icom_Web_Control.Services
 
         private bool _split;
 
-        public Task SelectVfoAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
+        public Task<bool> SelectVfoAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
         {
             _state.ActiveVfo = vfo == RadioVfo.B ? 1 : 0;
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task ExchangeVfosAsync(CancellationToken cancellationToken = default)

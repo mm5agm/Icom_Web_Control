@@ -217,8 +217,8 @@ namespace Icom_Web_Control.Controllers
             if (c[0] != CivProtocol.CmdSelectVfo) return await radio.SendRawCommandAsync(c, ct);
             switch (c[1])
             {
-                case 0x00: await radio.SelectVfoAsync(RadioVfo.A, ct); return true;
-                case 0x01: await radio.SelectVfoAsync(RadioVfo.B, ct); return true;
+                case 0x00: return await radio.SelectVfoAsync(RadioVfo.A, ct);
+                case 0x01: return await radio.SelectVfoAsync(RadioVfo.B, ct);
                 case 0xA0: return await radio.EqualizeVfosAsync(ct);
                 case 0xB0: await radio.ExchangeVfosAsync(ct); return true;
                 default: return false;
