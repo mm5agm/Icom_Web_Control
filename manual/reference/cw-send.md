@@ -22,6 +22,12 @@ The keyer takes **A–Z, 0–9, space, and `/ ? . - , : ' ( ) = + " @ ^`**. Anyt
 
 Set it with the **Break-in** list in the panel. It is the radio's own setting, the same one as on the CW Keyer panel, and changing it sends nothing. *New in v1.7.2-pre22.*
 
+## M1 to M5
+
+The five keys under the typing box are your saved messages, the same five as on the CW Keyer panel. A press sends the message exactly as if you had typed it and pressed Enter, so the mode check, the log, the queue and **Stop** all work the same. Each key shows the start of its text; hold the mouse over it to see all of it. `{CALL}` in a message is replaced by the callsign on the **Settings** page. A key is grey when its message is empty, or when it needs a callsign and none is set. *New in v1.7.2-pre38.*
+
+With [All stations](cw-reader.md#all-stations) this is enough for a whole contact: click a station, press a key or type, and read the answer beside it.
+
 ## Practising without transmitting
 
 That last paragraph is the beginner's whole first evening, so it deserves saying plainly:
@@ -58,7 +64,7 @@ Substitute your own callsign, name and QTH throughout. Three points of etiquette
 - **If they send `PSE QRS`, slow down.** `QRQ` means speed up. Both are polite requests, not complaints.
 - **`?` on its own means "say again".** It is normal and nobody minds sending it or receiving it.
 
-Anything you send more than occasionally belongs in a memory instead of your fingers — but note the IC-7300's keyer memories hold only **24 characters** each ([CW Memory Messages (M1–M5)](settings.md#cw-memory-messages-m1m5)), so `CQ CQ DE <yourcall>` fits and a full exchange does not. Long lines belong here in CW Send, which has no such limit.
+Anything you send more than occasionally belongs in a memory instead of your fingers — but note the IC-7300's keyer memories hold only **24 characters** each ([CW Memory Messages (M1–M5)](settings.md#cw-memory-messages-m1m5)), so `CQ CQ DE {CALL}` fits and a full exchange does not. Long lines belong here in CW Send, which has no such limit.
 
 ## Stopping
 

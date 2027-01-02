@@ -238,7 +238,7 @@ Click the **CW** button to open the CW Keyer pop-up panel.
 
 To send text you type rather than a stored message, use the **CW Send** panel ([CW Send](cw-send.md)). Its **Speed** slider is the same setting as this one, and the M1–M5 buttons are unavailable while it is keying a line.
 
-**CW memory messages** are configured on the **Settings** page (see [CW Memory Messages (M1–M5)](settings.md#cw-memory-messages-m1m5)). Each message can be up to 24 characters. Use `{CALL}` as a placeholder — it is sent literally (the radio does not expand it; configure your callsign in the message text directly for CW use).
+**CW memory messages** are configured on the **Settings** page (see [CW Memory Messages (M1–M5)](settings.md#cw-memory-messages-m1m5)). Each message can be up to 24 characters. `{CALL}` in a message is replaced by the callsign on the **Settings** page when it is sent.
 
 ![CW Keyer panel with Speed, Break-in, Delay, Pitch and M1–M5 memory buttons](../pictures/CW-Keyer.png)
 

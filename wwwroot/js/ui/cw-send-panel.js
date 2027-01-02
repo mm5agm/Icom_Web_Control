@@ -21,6 +21,7 @@
 //   - with break-in OFF, does 17 play to the sidetone only, as the memory
 //     keyer does from the front panel? The banner assumes so.
 import { durationMs, charTimeline } from '../cw/morse-timing.js';
+import { CwMemoryKeys } from '../cw/cw-memory-keys.js';
 
 // CI-V 17 takes at most 30 characters in one command.
 const MAX_CHUNK = 30;
@@ -88,6 +89,7 @@ export class CwSendPanel {
             stopBtn: 'cwSendStopBtn',
             clearBtn: 'cwSendClearBtn',
             clearInputBtn: 'cwSendClearInputBtn',
+            memories: 'cwSendMemories',
             speedSlider: 'cwSendSpeedSlider',
             speedValue: 'cwSendSpeedValue',
             breakInSelect: 'cwSendBreakInSelect',
@@ -138,6 +140,13 @@ export class CwSendPanel {
         this._switchCwBtn?.addEventListener('click', () => this.switchToCw());
 
         this._input.addEventListener('keydown', e => this._onKeydown(e));
+        const mem = $(this._ids.memories);
+        if (mem) {
+            this._memories = new CwMemoryKeys(mem, text => this.send(text));
+            this.loadMemories();
+            // They may have been changed in another window.
+            window.addEventListener('focus', () => this.loadMemories());
+        }
         $(this._ids.stopBtn)?.addEventListener('click', () => this.stop());
         $(this._ids.clearBtn)?.addEventListener('click', () => this.clearLog());
         $(this._ids.clearInputBtn)?.addEventListener('click', () => this.clearInput());
@@ -175,12 +184,20 @@ export class CwSendPanel {
         else this.show();
     }
 
-    show() {
+    /// Read M1 to M5 again, after they may have been changed.
+    loadMemories() { this._memories?.load(); }
+
+    /// focus: false leaves the keyboard where it is. For when the panel opens
+    /// by itself: an Enter meant for something else must not send a line.
+    show({ focus = true } = {}) {
         if (!this._dialog) return;
+        const before = document.activeElement;
         // show(), not showModal(): the operator works the rest of the station
         // while a line is on its way, and reads the CW reader beside it.
         if (!this._dialog.open) this._dialog.show();
-        this._input.focus();
+        if (focus) this._input.focus();
+        else if (before !== document.activeElement) before?.focus?.();
+        this.loadMemories();
         this._refreshFromRadio();
     }
 

@@ -2148,6 +2148,16 @@ namespace Icom_Web_Control.Controllers
         {
             if (string.IsNullOrEmpty(request.Message))
                 return BadRequest(new { error = "Empty message" });
+            // {CALL} is offered as a callsign placeholder, but the keyer can't
+            // send braces, so it went out as "DE CALL".
+            var message = request.Message;
+            if (message.Contains("{CALL}", StringComparison.OrdinalIgnoreCase))
+            {
+                var call = ((await _settingsService.GetSettingsAsync()).DxClusterLoginCallsign ?? "").Trim();
+                if (call.Length == 0)
+                    return StatusCode(409, new { error = "This message needs your callsign, which is not set on the Settings page" });
+                message = message.Replace("{CALL}", call, StringComparison.OrdinalIgnoreCase);
+            }
             if (!await _requestSemaphore.WaitAsync(2000))
                 return StatusCode(503, new { error = "Radio busy" });
             try
@@ -2158,7 +2168,7 @@ namespace Icom_Web_Control.Controllers
                     return StatusCode(409, new { error = refused });
                 // The controller filters to the radio's sendable character set
                 // and caps at the 30-char limit, returning what was actually keyed.
-                var sent = await _radio.SendCwMessageAsync(request.Message, CancellationToken.None);
+                var sent = await _radio.SendCwMessageAsync(message, CancellationToken.None);
                 if (string.IsNullOrEmpty(sent))
                     return BadRequest(new { error = "No valid CW characters" });
                 return Ok(new { sent });
@@ -2173,6 +2183,15 @@ namespace Icom_Web_Control.Controllers
         {
             var settings = await _settingsService.GetSettingsAsync();
             return Ok(settings.CwMessages);
+        }
+
+        // The messages with the callsign {CALL} stands for, for the CW Send
+        // panel's M1 to M5 keys, which fill it in before sending.
+        [HttpGet("cw/memories")]
+        public async Task<IActionResult> GetCwMemories()
+        {
+            var settings = await _settingsService.GetSettingsAsync();
+            return Ok(new { messages = settings.CwMessages, callsign = (settings.DxClusterLoginCallsign ?? "").Trim() });
         }
 
         [HttpPost("cw/messages")]

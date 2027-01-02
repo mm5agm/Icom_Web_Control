@@ -133,7 +133,7 @@ Enter up to five CW message memories. These are available from the CW Keyer pane
 | M4 | UR 5NN |
 | M5 | DE {CALL} |
 
-Note: `{CALL}` is a reminder placeholder — the radio's KY command does not perform variable substitution. Replace `{CALL}` with your actual callsign.
+`{CALL}` is replaced by your callsign when the message is sent. Set it in **Login callsign** under DX Cluster on this page. *New in v1.7.2-pre38*; before that it went out as the word CALL.
 
 ## CW Reader
 

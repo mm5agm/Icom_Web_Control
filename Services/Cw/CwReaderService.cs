@@ -190,6 +190,9 @@ namespace Icom_Web_Control.Services.Cw
         /// <summary>A page is reading, and which decoder it is showing.</summary>
         public void NotePoll(bool deep) => _deep?.NotePoll(deep);
 
+        /// <summary>The CW pitch the decoders are working to.</summary>
+        public double PitchHz { get { lock (_gate) return _pitchHz; } }
+
         /// <summary>
         /// Phasor points for the tuning aid, drained from the engine's ring.
         ///
@@ -749,6 +752,9 @@ namespace Icom_Web_Control.Services.Cw
 
         /// <summary>How DEEP is getting on, or null where there is no DEEP to choose.</summary>
         public CwDeepStatus? Deep { get; init; }
+
+        /// <summary>The list of every station in the passband, or null where there is no DEEP.</summary>
+        public CwAllStationsView? AllStations { get; set; }
 
         /// <summary>Text was dropped between the caller's cursor and this read.</summary>
         public bool Truncated { get; init; }
