@@ -10,6 +10,20 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre38 (2027-01-02)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre37 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **New: every Morse station in the passband at once.** With **DEEP** chosen in the CW Reader, press **All stations**. IWC opens the filter to about 3 kHz and shows one line for each station: its frequency, strength, speed and newest text. Stations sending now are bright and quiet ones are dimmed. Lines with nothing that looks like a contact are left out. The list starts filling before you open it. [Manual](https://mm5agm.co.uk/Icom_Web_Control/reference/cw-reader.html#all-stations).
+- **Click a station to tune to it.** IWC tunes to it with a narrow filter and opens CW Send beside the text. Clicking never transmits. **Back to all stations** opens the filter again and goes back to where you were.
+- **New: M1 to M5 in CW Send.** Your saved messages, a click away while you type. [Manual](https://mm5agm.co.uk/Icom_Web_Control/reference/cw-send.html).
+- **Fixed: `{CALL}` in the CW Keyer's messages.** It was sent as the word CALL. It now sends your callsign, and if none is set the message is refused and IWC says why.
+- **Fixed: Auto in the CW Reader could tune the wrong way.** Its first move went away from the station in ordinary CW.
+- **Changed: RF gain and squelch have a slider each on the Radio page,** as on Radio-S. An amber **RF** badge shows when the RF gain is below half, which makes the radio sound deaf.
+- **Changed: the CW Reader's Follow switch is now called Scroll.** It works as before: it keeps the newest text in view.
+
+**Tested:** the station list on a real IC-7300MK2, where clicking a station tuned to it and IWC kept reading it. Everything else was tested with simulated radios and automatic tests only. **Not tested yet:** Auto's fix on the air, sending M1 to M5 on a real radio, other Icom radios, and a Raspberry Pi.
+
 ### v1.7.2-pre37 (2027-01-02)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre36 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
