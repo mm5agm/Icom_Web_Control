@@ -734,6 +734,37 @@ test('/radio-s: has every control /radio has, none hidden or cut off', async () 
     expect(missing.length === 0, `not on /radio-s: ${missing.join(', ')}`);
 });
 
+test('/radio: volume, RF gain and squelch are separate, and low RF gain shows a badge', async () => {
+    const page = await radioPage(RADIO_CHANNELS, '/radio');
+    try {
+        for (const [p, v] of [['AfGainA', 100], ['RfGainA', 255], ['SquelchA', 0]]) await page.state(p, v);
+        await sleep(800);
+        const names = await page.eval(`[...document.querySelectorAll('.rp-group-A .rp-sl-name')].map(e => e.textContent).join('|')`);
+        expect(names === 'RF GAIN|SQUELCH', `the sliders are ${names}`);
+        const note = () => page.eval(`document.querySelector('.rp-group-A .rp-group-note').textContent`);
+        expect(await note() === '', `RF gain full and squelch open, the badge says ${await note()}`);
+        const press = async (el, key, sent) => {
+            await page.clearWrites();
+            await page.eval(`${el}.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true }))`);
+            await sleep(120);
+            const got = (await page.writes()).map(w => w.path.toLowerCase() + ' ' + JSON.stringify(w.body ?? null));
+            expect(got.length === 1 && got[0] === sent, `${el} sent ${JSON.stringify(got)}, expected ${sent}`);
+        };
+        const track = n => `document.querySelector('.rp-group-A .rp-sl-track[aria-label="${n}"]')`;
+        await press(`[...document.querySelectorAll('.rp-group-A .rp-cknob')].find(k => /AF GAIN/.test(k.textContent))`, 'ArrowUp', '/api/cat/afgain/a 105');
+        await press(track('RF GAIN'), 'ArrowLeft', '/api/cat/rfgain/a {"value":250}');
+        await press(track('SQUELCH'), 'ArrowRight', '/api/cat/squelch/a {"value":5}');
+        expect(await note() === 'SQL 2%', `squelch on, the badge says ${await note()}`);
+        await sleep(800);
+        await page.state('SquelchA', 0);
+        await page.state('RfGainA', 51);
+        expect(await note() === 'RF 20%', `RF gain at 20%, the badge says ${await note()}`);
+        await page.state('RfGainA', 128);
+        expect(await note() === '', `RF gain at half, the badge says ${await note()}`);
+        expect(page.exceptions.length === 0, `uncaught exceptions:\n${page.exceptions.join('\n')}`);
+    } finally { await page.close(); }
+});
+
 test('/radio-s: a slider for each small knob, and each sends its own setting', async () => {
     const page = await radioPage(RADIO_CHANNELS, '/radio-s');
     try {
