@@ -10,6 +10,19 @@ this is the only copy. It is the operator-facing record, moved out of the README
 unchanged, and it is not [CHANGELOG.md](CHANGELOG.md), which is a closed archive in
 a different and much older format.
 
+### v1.7.2-pre37 (2027-01-02)
+
+> **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre36 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
+
+- **Fixed: the VFO and MEMO keys.** When IWC started, neither key was lit and nothing said why. The radio doesn't tell IWC which of the two modes it is in, so both keys now say **NOT KNOWN** until you press one. Choosing VFO A or VFO B also puts the radio in VFO mode, and the **VFO** key now lights when you do. If the radio refuses the change, IWC no longer shows it as done. The lamp on **VFO A / B** goes out when the radio is not connected. Reported by an IC-7100 user. [Manual](https://mm5agm.co.uk/Icom_Web_Control/reference/radio-panel.html).
+- **New: a Listen key on the Controls page.** It plays the radio's sound on a tablet or phone, beside the tuning dial. It only listens and never uses the microphone. It needs Remote Audio and HTTPS turned on first, and if it can't start, the page says why. [Manual](https://mm5agm.co.uk/Icom_Web_Control/how-to/tablet-or-phone.html#the-controls-page).
+- **New: Quick settings.** A list of the switches you may want to change while operating, each with an ON / OFF button, so you don't have to open Settings. They include following the band plan, the RTTY tuner holding the mode, APF in the CW Reader and the transmit alerts. It is in the top bar, or the **QUICK** key on Radio and Radio-S. A change is saved at once. [Manual](https://mm5agm.co.uk/Icom_Web_Control/reference/settings.html#quick-settings).
+- **New: IWC says why the mode won't change.** While the RTTY tuner is open it holds the radio in RTTY. A box beside the mode buttons now tells you so. [Manual](https://mm5agm.co.uk/Icom_Web_Control/reference/rtty.html).
+- **New: Remote Audio adjusts its own delay.** After a pause on the network it holds back a little more sound, up to half a second, so the next pause isn't heard. The delay comes down again when the network is steady. The idea is from ShackCat by Martin Bradford. [Manual](https://mm5agm.co.uk/Icom_Web_Control/how-to/remote-audio.html#sound-format).
+- **New: Tell us how it's going.** A page that gets a GitHub post ready with your IWC version, radio and computer filled in. Nothing is posted until you press the button on GitHub. [Manual](https://mm5agm.co.uk/Icom_Web_Control/how-to/troubleshooting.html#tell-us-how-its-going).
+
+**Tested:** with simulated radios only. **Not tested yet:** any of this on a real radio, the Listen key on a real tablet or phone, and Remote Audio on a network that really does pause.
+
 ### v1.7.2-pre36 (2027-01-01)
 
 > **A pre-release.** On Windows, download `Icom_Web_Control_Setup.exe` from this release and install it over the top. You don't need to uninstall first, and your settings are all kept. The Download link at the top of the README still points at v1.7.1. Changes from v1.7.2-pre1 to pre35 still need testing too: see the [release history](https://github.com/mm5agm/Icom_Web_Control/blob/develop/RELEASE_HISTORY.md#v172-pre1-2026-12-15).
