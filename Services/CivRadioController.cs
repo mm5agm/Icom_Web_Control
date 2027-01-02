@@ -3323,7 +3323,7 @@ namespace Icom_Web_Control.Services
 
         // -- VFO select / exchange / split (Phase 3 block 5) -------------------
 
-        public async Task SelectVfoAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
+        public async Task<bool> SelectVfoAsync(RadioVfo vfo, CancellationToken cancellationToken = default)
         {
             // Command 07 00/01 — set-only; no read of the active VFO exists, so
             // we mirror the change into RadioStateService.ActiveVfo, which is the
@@ -3333,9 +3333,12 @@ namespace Icom_Web_Control.Services
                 CivProtocol.CmdSelectVfo, v);
             var reply = await TransactAsync(frame, CivProtocol.AckOk, cancellationToken: cancellationToken);
             if (reply != null && reply.Cmd == CivProtocol.AckOk)
+            {
                 _state.ActiveVfo = vfo == RadioVfo.B ? 1 : 0;
-            else
-                _logger.LogWarning("[CivRadioController] Select VFO {Vfo} was not acknowledged", vfo);
+                return true;
+            }
+            _logger.LogWarning("[CivRadioController] Select VFO {Vfo} was not acknowledged", vfo);
+            return false;
         }
 
         public async Task ExchangeVfosAsync(CancellationToken cancellationToken = default)

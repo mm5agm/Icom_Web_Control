@@ -1262,7 +1262,8 @@ namespace Icom_Web_Control.Controllers
                 if (!_radio.IsConnected)
                     return StatusCode(503, new { error = "Radio not connected" });
 
-                await _radio.SelectVfoAsync(v == "B" ? RadioVfo.B : RadioVfo.A, CancellationToken.None);
+                if (!await _radio.SelectVfoAsync(v == "B" ? RadioVfo.B : RadioVfo.A, CancellationToken.None))
+                    return StatusCode(504, new { error = $"The radio did not accept VFO {v}." });
                 _logger.LogInformation("Active VFO set to {Vfo} (CI-V 07)", v);
                 return Ok(new { activeVfo = v == "B" ? 1 : 0 });
             }

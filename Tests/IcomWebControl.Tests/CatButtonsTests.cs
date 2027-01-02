@@ -174,6 +174,17 @@ public sealed class CatButtonsTests
     }
 
     [Fact]
+    public async Task AVfoTheRadioRefusesIsNotTakenAsChosen()
+    {
+        var (_, radio, bus, state, _) = await New();
+        bus.Replies["07 00 FD"] = [CivProtocol.AckOk];
+        Assert.True(await radio.SelectVfoAsync(RadioVfo.A));
+        bus.Replies["07 01 FD"] = [CivProtocol.AckNg];
+        Assert.False(await radio.SelectVfoAsync(RadioVfo.B));
+        Assert.Equal(0, state.ActiveVfo);
+    }
+
+    [Fact]
     public async Task NothingIsSentWhileTransmitting_OrForABadOrMissingButton()
     {
         var (c, radio, bus, state, settings) = await New();
